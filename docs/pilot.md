@@ -31,7 +31,9 @@ Read-only review of the installed server source on 2026-12-12 found the followin
 | Authoring              | Conversation continuation, reply, workflow preparation, diagnostics and activation | Exercise a synthetic multi-turn task with the intended account. Confirm output mapping and stored examples.                  |
 | Execution              | Separate saved and AI workflow runtimes                                            | Use deterministic execution for published automations. Confirm no model calls during runs or comparison.                     |
 
-The server instructions reference a separate source tree under `prototype/mvp`. Locate the maintained source before changing it. Avoid editing deployed copies. Confirm server response language separately from UI localization.
+The maintained source is on the separate Windows machine. Before server changes, obtain the source revision containing `prototype/mvp` and `prototype/service`, including tests, package manifests and build scripts. Compare it with the installed version. Avoid editing deployed copies or importing credentials, runtime data and client examples.
+
+The inspected capabilities list includes TXT as an OCR output but omits TXT as an input. Check this against the running service before advertising TXT uploads. The workflow routes include rename but do not show a general metadata update for description, icon and color. The installed server instructions specify Croatian replies. Confirm server response language separately from UI localization.
 
 ## Later versions
 
