@@ -1,0 +1,42 @@
+# Desktop pilot decisions
+
+The approved offline design is the interaction reference. Keep it runnable against synthetic operations while connecting the same workflow screens to the desktop client. The design review shell stays out of the installed app.
+
+## First acceptance milestone
+
+The owner installs the Windows client personally and configures one dedicated server for one operator. Updates are manual. Use one client build with per-installation configuration. No simultaneous operators, tenant selector, job-level client identity, scheduling or run recovery in this pilot.
+
+1. Connect to the authenticated server, load its catalog and refresh without restarting.
+2. Select an Excel workbook and Word template independently or suggest the most recently modified matching files from saved local folders. Confirm the selections and editable report date with Run workflow. Send only the chosen files. Accept arbitrary basenames and any valid report date.
+3. Run the existing generator once. Surface failures and cancellations without automatic resubmission. Use the template metadata to advance the report number. Produce one Word report. Preserve images for manual handling.
+4. Save to a chosen destination. Verify the 20 November template and 27 November workbook against the approved 27 November report outside Git. Check updated values, dates, numbering and layout separately from manual image edits. Repeat with renamed inputs and an earlier report date. Require human inspection before use.
+5. Exercise the installed app on Windows, including shortcuts, icon, uploads, downloads, disconnects, expired authentication and cancellation. The offline browser tests cannot establish desktop or server behavior.
+
+## Authoring and storage
+
+- Use the client's existing ChatGPT or Codex subscription for interactive authoring on the dedicated server. Verify account eligibility and device login with the client. Keep credentials outside the renderer and repository. No automatic switch to paid API usage. Application access and Codex sign-in are separate. See [Codex authentication](https://developers.openai.com/codex/auth/) and [app server](https://developers.openai.com/codex/app-server/).
+- Support clarification turns, attachments, stopping, file-free replies and downloadable examples. The assistant may define additional run fields including text, numbers, dates, choices and booleans. Validate field definitions and submitted values against the workflow contract.
+- Prepare the script, outputs and checks only on Set up trial. Isolate generated code. Trial comparisons and published runs must be deterministic and independent of AI availability. Keep existing reference pairing, single-example publication and explicit critical mismatch override. One example cannot prove generalization.
+- On publication retain the approved test inputs, paired expected outputs and checks with the workflow version for regression tests. Retain the approved examples separately from temporary run files. Keep them on the client's server and out of Git. Do not retain the whole conversation as a test fixture.
+- Expire temporary generated results after 24 hours. Closing the app discards unfinished chats and unsaved edits. Do not offer recovery at next launch. Explicit Save changes updates presentation metadata. Publish persists approved automation and examples. Verify server cleanup separately from clearing the UI.
+
+## Server integration findings
+
+Read-only review of the installed server source on 2026-12-12 found the following interfaces. These are candidates for reuse. End-to-end behavior and account access still need verification.
+
+| Area                   | Existing source                                                                    | Verify before connecting                                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Connection and catalog | Authenticated health, capabilities and workflow list/detail routes                 | Confirm desktop transport and provisioned access. Map responses to a validated renderer model. Check metadata beyond rename. |
+| Transfers and jobs     | Staged uploads, jobs, events, artifacts and cancellation                           | Verify upload limits, stop semantics, cleanup and duplicate submission handling.                                             |
+| Authoring              | Conversation continuation, reply, workflow preparation, diagnostics and activation | Exercise a synthetic multi-turn task with the intended account. Confirm output mapping and stored examples.                  |
+| Execution              | Separate saved and AI workflow runtimes                                            | Use deterministic execution for published automations. Confirm no model calls during runs or comparison.                     |
+
+The server instructions reference a separate source tree under `prototype/mvp`. Locate the maintained source before changing it. Avoid editing deployed copies. Confirm server response language separately from UI localization.
+
+## Later versions
+
+- **Early priority** Prepare Croatian UI localization after the English pilot. Keep user-facing text, date formats and validation messages easy to translate.
+- Add a one-time application login code for self-service installation.
+- Allow conversational modification of existing automation logic, including owner-created workflows, through a new trial and explicit publication. Keep the current version active during editing.
+- Add duplication, version history, rollback, archiving and a deliberate deletion policy covering retained examples.
+- Support multiple independent test cases per workflow and regression runs against previously approved examples. Multiple files in one trial remain a single test case.
