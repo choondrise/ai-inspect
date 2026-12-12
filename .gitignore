@@ -18,3 +18,7 @@ dist/
 *.key
 *.log
 coverage/
+
+/.pilot-private/
+__pycache__/
+.pytest_cache/
