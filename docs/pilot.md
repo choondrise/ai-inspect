@@ -2,6 +2,8 @@
 
 The approved offline design is the interaction reference. Keep it runnable against synthetic operations while connecting the same workflow screens to the desktop client. The design review shell stays out of the installed app.
 
+See the [integration acceptance plan](integration.md) for milestones, failure cases and verification. Report wording and presentation corrections are deferred and tracked privately.
+
 ## First acceptance milestone
 
 The owner installs the Windows client personally and configures one dedicated server for one operator. Updates are manual. Use one client build with per-installation configuration. No simultaneous operators, tenant selector, job-level client identity, scheduling or run recovery in this pilot.
