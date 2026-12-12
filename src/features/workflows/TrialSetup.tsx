@@ -1,0 +1,351 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ArrowDownToLine, FlaskConical, Paperclip, X } from 'lucide-react';
+import { useId, useRef, useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
+import { z } from 'zod';
+
+import { Button } from '../../shared/ui';
+import { documentExtensions, FileTypeIcon, isSupportedFilename } from './FileTypeIcon';
+import type { Check } from './model';
+
+const missingReferences =
+  'Match every output to an uploaded reference or an approved assistant example.';
+const trialFile = z.object({ id: z.number(), name: z.string() });
+const trialReference = z.object({
+  output: z.string(),
+  name: z.string(),
+  fileId: z.number().optional(),
+});
+const trialSchema = z.object({
+  testFiles: z.array(trialFile).min(1, 'Choose at least one test file.'),
+  referenceFiles: z.array(trialFile),
+  references: z.array(trialReference).min(1, missingReferences),
+});
+
+export type TrialConfiguration = z.infer<typeof trialSchema>;
+type TrialFile = z.infer<typeof trialFile>;
+
+const initialConfiguration: TrialConfiguration = {
+  testFiles: [],
+  referenceFiles: [],
+  references: [],
+};
+
+function TrialFileList({
+  files,
+  label,
+  onRemove,
+}: {
+  files: TrialFile[];
+  label: string;
+  onRemove: (id: number) => void;
+}) {
+  if (!files.length) return null;
+  return (
+    <ul className="attachments" aria-label={label}>
+      {files.map((file) => (
+        <li key={file.id}>
+          <FileTypeIcon filename={file.name} />
+          <span>{file.name}</span>
+          <button
+            type="button"
+            aria-label={`Remove ${file.name}`}
+            onClick={() => onRemove(file.id)}
+          >
+            <X size={14} aria-hidden="true" />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function TrialSetup({
+  initial,
+  checks,
+  outputNames,
+  onSaveExamples,
+  saving,
+  onRefine,
+  onRun,
+  onReturn,
+}: {
+  checks: Check[];
+  initial?: TrialConfiguration | undefined;
+  outputNames: readonly string[];
+  onSaveExamples: () => void;
+  saving: boolean;
+  onRefine: () => void;
+  onRun: (configuration: TrialConfiguration) => void;
+  onReturn: () => void;
+}) {
+  const [unmatchedOnly, setUnmatchedOnly] = useState(false);
+  const identity = useId();
+  const testInput = useRef<HTMLInputElement>(null);
+  const expectedInput = useRef<HTMLInputElement>(null);
+  const nextId = useRef(
+    Math.max(
+      0,
+      ...[...(initial?.testFiles ?? []), ...(initial?.referenceFiles ?? [])].map((file) => file.id),
+    ),
+  );
+  const {
+    control,
+    getValues,
+    handleSubmit,
+    setValue,
+    formState: { errors, isSubmitted },
+  } = useForm<TrialConfiguration>({
+    resolver: zodResolver(
+      trialSchema.extend({
+        references: trialSchema.shape.references.refine(
+          (matches) =>
+            outputNames.every((output) => matches.some((match) => match.output === output)),
+          missingReferences,
+        ),
+      }),
+    ),
+    defaultValues: initial ?? initialConfiguration,
+  });
+  const testFiles = useWatch({ control, name: 'testFiles' });
+  const referenceFiles = useWatch({ control, name: 'referenceFiles' });
+  const references = useWatch({ control, name: 'references' });
+  const referencesByOutput = new Map(references.map((reference) => [reference.output, reference]));
+  const assignedFiles = new Map(
+    references.flatMap((reference) =>
+      reference.fileId === undefined ? [] : [[reference.fileId, reference.output]],
+    ),
+  );
+
+  function addFiles(field: 'testFiles' | 'referenceFiles', selected: FileList | null) {
+    const added = Array.from(selected ?? [], (file) => file.name)
+      .filter(isSupportedFilename)
+      .map((name) => ({ id: ++nextId.current, name }));
+    if (!added.length) return;
+    const files = [...getValues(field), ...added];
+    setValue(field, files, { shouldValidate: isSubmitted });
+    if (field !== 'referenceFiles') return;
+
+    const matches = [...getValues('references')];
+    const used = new Set(matches.map((reference) => reference.fileId));
+    for (const output of outputNames) {
+      if (matches.some((reference) => reference.output === output)) continue;
+      const candidates = files.filter((file) => !used.has(file.id) && file.name === output);
+      const file =
+        candidates.length === 1
+          ? candidates[0]
+          : outputNames.length === 1 && files.length === 1
+            ? files[0]
+            : undefined;
+      if (file) {
+        matches.push({ output, name: file.name, fileId: file.id });
+        used.add(file.id);
+      }
+    }
+    setValue('references', matches, { shouldValidate: isSubmitted });
+  }
+
+  function removeFile(field: 'testFiles' | 'referenceFiles', id: number) {
+    setValue(
+      field,
+      getValues(field).filter((file) => file.id !== id),
+      { shouldValidate: isSubmitted },
+    );
+    if (field === 'referenceFiles') {
+      setValue(
+        'references',
+        getValues('references').filter((reference) => reference.fileId !== id),
+        { shouldValidate: isSubmitted },
+      );
+    }
+  }
+
+  function chooseReference(output: string, value: string) {
+    const remaining = getValues('references').filter((reference) => reference.output !== output);
+    if (value === 'assistant') remaining.push({ output, name: output });
+    const file = getValues('referenceFiles').find((candidate) => String(candidate.id) === value);
+    if (file) remaining.push({ output, name: file.name, fileId: file.id });
+    setValue('references', remaining, { shouldValidate: isSubmitted });
+  }
+
+  return (
+    <form
+      className="trial-layout"
+      aria-label="Trial setup"
+      onSubmit={(event) => {
+        void handleSubmit(onRun, () => {
+          const form = event.target;
+          if (form instanceof HTMLFormElement) {
+            window.requestAnimationFrame(() =>
+              form.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+            );
+          }
+        })(event);
+      }}
+    >
+      {(errors.testFiles || errors.references) && (
+        <p className="notice" role="alert">
+          Choose the missing trial files before running the comparison.
+        </p>
+      )}
+      <section className="form-section">
+        <h3>Test inputs</h3>
+        <p className="hint">Add files in as many batches as you need.</p>
+        <div className="trial-actions">
+          <Button
+            aria-invalid={Boolean(errors.testFiles)}
+            aria-describedby={errors.testFiles ? `${identity}-test-error` : undefined}
+            onClick={() => testInput.current?.click()}
+          >
+            <Paperclip size={16} /> Add test files
+          </Button>
+          <input
+            ref={testInput}
+            type="file"
+            hidden
+            aria-label="Trial input files"
+            accept={documentExtensions}
+            multiple
+            onChange={(event) => {
+              addFiles('testFiles', event.target.files);
+              event.target.value = '';
+            }}
+          />
+        </div>
+        <TrialFileList
+          files={testFiles}
+          label="Selected test inputs"
+          onRemove={(id) => removeFile('testFiles', id)}
+        />
+        {errors.testFiles?.message && (
+          <p className="field-error" id={`${identity}-test-error`}>
+            {errors.testFiles.message}
+          </p>
+        )}
+      </section>
+      <section className="form-section">
+        <h3>Expected outputs</h3>
+        <p className="hint">
+          Match one reference to each output. Unique matching filenames pair automatically.
+        </p>
+        <div className="trial-actions">
+          <Button onClick={() => expectedInput.current?.click()}>
+            <Paperclip size={16} /> Add expected files
+          </Button>
+          <input
+            ref={expectedInput}
+            type="file"
+            hidden
+            aria-label="Expected output files"
+            accept={documentExtensions}
+            multiple
+            onChange={(event) => {
+              addFiles('referenceFiles', event.target.files);
+              event.target.value = '';
+            }}
+          />
+          <Button tone="quiet" disabled={saving} onClick={onSaveExamples}>
+            <ArrowDownToLine size={16} /> Save assistant examples
+          </Button>
+          <Button
+            disabled={references.length === outputNames.length}
+            onClick={() =>
+              setValue(
+                'references',
+                outputNames.map(
+                  (output) => referencesByOutput.get(output) ?? { output, name: output },
+                ),
+                { shouldValidate: isSubmitted },
+              )
+            }
+          >
+            Use examples for unmatched outputs
+          </Button>
+        </div>
+        <TrialFileList
+          files={referenceFiles}
+          label="Uploaded reference files"
+          onRemove={(id) => removeFile('referenceFiles', id)}
+        />
+        <p className="hint" role="status">
+          {references.length} of {outputNames.length} outputs matched
+        </p>
+        {outputNames.length > 3 && (
+          <Button
+            tone="quiet"
+            aria-pressed={unmatchedOnly}
+            onClick={() => setUnmatchedOnly(!unmatchedOnly)}
+          >
+            {unmatchedOnly ? 'Show all outputs' : 'Show unmatched only'}
+          </Button>
+        )}
+        <ul className="trial-pairs" aria-label="Output and reference pairs">
+          {outputNames.map((output, index) => {
+            const reference = referencesByOutput.get(output);
+            if (unmatchedOnly && reference) return null;
+            const id = `${identity}-reference-${index}`;
+            return (
+              <li key={output}>
+                <span className="file-chip">
+                  <FileTypeIcon filename={output} />
+                  <span>{output}</span>
+                </span>
+                <label className="sr-only" htmlFor={id}>
+                  Reference for {output}
+                </label>
+                <select
+                  id={id}
+                  aria-invalid={Boolean(errors.references && !reference)}
+                  aria-describedby={
+                    errors.references && !reference ? `${identity}-references-error` : undefined
+                  }
+                  value={reference ? String(reference.fileId ?? 'assistant') : ''}
+                  onChange={(event) => chooseReference(output, event.target.value)}
+                >
+                  <option value="">Choose a reference</option>
+                  <option value="assistant">Use assistant example</option>
+                  {referenceFiles.map((file) => (
+                    <option
+                      key={file.id}
+                      value={file.id}
+                      disabled={assignedFiles.has(file.id) && assignedFiles.get(file.id) !== output}
+                    >
+                      {file.name}
+                    </option>
+                  ))}
+                </select>
+              </li>
+            );
+          })}
+        </ul>
+        {errors.references?.message && (
+          <p className="field-error" id={`${identity}-references-error`}>
+            {errors.references.message}
+          </p>
+        )}
+      </section>
+      <section className="form-section">
+        <div className="result-tools">
+          <h3>Automatic checks</h3>
+          <Button tone="quiet" onClick={onRefine}>
+            Refine checks in chat
+          </Button>
+        </div>
+        <ul className="trial-required">
+          {checks.map((check) => (
+            <li key={check.label}>
+              {check.label} {check.critical && <span className="tag">Critical</span>}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <p className="hint">This demo simulates the comparison.</p>
+      <div className="form-actions trial-footer">
+        <Button onClick={onReturn}>Back to authoring</Button>
+        <Button tone="primary" type="submit">
+          <FlaskConical size={16} /> Generate and compare outputs
+        </Button>
+      </div>
+    </form>
+  );
+}

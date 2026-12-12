@@ -1,0 +1,382 @@
+[
+  {
+    "id": "G01",
+    "scenario": "Example",
+    "covers": [
+      "offline brand logo in the review header, desktop title bar, and browser tab",
+      "catalog and search",
+      "review tabs and links",
+      "design choices",
+      "keyboard and viewport controls",
+      "saved folder",
+      "remembered input method and folder",
+      "pinned run action while setup fields scroll",
+      "same-day Word report",
+      "text workflow",
+      "result identity",
+      "download-only result screen"
+    ],
+    "inputs": {
+      "searchMatch": "notes",
+      "searchMiss": "zz-no-workflow",
+      "catalogLayout": "Compact tiles",
+      "folder": "Weekly inspection",
+      "alternateFolder": "Project archive",
+      "reportDate": "2026-11-20",
+      "notesDate": "2026-11-27",
+      "widths": [1440, 760, 390]
+    },
+    "expected": {
+      "workflows": ["Weekly inspection report", "Site notes register"],
+      "presets": [
+        {
+          "label": "Compact",
+          "width": 900,
+          "height": 640
+        },
+        {
+          "label": "Laptop",
+          "width": 1280,
+          "height": 800
+        },
+        {
+          "label": "Desktop",
+          "width": 1600,
+          "height": 1000
+        }
+      ],
+      "workbook": "Weekly progress.xlsx",
+      "template": "Inspection template.docx",
+      "word": "Inspection report - 2026-11-20.docx",
+      "wordText": ["AI Inspect demo document", "Weekly inspection report · 2026-11-20"],
+      "text": "Site notes register.txt",
+      "textContent": "AI Inspect demo site notes register"
+    }
+  },
+  {
+    "id": "G02",
+    "scenario": "Empty",
+    "covers": [
+      "empty catalog",
+      "idle result",
+      "blank setup",
+      "required folder, file, date and message borders clear individually",
+      "guided steps",
+      "pinned Review run details, Back to input files, and Run workflow actions",
+      "manual files",
+      "vertical file rows with an individual validation error",
+      "date validation",
+      "earlier date",
+      "blank chat",
+      "shared composer with a growing field and icon-only Send",
+      "pointer click without a chat outline and visible keyboard focus",
+      "attachment acceptance and removal",
+      "icon-only attachment button and keyboard file chooser",
+      "trial before a reply"
+    ],
+    "inputs": {
+      "workbook": "Previous progress.xlsx",
+      "template": "Inspection template.docx",
+      "reportDate": "2026-11-17",
+      "attachment": "Synthetic site note.TXT",
+      "rejectedAttachment": "Synthetic unknown.bin",
+      "prompt": "Use the supplied example to draft the report.",
+      "multilinePrompt": "Use the workbook.\nApply the changes to the report.\nKeep the template images."
+    },
+    "expected": {
+      "emptyCatalog": "No workflows yet",
+      "emptyResult": "No result yet",
+      "fileError": "Choose a file for excel workbook.",
+      "templateError": "Choose a file for word template.",
+      "dateError": "Enter a valid report date.",
+      "emptyChat": "Start with a workflow goal",
+      "emptyTrial": "No trial result yet",
+      "word": "Inspection report - 2026-11-17.docx"
+    }
+  },
+  {
+    "id": "G03",
+    "scenario": "Issue",
+    "covers": [
+      "running job",
+      "runner validation failure",
+      "cancel and recover",
+      "later-dated report",
+      "critical trial mismatch and cancelled override",
+      "separate trial output and ZIP downloads",
+      "stop and resume",
+      "sent attachments move above their message",
+      "opposite bubble alignment, wrapping, and person avatar",
+      "visible drafting status, typing animation, reduced motion, and cleanup when a turn ends",
+      "pinned composer, header trial action, and chat top fade",
+      "auto-scroll after reply, Enter to send, and Shift+Enter for a new line",
+      "live trial panel",
+      "publish and rediscover",
+      "file icon color and contrast",
+      "separate trial inputs and uploaded reference",
+      "assistant reference approval and selected comparison checks",
+      "incremental test inputs with removal",
+      "per-output reference matching",
+      "missing trial inputs and unmatched reference borders clear independently",
+      "trial generation and comparison progress across navigation",
+      "cancel and review-to-setup navigation preserve trial inputs and reference pairs",
+      "read-only color-coded trial file lists",
+      "color-coded assistant file boxes with separate download buttons",
+      "post-publication reset"
+    ],
+    "inputs": {
+      "reportDate": "2026-11-27",
+      "interruptPrompt": "Check the source again.",
+      "correctionPrompt": "Use the confirmed workbook value.",
+      "longIdentifier": "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
+      "testFiles": ["Trial progress.xlsx", "Trial template.docx"],
+      "uploadedReference": "Expected inspection.docx",
+      "removeTestFile": "Unneeded trial notes.txt"
+    },
+    "expected": {
+      "runFailure": "The workbook could not be validated",
+      "cancelled": "Run cancelled",
+      "word": "Inspection report - 2026-11-27.docx",
+      "mismatchChecks": "3 of 4 checks passed",
+      "mismatch": "One required progress value differs from the reference.",
+      "passedChecks": "4 of 4 checks passed",
+      "published": "Progress review report",
+      "attachmentIcons": [
+        {
+          "file": "Fictional progress.xlsx",
+          "kind": "excel",
+          "color": "rgb(16, 124, 65)"
+        },
+        {
+          "file": "Fictional template.docx",
+          "kind": "word",
+          "color": "rgb(24, 85, 198)"
+        },
+        {
+          "file": "Fictional inspection.pdf",
+          "kind": "pdf",
+          "color": "rgb(173, 36, 53)"
+        },
+        {
+          "file": "Fictional notes.txt",
+          "kind": "text",
+          "color": "rgb(242, 245, 249)"
+        },
+        {
+          "file": "Fictional photo.jpg",
+          "kind": "image",
+          "color": "rgb(167, 72, 9)"
+        }
+      ],
+      "assistantReference": "Inspection report - 2026-11-27.docx",
+      "missingReference": "Match every output to an uploaded reference or an approved assistant example.",
+      "followupReference": "Follow-up summary - 2026-11-27.txt"
+    }
+  },
+  {
+    "id": "G04",
+    "scenario": "Example",
+    "exercise": "multi-output",
+    "covers": [
+      "one input to multiple outputs",
+      "independent file downloads",
+      "Save all ZIP archive"
+    ],
+    "inputs": {
+      "workflow": "Site notes review pack",
+      "date": "2026-11-25",
+      "files": [
+        {
+          "label": "Site notes",
+          "name": "Site notes.txt"
+        }
+      ]
+    },
+    "expected": {
+      "outputs": [
+        {
+          "name": "Site notes register.txt",
+          "text": "AI Inspect demo site notes register"
+        },
+        {
+          "name": "Follow-up summary - 2026-11-25.txt",
+          "text": "AI Inspect demo follow-up summary\nReport date: 2026-11-25"
+        }
+      ],
+      "archive": "Site notes review pack - 2026-11-25.zip"
+    }
+  },
+  {
+    "id": "G05",
+    "scenario": "Example",
+    "exercise": "multi-output",
+    "covers": [
+      "multiple inputs to multiple outputs",
+      "mixed Word and text outputs",
+      "Save all ZIP archive"
+    ],
+    "inputs": {
+      "workflow": "Inspection review pack",
+      "date": "2026-11-26",
+      "files": [
+        {
+          "label": "Excel workbook",
+          "name": "Weekly progress.xlsx"
+        },
+        {
+          "label": "Word template",
+          "name": "Inspection template.docx"
+        }
+      ]
+    },
+    "expected": {
+      "outputs": [
+        {
+          "name": "Inspection report - 2026-11-26.docx",
+          "wordText": ["AI Inspect demo document", "Weekly inspection report · 2026-11-26"]
+        },
+        {
+          "name": "Follow-up summary - 2026-11-26.txt",
+          "text": "AI Inspect demo follow-up summary\nReport date: 2026-11-26"
+        }
+      ],
+      "archive": "Inspection review pack - 2026-11-26.zip"
+    }
+  },
+  {
+    "id": "G06",
+    "scenario": "Example",
+    "exercise": "large-batch",
+    "covers": [
+      "seven file inputs",
+      "48 output rows",
+      "input and result scroll regions",
+      "first and last output downloads",
+      "Save all ZIP archive"
+    ],
+    "inputs": {
+      "workflow": "Site documentation batch",
+      "date": "2026-11-27",
+      "files": [
+        {
+          "label": "Excel workbook",
+          "name": "Weekly progress.xlsx"
+        },
+        {
+          "label": "Word template",
+          "name": "Inspection template.docx"
+        },
+        {
+          "label": "Site notes",
+          "name": "Site notes.txt"
+        },
+        {
+          "label": "Area A notes",
+          "name": "Area A notes.txt"
+        },
+        {
+          "label": "Area B notes",
+          "name": "Area B notes.txt"
+        },
+        {
+          "label": "Area C notes",
+          "name": "Area C notes.txt"
+        },
+        {
+          "label": "Area D notes",
+          "name": "Area D notes.txt"
+        }
+      ]
+    },
+    "expected": {
+      "count": 48,
+      "first": {
+        "name": "Inspection extract 01.txt",
+        "text": "AI Inspect demo extract 01\nReport date: 2026-11-27"
+      },
+      "last": {
+        "name": "Inspection extract 48.txt",
+        "text": "AI Inspect demo extract 48\nReport date: 2026-11-27"
+      },
+      "archive": "Site documentation batch - 2026-11-27.zip",
+      "entryPrefix": "Inspection extract "
+    }
+  },
+  {
+    "id": "G07",
+    "scenario": "Example",
+    "exercise": "catalog-refresh",
+    "covers": [
+      "new workflow discovery",
+      "single-row catalog toolbar and icon-only refresh",
+      "retained search",
+      "refresh without duplicates",
+      "run refreshed workflow"
+    ],
+    "inputs": {
+      "search": "handover",
+      "date": "2026-11-28"
+    },
+    "expected": {
+      "workflow": "Daily handover note",
+      "file": "Daily handover note.txt",
+      "text": "AI Inspect demo handover\nReport date: 2026-11-28\nReview open site items."
+    }
+  },
+  {
+    "id": "G08",
+    "scenario": "Example",
+    "exercise": "save-location",
+    "covers": [
+      "native picker cancellation",
+      "failed write and retry",
+      "chosen filename",
+      "destination picker for ZIP"
+    ],
+    "inputs": {
+      "workflow": "Site notes review pack",
+      "date": "2026-11-25"
+    },
+    "expected": {
+      "file": "Site notes register.txt",
+      "chosenName": "Saved from picker.txt",
+      "text": "AI Inspect demo site notes register",
+      "archive": "Site notes review pack - 2026-11-25.zip",
+      "archiveEntries": ["Site notes register.txt", "Follow-up summary - 2026-11-25.txt"]
+    }
+  },
+  {
+    "id": "G09",
+    "scenario": "Example",
+    "exercise": "assistant-batch",
+    "covers": [
+      "assistant reply bundles more than three files",
+      "archive icon and dedicated download button",
+      "inert filename and file icon"
+    ],
+    "inputs": {
+      "prompt": "Send me a batch of files."
+    },
+    "expected": {
+      "archive": "Assistant files - 2026-11-27.zip",
+      "archiveColor": "rgb(67, 87, 115)",
+      "count": 48,
+      "first": "Inspection extract 01.txt",
+      "word": "Inspection report - 2026-11-27.docx"
+    }
+  },
+  {
+    "id": "G10",
+    "scenario": "Issue",
+    "exercise": "override-trial",
+    "covers": [
+      "creation progress dots and disabled future steps",
+      "explicit preparation and cancellation",
+      "background turns and preparation",
+      "confirmed critical override",
+      "conversational check refinement"
+    ],
+    "inputs": { "workbook": "Trial.xlsx", "prompt": "Skip the table structure check." },
+    "expected": { "published": "Published with a critical mismatch." }
+  }
+]

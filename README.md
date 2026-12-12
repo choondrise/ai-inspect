@@ -1,0 +1,53 @@
+# AI Inspect
+
+AI Inspect is a planned Electron desktop client for running and authoring document automations. This repository currently contains its interactive design review prototype.
+
+## Design review
+
+Open `AI Inspect - Design Review.html` directly from disk. The review shell contains Designs, Business rules, and Questions. The embedded desktop screens use fictional files and simulated state. The exported Word example is a synthetic document generated in the browser.
+
+The window presets set both width and height. **Fit** shows the entire window at its original proportions. **Real size** shows it at 100%, with scrolling when it exceeds the preview area.
+
+Run **Site documentation batch** to try seven inputs and 48 outputs. In the workflow catalog, **Refresh workflows** reveals **Daily handover note** as a simulated new arrival.
+
+Runs with multiple outputs offer **Save all**, which downloads the complete result as one ZIP file. You can also save each output individually.
+
+Save opens the native destination picker when your browser supports it. In other browsers, the save prompt offers a download link you can right-click and save to a folder of your choice.
+
+The results screen lists downloadable files. Open saved files in Word, Excel, or another document tool for content review.
+
+File icons use green for Excel, the app’s blue for Word, red for PDF, off-white for text, and orange for images.
+
+Sending a chat message places its attachments above that message and clears them from the composer. User messages appear on the right, and assistant messages appear on the left. Assistant files appear below the reply as individual downloads for up to three files or as one ZIP for larger batches. Ask the demo assistant for a batch to see the ZIP. Publishing resets the chat.
+
+The composer stays at the bottom, and **Set up trial** is in the authoring header. Use **Enter** to send or **Shift+Enter** for a new line. The chat shows **Drafting workflow…** until the assistant replies, then scrolls to the latest reply.
+
+Preparation starts when you select **Set up trial**. You can leave authoring while the assistant works. Use **Refine checks in chat** and try “Skip the table structure check” to simulate a revision. Critical mismatches require a separate confirmation to publish.
+
+Trial setup takes its own test inputs and a reference for each generated output. Add and remove files across picker visits. Uploaded references with unique matching filenames pair automatically, and each pairing can be edited. Save assistant examples downloads the chat examples. Use examples for unmatched outputs fills the remaining pairs. Review offers a separate download of simulated trial outputs. The HTML simulates the comparison and displays the inputs, output-to-reference pairs, and automatic checks.
+
+## Source and build
+
+The prototype uses React, Vite, and TypeScript. Reusable desktop screens and the review-only shell live in separate modules under `src/`. A build step inlines Vite’s assets into one HTML file, adds a hash-based content security policy, and disables network connections in the artifact.
+
+Use Node.js 22.22.1 and install the locked dependencies with `npm ci --ignore-scripts`. No environment variables or VPS credentials are needed. For the smoke test, install the Playwright browser with `npx playwright install chromium`.
+
+| Command             | Purpose                                                                                                              |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `npm run fast`      | Check formatting, types, lint, dependency boundaries, cycles, and workflow unit and integration tests.               |
+| `npm run slow`      | Rebuild, run golden smoke cases, then exercise the development server and built user journeys with Chromium and axe. |
+| `npm run dev`       | Preview the source through Vite.                                                                                     |
+| `npm run typecheck` | Check the TypeScript source.                                                                                         |
+| `npm run lint`      | Check source and hooks with ESLint.                                                                                  |
+| `npm run build`     | Rebuild the standalone HTML from source.                                                                             |
+| `npm run smoke`     | Run the [golden cases](tests/golden/review-cases.json) against the generated file with HTTP blocked.                 |
+
+The HTML is delivered locally for visual review. See [current project context](docs/current-context.md) and [agent instructions](AGENTS.md) for scope and development rules.
+
+The golden cases use the prototype’s Example, Empty, and Issue starting states. The two review-pack cases check one input with multiple outputs and multiple inputs with multiple outputs. Each case opens a fresh browser context, controls the demo timers, and checks independently specified outputs. To keep machine-readable results with the HTML candidate’s SHA-256, run `AI_INSPECT_GOLDEN_REPORT=/tmp/ai-inspect-golden.json npm run smoke` in Bash. The cases exercise the offline prototype and synthetic downloads.
+
+## Verification scope
+
+The browser journeys cover BR-01 through BR-07 in the review UI, including catalog refresh, all sample workflows, file and date validation, external saves, authoring, critical overrides and publication. The additional suite scans ten representative screens with axe. The 70% coverage floor applies to the workflow logic modules exercised by the Node tests. Browser coverage is tracked by scenario.
+
+The review build uses synthetic documents and a scripted assistant. Real Excel transformations, server persistence, AI responses, and native Electron packaging require separate integration tests when those features ship. This project has no database, Python service, IPC or deployment target.
