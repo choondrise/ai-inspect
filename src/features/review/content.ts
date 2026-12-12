@@ -64,7 +64,7 @@ export const rules: { id: string; title: string; rule: string; screen: Screen }[
   {
     id: 'BR-01',
     title: 'Workflow catalog',
-    rule: 'The desktop app fetches available workflows from the client’s dedicated server. Refresh workflows checks for new additions. Installer-provided and client-published workflows appear in the same catalog.',
+    rule: 'The desktop app fetches available workflows from the client’s dedicated server. Refresh workflows checks for new additions. Installer-provided and client-published workflows appear in the same catalog. Use the pencil beside Run to edit the name, description, icon and icon color. Save changes updates the catalog without changing the automation.',
     screen: 'catalog',
   },
   {
@@ -88,7 +88,7 @@ export const rules: { id: string; title: string; rule: string; screen: Screen }[
   {
     id: 'BR-05',
     title: 'Author through chat',
-    rule: 'The connected AI account runs on the server. You can leave authoring while the assistant responds. Set up trial starts preparation of the workflow and checks. Refine checks through chat. Users can send follow-ups, attach supported documents, and stop the active turn.',
+    rule: 'The connected AI account runs on the server. You can leave authoring while the assistant responds. Set up trial starts preparation of the workflow and checks. Refine checks through chat. Users can send follow-ups, attach supported documents, and stop the active turn. New chat and New workflow start fresh. History saves unfinished conversations automatically during this preview session. Resume, rename or delete drafts there. Publishing clears only the published draft.',
     screen: 'chat',
   },
   {

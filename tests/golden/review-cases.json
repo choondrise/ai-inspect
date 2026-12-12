@@ -160,7 +160,8 @@
         {
           "file": "Fictional notes.txt",
           "kind": "text",
-          "color": "rgb(242, 245, 249)"
+          "color": "rgb(119, 126, 136)",
+          "background": "rgb(239, 241, 244)"
         },
         {
           "file": "Fictional photo.jpg",

@@ -230,13 +230,12 @@ export function Chat({
         <Button
           className="example-prompt"
           tone="quiet"
-          onClick={() =>
-            setValue(
-              'message',
-              'Update the inspection template using Excel progress values. Keep the existing images.',
-              { shouldValidate: true },
-            )
-          }
+          onClick={() => {
+            const example =
+              'Update the inspection template using Excel progress values. Keep the existing images.';
+            setValue('message', example, { shouldValidate: true });
+            onDraftChange(example);
+          }}
         >
           Use an example prompt
         </Button>

@@ -1,0 +1,132 @@
+.workflow-actions {
+  display: flex;
+  gap: var(--s2);
+  flex-wrap: wrap;
+}
+.workflow-description,
+.app-main-setup .app-heading h2 {
+  overflow-wrap: anywhere;
+}
+.catalog-tiles .workflow {
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+}
+@container (max-width: 33rem) {
+  .workflow-actions {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+.workflow-icon[data-color='Blue'] {
+  color: var(--accent);
+  background: var(--selected);
+}
+.workflow-icon[data-color='Red'] {
+  color: var(--pdf-ink);
+  background: var(--pdf-surface);
+}
+.workflow-icon[data-color='Green'] {
+  color: var(--excel-ink);
+  background: var(--excel-surface);
+}
+.workflow-icon[data-color='Yellow'] {
+  color: var(--yellow-ink);
+  background: var(--yellow-surface);
+}
+.workflow-icon[data-color='Orange'] {
+  color: var(--image-file-ink);
+  background: var(--image-file-surface);
+}
+.workflow-icon[data-color='Purple'] {
+  color: var(--purple-ink);
+  background: var(--purple-surface);
+}
+.workflow-editor.save-dialog {
+  max-block-size: calc(100cqh - var(--s4));
+}
+.workflow-editor form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-block-size: calc(100cqh - var(--s10) - var(--s8));
+  gap: var(--s4);
+}
+.editor-fields {
+  display: grid;
+  gap: var(--s4);
+  padding: var(--s1);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.editor-fields input[type='text'] {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  padding: var(--s2);
+  min-inline-size: 0;
+  color: var(--ink);
+}
+.editor-fields textarea {
+  resize: vertical;
+  min-inline-size: 0;
+}
+.editor-fields textarea[aria-invalid='true'] {
+  border-color: var(--error);
+  box-shadow: inset 0 0 0 1px var(--error);
+}
+.editor-fields :is(input[type='text'], textarea) {
+  min-block-size: var(--control);
+  font-weight: normal;
+}
+
+.appearance-picker {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.appearance-picker legend {
+  padding: 0;
+  font-size: var(--small);
+  font-weight: 650;
+  margin-bottom: var(--s2);
+}
+.appearance-picker legend span {
+  color: var(--muted);
+  font-weight: 400;
+  margin-inline-start: var(--s2);
+}
+.appearance-picker > div {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--s3);
+}
+.appearance-picker label {
+  position: relative;
+}
+.appearance-picker input {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  cursor: pointer;
+  opacity: 0;
+}
+.appearance-picker .workflow-icon {
+  width: 100%;
+  height: var(--control);
+}
+.appearance-picker input:hover + span {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.appearance-picker input:checked + span {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+.appearance-picker input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+@container (max-width:25rem) {
+  .appearance-picker > div {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

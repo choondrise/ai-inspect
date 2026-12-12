@@ -20,10 +20,20 @@ export type OutputKind = keyof typeof outputFormats;
 const inputRole = z.enum(['workbook', 'template', 'notes', 'area-a', 'area-b', 'area-c', 'area-d']);
 export type InputRole = z.infer<typeof inputRole>;
 
+export const workflowDetails = z.object({
+  name: z.string().trim().min(1, 'Enter a workflow name.').max(80, 'Use 80 characters or fewer.'),
+  description: z.string().trim().min(1, 'Enter a description.'),
+  icon: z.enum(['Document', 'Layers', 'Spreadsheet', 'Checklist', 'Folder', 'Images']),
+  iconColor: z.enum(['Blue', 'Red', 'Green', 'Yellow', 'Orange', 'Purple']),
+});
+export type WorkflowDetails = z.infer<typeof workflowDetails>;
+
 export type Workflow = {
   id: string;
   name: string;
   description: string;
+  icon?: WorkflowDetails['icon'];
+  iconColor?: WorkflowDetails['iconColor'];
   source: 'Built-in' | 'Published';
   version: string;
   type: 'report' | 'text';

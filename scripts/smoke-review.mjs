@@ -554,7 +554,7 @@ async function issue(page, { inputs, expected }) {
       buffer: Buffer.from('Fictional attachment'),
     })),
   );
-  for (const { file, kind, color } of expected.attachmentIcons) {
+  for (const { file, kind, color, background } of expected.attachmentIcons) {
     const attachment = page.locator('.attachments li').filter({ hasText: file });
     const icon = attachment.locator(`[data-file-kind="${kind}"]`);
     const colors = await icon.evaluate((element) => {
@@ -562,6 +562,7 @@ async function issue(page, { inputs, expected }) {
       return { foreground, background };
     });
     assert.equal(colors.foreground, color);
+    if (background) assert.equal(colors.background, background);
     const [dark, light] = [luminance(colors.foreground), luminance(colors.background)].sort(
       (a, b) => a - b,
     );
@@ -1075,16 +1076,21 @@ async function saveLocation(page, { inputs, expected }) {
 
   const save = button(`Save ${expected.file}`);
   await save.click();
+  assert.deepEqual(await page.evaluate(() => window.goldenPicker.prompts), []);
+  await button('Choose location').click();
   await save.waitFor();
   assert.deepEqual(await page.evaluate(() => window.goldenPicker.committed), []);
   assert.equal(await page.getByRole('dialog', { name: 'Choose where to save' }).count(), 0);
 
   await save.click();
+  await button('Choose location').click();
   await text(`Could not save ${expected.file}. Choose a writable location and try again.`);
   assert.equal(await page.evaluate(() => window.goldenPicker.aborted), 1);
   await save.click();
+  await button('Choose location').click();
   await text(`Saved ${expected.chosenName}.`);
   await button('Save all').click();
+  await button('Choose location').click();
   await text(`Saved ${expected.archive}.`);
   const state = await page.evaluate(() => window.goldenPicker);
   assert.deepEqual(state.prompts, [expected.file, expected.file, expected.file, expected.archive]);

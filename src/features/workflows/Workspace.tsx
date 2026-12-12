@@ -3,34 +3,23 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
-  ChevronRight,
   CircleAlert,
-  FileText,
   FlaskConical,
-  FolderOpen,
-  Layers3,
   LoaderCircle,
-  RefreshCw,
-  Search,
-  Sparkles,
+  Plus,
   Square,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { BrandLogo } from '../../shared/BrandLogo';
 import { Button } from '../../shared/ui';
-import {
-  Chat,
-  Trial,
-  type Attachment,
-  type Message,
-  type ReplyFiles,
-  type Turn,
-} from './Authoring';
+import { AppWindow } from './AppDialog';
+import { Chat, Trial, type Message, type ReplyFiles } from './Authoring';
+import { Catalog, type RefreshState } from './Catalog';
+import { newDraft, switchDraft, updateDraft, type Draft } from './drafts';
 import { FileTypeIcon } from './FileTypeIcon';
 import {
   exampleSetup,
-  outputFormats,
   refreshedWorkflow,
   trialChecks,
   workflows,
@@ -41,27 +30,12 @@ import {
   type Workflow,
 } from './model';
 import { RunSetup, type InputPreference } from './RunSetup';
-import { SaveFileFallback, useSaveFile } from './SaveFile';
+import { SaveDialog, useSaveFile } from './SaveFile';
 import { createDemoArchive, createDemoFile, demoOutput } from './simulated-documents';
 import { TrialSetup, type TrialConfiguration } from './TrialSetup';
+import { WorkspaceSidebar } from './WorkspaceSidebar';
 
 type RunState = 'idle' | 'running' | 'ready' | 'failed' | 'stopped';
-type RefreshState = 'idle' | 'refreshing' | 'updated' | 'current';
-type TrialState =
-  | {
-      stage: 'published';
-      configuration: TrialConfiguration;
-      files: ReplyFiles;
-      checkTables: boolean;
-    }
-  | { stage: 'unprepared'; configuration?: never }
-  | { stage: 'preparing'; configuration?: never }
-  | { stage: 'setup'; configuration?: TrialConfiguration }
-  | {
-      stage: 'generating' | 'checking' | 'review';
-      configuration: TrialConfiguration;
-    };
-
 const authoringSteps = ['Authoring', 'Trial setup', 'Review trial', 'Publish'] as const;
 
 function AuthoringProgress({ current }: { current: (typeof authoringSteps)[number] }) {
@@ -106,119 +80,6 @@ const starterMessages: Message[] = [
   },
 ];
 
-function Catalog({
-  list,
-  tiles,
-  query,
-  onSearch,
-  onSelect,
-  onAuthor,
-  refreshState,
-  onRefresh,
-}: {
-  list: Workflow[];
-  tiles: boolean;
-  query: string;
-  onSearch: (value: string) => void;
-  onSelect: (workflow: Workflow) => void;
-  onAuthor: () => void;
-  refreshState: RefreshState;
-  onRefresh: () => void;
-}) {
-  const shown = list.filter((workflow) =>
-    `${workflow.name} ${workflow.description} ${workflow.source}`
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
-  return (
-    <>
-      <div className="app-heading">
-        <div>
-          <h2>Workflows</h2>
-        </div>
-      </div>
-      <div className="catalog-tools">
-        <label className="search">
-          <Search size={17} />
-          <span className="sr-only">Search workflows</span>
-          <input
-            type="search"
-            placeholder="Search workflows"
-            value={query}
-            onChange={(event) => onSearch(event.target.value)}
-          />
-        </label>
-        <div className="catalog-actions">
-          <span className="hint catalog-count">
-            {shown.length} {shown.length === 1 ? 'workflow' : 'workflows'}
-          </span>
-          <Button
-            className="button-icon"
-            aria-label="Refresh workflows"
-            title="Refresh workflows"
-            onClick={onRefresh}
-            disabled={refreshState === 'refreshing'}
-          >
-            <RefreshCw
-              className={refreshState === 'refreshing' ? 'spinner' : undefined}
-              size={16}
-              aria-hidden="true"
-            />
-          </Button>
-          <Button onClick={onAuthor}>
-            <Sparkles size={16} /> New workflow
-          </Button>
-        </div>
-      </div>
-      {refreshState !== 'idle' && (
-        <p className="catalog-refresh hint" role="status">
-          {refreshState === 'refreshing'
-            ? 'Refreshing workflows…'
-            : refreshState === 'updated'
-              ? '1 new workflow added.'
-              : 'Workflows are up to date.'}
-        </p>
-      )}
-      <div className={`catalog ${tiles ? 'catalog-tiles' : ''}`}>
-        {shown.map((workflow) => (
-          <article className="workflow" key={workflow.id}>
-            <span className="workflow-icon">
-              {workflow.type === 'report' ? <FileText size={22} /> : <Layers3 size={21} />}
-            </span>
-            <div className="workflow-description">
-              <div className="workflow-name">
-                <h3>{workflow.name}</h3>
-                <span className="tag">{workflow.source}</span>
-              </div>
-              <p>{workflow.description}</p>
-              <small>
-                {workflow.inputs} <ArrowRight size={12} />{' '}
-                {workflow.outputs.length > 3
-                  ? `${workflow.outputs.length} outputs`
-                  : workflow.outputs.map((kind) => outputFormats[kind]).join(' + ')}{' '}
-                <span>·</span> v{workflow.version}
-              </small>
-            </div>
-            <Button aria-label={`Run ${workflow.name}`} onClick={() => onSelect(workflow)}>
-              Run <ChevronRight size={15} />
-            </Button>
-          </article>
-        ))}
-        {shown.length === 0 && (
-          <div className="empty">
-            <FolderOpen size={24} />
-            <h3>{query ? 'No matching workflows' : 'No workflows yet'}</h3>
-            <p>
-              {query ? 'Try a different search.' : 'Create a workflow to add it to the catalog.'}
-            </p>
-            {query && <Button onClick={() => onSearch('')}>Clear search</Button>}
-          </div>
-        )}
-      </div>
-    </>
-  );
-}
-
 export function Workspace({
   screen,
   layouts,
@@ -246,6 +107,7 @@ export function Workspace({
   const {
     download,
     closeDownload,
+    chooseLocation,
     status: saveStatus,
     error: saveError,
     saving,
@@ -253,33 +115,78 @@ export function Workspace({
     clearSaveStatus,
   } = useSaveFile();
   const [forceError, setForceError] = useState(scenario === 'issue');
-  const [messages, setMessages] = useState(scenario === 'empty' ? [] : starterMessages);
-  const [draftMessage, setDraftMessage] = useState('');
-  const [chatSession, setChatSession] = useState(0);
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [turn, setTurn] = useState<Turn>('idle');
-  const [checkTables, setCheckTables] = useState(true);
-  const [failedTrial, setFailedTrial] = useState(scenario === 'issue');
-  const [inlineTrial, setInlineTrial] = useState(false);
-  const [trialReady, setTrialReady] = useState(scenario !== 'empty');
-  const [trial, setTrial] = useState<TrialState>({ stage: 'unprepared' });
+  const nextId = useRef(0);
+  const [drafts, setDrafts] = useState(() => [
+    newDraft(0, scenario === 'empty' ? [] : starterMessages, scenario === 'issue'),
+  ]);
+  const active = drafts[0]!;
+  const {
+    id,
+    messages,
+    draftMessage,
+    attachments,
+    turn,
+    checkTables,
+    failedTrial,
+    inlineTrial,
+    trialReady,
+    trial,
+    chatSession,
+  } = active;
+  function change(patch: Partial<Draft>) {
+    setDrafts((current) => updateDraft(current, id, patch));
+  }
+  function selectDraft(next: Draft) {
+    setDrafts((current) => switchDraft(current, next));
+    navigate('chat');
+  }
+  function newChat() {
+    selectDraft(newDraft(++nextId.current));
+  }
+  function deleteDraft(target: number) {
+    cancelTimer(target);
+    if (target === id) {
+      const blank = newDraft(++nextId.current);
+      setDrafts((current) => [blank, ...current.filter((item) => item.id !== target)]);
+      if (screen === 'trial' || screen === 'chat') navigate('chat');
+    } else setDrafts((current) => current.filter((item) => item.id !== target));
+  }
+  function setTrial(value: Draft['trial']) {
+    change({ trial: value });
+  }
+  function setInlineTrial(value: boolean) {
+    change({ inlineTrial: value });
+  }
   const preparing = trial.stage === 'preparing';
   const trialBusy = preparing || trial.stage === 'generating' || trial.stage === 'checking';
   const published = trial.stage === 'published';
   const runTimer = useRef<number | undefined>(undefined);
-  const turnTimer = useRef<number | undefined>(undefined);
-  const trialTimer = useRef<number | undefined>(undefined);
+  const [timers] = useState(() => new Map<number, number>());
+  function cancelTimer(target: number) {
+    window.clearTimeout(timers.get(target));
+    timers.delete(target);
+  }
+  function schedule(callback: () => void, delay: number) {
+    cancelTimer(id);
+    timers.set(
+      id,
+      window.setTimeout(() => {
+        timers.delete(id);
+        callback();
+      }, delay),
+    );
+  }
   const refreshTimer = useRef<number | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
 
   useEffect(
     () => () => {
       window.clearTimeout(runTimer.current);
-      window.clearTimeout(turnTimer.current);
-      window.clearTimeout(trialTimer.current);
+      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.clear();
       window.clearTimeout(refreshTimer.current);
     },
-    [],
+    [timers],
   );
 
   function refreshCatalog() {
@@ -308,14 +215,14 @@ export function Workspace({
   function openTrial() {
     if (trial.stage === 'unprepared') {
       setTrial({ stage: 'preparing' });
-      trialTimer.current = window.setTimeout(() => setTrial({ stage: 'setup' }), 2200);
+      schedule(() => setTrial({ stage: 'setup' }), 2200);
     }
     if (screen === 'chat' && layouts.author === 'side') setInlineTrial(true);
     else navigate('trial');
   }
 
   function cancelPreparation() {
-    window.clearTimeout(trialTimer.current);
+    cancelTimer(id);
     setTrial({ stage: 'unprepared' });
     closeTrialSetup();
   }
@@ -331,30 +238,35 @@ export function Workspace({
         : /\bbatch\b/i.test(text)
           ? batchReply
           : exampleReply;
-    setInlineTrial(false);
-    setTrialReady(false);
-    setTrial({ stage: 'unprepared' });
-    setMessages((current) => [...current, { role: 'You', text, attachments }]);
-    setAttachments([]);
-    setDraftMessage('');
-    setTurn('running');
-    turnTimer.current = window.setTimeout(() => {
-      setMessages((current) => [
-        ...current,
-        {
-          role: 'Assistant',
-          text: skipTables
-            ? 'I’ll skip the table structure check. Set up a trial to review the updated checks.'
-            : restoreTables
-              ? 'I’ll include the table structure check.'
-              : 'I’ve updated the draft workflow. You can review the example output or choose your own reference in trial setup.',
-          files,
-        },
-      ]);
-      if (skipTables || restoreTables) setCheckTables(!skipTables);
-      setFailedTrial(false);
-      setTrialReady(true);
-      setTurn('idle');
+    const sent: Message[] = [...messages, { role: 'You', text, attachments }];
+    change({
+      inlineTrial: false,
+      trialReady: false,
+      trial: { stage: 'unprepared' },
+      messages: sent,
+      attachments: [],
+      draftMessage: '',
+      turn: 'running',
+    });
+    schedule(() => {
+      change({
+        messages: [
+          ...sent,
+          {
+            role: 'Assistant',
+            text: skipTables
+              ? 'I’ll skip the table structure check. Set up a trial to review the updated checks.'
+              : restoreTables
+                ? 'I’ll include the table structure check.'
+                : 'I’ve updated the draft workflow. You can review the example output or choose your own reference in trial setup.',
+            files,
+          },
+        ],
+        checkTables: skipTables || restoreTables ? !skipTables : checkTables,
+        failedTrial: false,
+        trialReady: true,
+        turn: 'idle',
+      });
     }, 2000);
   }
 
@@ -367,10 +279,11 @@ export function Workspace({
         name: 'Progress review report',
         description: 'Apply the approved progress updates to a Word template.',
         source: 'Published',
-        version: previous ? String(Number.parseInt(previous.version, 10) + 1) + '.0' : '1.0',
         type: 'report',
         inputs: 'Excel + Word',
         inputRoles: ['workbook', 'template'],
+        ...previous,
+        version: previous ? String(Number.parseInt(previous.version, 10) + 1) + '.0' : '1.0',
         outputs: assistantFiles.kinds,
       };
       return previous
@@ -378,23 +291,23 @@ export function Workspace({
         : [...current, updated];
     });
     setQuery('');
-    setCheckTables(true);
-    setTrial({ ...trial, stage: 'published', files: assistantFiles, checkTables });
-    setMessages([]);
-    setAttachments([]);
-    setDraftMessage('');
-    setTrialReady(false);
-    setChatSession((session) => session + 1);
+    change({
+      ...newDraft(id),
+      failedTrial,
+      chatSession: chatSession + 1,
+      inlineTrial,
+      trial: { ...trial, stage: 'published', files: assistantFiles, checkTables },
+    });
     clearSaveStatus();
   }
 
   function startTrial(configuration: TrialConfiguration) {
-    window.clearTimeout(trialTimer.current);
+    cancelTimer(id);
     setTrial({ stage: 'generating', configuration });
     if (screen === 'trial') window.requestAnimationFrame(() => heading.current?.focus());
-    trialTimer.current = window.setTimeout(() => {
+    schedule(() => {
       setTrial({ stage: 'checking', configuration });
-      trialTimer.current = window.setTimeout(() => {
+      schedule(() => {
         setTrial({ stage: 'review', configuration });
       }, 1200);
     }, 1400);
@@ -402,7 +315,7 @@ export function Workspace({
 
   function returnToTrialSetup() {
     if (trial.configuration) {
-      window.clearTimeout(trialTimer.current);
+      cancelTimer(id);
       setTrial({ stage: 'setup', configuration: trial.configuration });
       if (screen === 'trial') window.requestAnimationFrame(() => heading.current?.focus());
     }
@@ -448,13 +361,14 @@ export function Workspace({
 
   function refineChecks() {
     setInlineTrial(false);
-    setDraftMessage(
-      draftMessage ||
+    change({
+      draftMessage:
+        draftMessage ||
         (trial.stage === 'review' && failedTrial
           ? 'The progress value differs from the reference. Please check the source mapping.'
           : 'Please change the automatic checks so that '),
-    );
-    setChatSession((session) => session + 1);
+      chatSession: chatSession + 1,
+    });
     navigate('chat');
   }
 
@@ -478,7 +392,9 @@ export function Workspace({
     ) : trial.stage === 'setup' ? (
       <TrialSetup
         checks={checks}
+        key={id}
         initial={trial.configuration}
+        onChange={(configuration) => setTrial({ stage: 'setup', configuration })}
         outputNames={assistantOutputs.map((output) => output.name)}
         onSaveExamples={() => saveOutputs('examples')}
         onRefine={refineChecks}
@@ -571,7 +487,7 @@ export function Workspace({
       : { mode: 'folder', folder: 'Weekly inspection' });
 
   return (
-    <div className="app-preview">
+    <AppWindow>
       <div className="window-title">
         <BrandLogo />
         <strong>AI Inspect</strong>
@@ -583,29 +499,17 @@ export function Workspace({
         </div>
       </div>
       <div className="window-body">
-        <nav className="app-nav" aria-label="AI Inspect workspace">
-          <span className="nav-caption">Workspace</span>
-          <button
-            type="button"
-            aria-current={['catalog', 'setup', 'result'].includes(screen) ? 'page' : undefined}
-            onClick={() => navigate('catalog')}
-          >
-            <Layers3 size={17} /> Workflows
-          </button>
-          <button
-            type="button"
-            aria-current={['chat', 'trial'].includes(screen) ? 'page' : undefined}
-            onClick={() => navigate('chat')}
-          >
-            <Sparkles size={17} /> Authoring
-            {(turn === 'running' || trialBusy) && (
-              <LoaderCircle className="spinner" size={15} aria-hidden="true" />
-            )}
-          </button>
-          <div className="app-nav-footer">
-            <span className="status-dot" /> Demo server
-          </div>
-        </nav>
+        <WorkspaceSidebar
+          navigate={navigate}
+          busy={turn === 'running' || trialBusy}
+          drafts={drafts}
+          active={screen === 'chat' || screen === 'trial'}
+          onSelect={selectDraft}
+          onDelete={deleteDraft}
+          onRename={(target, title) =>
+            setDrafts((current) => updateDraft(current, target, { title }))
+          }
+        />
         <div
           key={screen}
           className={`app-main app-main-${screen}`}
@@ -623,7 +527,13 @@ export function Workspace({
                 setSelected(workflow);
                 navigate('setup');
               }}
-              onAuthor={() => navigate('chat')}
+              onAuthor={newChat}
+              onEdit={(updated) => {
+                setCatalog((current) =>
+                  current.map((item) => (item.id === updated.id ? updated : item)),
+                );
+                if (selected.id === updated.id) setSelected(updated);
+              }}
               refreshState={refreshState}
               onRefresh={refreshCatalog}
             />
@@ -652,7 +562,8 @@ export function Workspace({
                       : screen === 'result'
                         ? 'Save the generated files to review them in your document tools.'
                         : screen === 'chat'
-                          ? 'Describe the document rules, then test them on examples.'
+                          ? active.title ||
+                            'Describe the document rules, then test them on examples.'
                           : published
                             ? 'The workflow is available in the catalog.'
                             : reviewingTrial
@@ -663,17 +574,23 @@ export function Workspace({
                   </p>
                 </div>
                 {screen === 'chat' && (
-                  <Button
-                    tone="primary"
-                    disabled={
-                      !trialReady ||
-                      turn === 'running' ||
-                      (layouts.author === 'side' && inlineTrial)
-                    }
-                    onClick={openTrial}
-                  >
-                    <FlaskConical size={17} /> {trialAction} <ArrowRight size={16} />
-                  </Button>
+                  <div className="chat-actions">
+                    <Button onClick={newChat}>
+                      <Plus size={16} />
+                      New chat
+                    </Button>
+                    <Button
+                      tone="primary"
+                      disabled={
+                        !trialReady ||
+                        turn === 'running' ||
+                        (layouts.author === 'side' && inlineTrial)
+                      }
+                      onClick={openTrial}
+                    >
+                      <FlaskConical size={17} /> {trialAction} <ArrowRight size={16} />
+                    </Button>
+                  </div>
                 )}
               </div>
               {screen === 'setup' && (
@@ -743,7 +660,7 @@ export function Workspace({
                             tone="primary"
                             disabled={saving}
                             onClick={() => {
-                              const name = `${runWorkflow.name} - ${setup.date}.zip`;
+                              const name = `${runWorkflow.name.replace(/[<>:"/\\|?*]/g, '-')} - ${setup.date}.zip`;
                               void save({ name, create: () => createDemoArchive(outputs) });
                             }}
                           >
@@ -794,28 +711,30 @@ export function Workspace({
               {screen === 'chat' && (
                 <div className={`author-layout ${layouts.author === 'side' ? 'author-side' : ''}`}>
                   <Chat
-                    key={chatSession}
+                    key={id + '-' + chatSession}
                     initialPrompt={draftMessage}
-                    onDraftChange={setDraftMessage}
+                    onDraftChange={(text) => change({ draftMessage: text })}
                     messages={messages}
                     attachments={attachments}
                     turn={turn}
                     trialRunning={trialBusy}
                     onSend={send}
                     onStop={() => {
-                      window.clearTimeout(turnTimer.current);
-                      setTurn('stopped');
+                      cancelTimer(id);
+                      change({ turn: 'stopped' });
                     }}
                     onAttach={(names) =>
-                      setAttachments((current) => [
-                        ...current,
-                        ...names
-                          .filter((name) => !current.some((item) => item.name === name))
-                          .map((name) => ({ id: name, name })),
-                      ])
+                      change({
+                        attachments: [
+                          ...attachments,
+                          ...names
+                            .filter((name) => !attachments.some((item) => item.name === name))
+                            .map((name) => ({ id: name, name })),
+                        ],
+                      })
                     }
-                    onRemove={(id) =>
-                      setAttachments((current) => current.filter((item) => item.id !== id))
+                    onRemove={(fileId) =>
+                      change({ attachments: attachments.filter((item) => item.id !== fileId) })
                     }
                     onSave={(request) => {
                       void save(request);
@@ -863,7 +782,9 @@ export function Workspace({
         <span>AI Inspect · v{__APP_VERSION__}</span>
         <span>Powered by "Code Inspect" Intelligence</span>
       </footer>
-      {download && <SaveFileFallback download={download} onClose={closeDownload} />}
-    </div>
+      {download && (
+        <SaveDialog chooseLocation={chooseLocation} download={download} onClose={closeDownload} />
+      )}
+    </AppWindow>
   );
 }

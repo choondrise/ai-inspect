@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useId, useState } from 'react';
 
 import { Button } from '../../shared/ui';
 
+import { AppDialog } from './AppDialog';
+
 export type SaveRequest = { name: string; create: () => Blob };
-type Download = { name: string; blob: Blob };
+type Download = { name: string; blob: Blob } | { name: string; request: SaveRequest };
 type SavePicker = (options: { suggestedName: string }) => Promise<FileSystemFileHandle>;
 
 export function useSaveFile() {
@@ -18,7 +19,17 @@ export function useSaveFile() {
     setError('');
   }
 
-  async function save(request: SaveRequest) {
+  function save(request: SaveRequest) {
+    clearSaveStatus();
+    if ('showSaveFilePicker' in window && typeof window.showSaveFilePicker === 'function') {
+      setDownload({ name: request.name, request });
+    } else {
+      void chooseLocation(request);
+    }
+  }
+
+  async function chooseLocation(request: SaveRequest) {
+    setDownload(null);
     clearSaveStatus();
     const showPicker = (window as Window & { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
 
@@ -59,6 +70,7 @@ export function useSaveFile() {
 
   return {
     download,
+    chooseLocation,
     closeDownload: () => setDownload(null),
     status,
     error,
@@ -68,52 +80,52 @@ export function useSaveFile() {
   };
 }
 
-export function SaveFileFallback({
+export function SaveDialog({
   download,
   onClose,
+  chooseLocation,
 }: {
   download: Download;
   onClose: () => void;
+  chooseLocation: (request: SaveRequest) => Promise<void>;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const title = useId();
   const description = useId();
   const [url, setUrl] = useState('');
-
   useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-  }, []);
-
-  useEffect(() => {
+    if (!('blob' in download)) return;
     const objectUrl = URL.createObjectURL(download.blob);
     setUrl(objectUrl);
     return () => URL.revokeObjectURL(objectUrl);
   }, [download]);
-
-  return createPortal(
-    <dialog
-      className="save-dialog"
-      ref={dialog}
-      aria-labelledby={title}
-      aria-describedby={description}
-      onClose={onClose}
-    >
+  return (
+    <AppDialog label={title} description={description} onClose={onClose}>
       <h2 id={title}>Choose where to save</h2>
       <p className="save-filename">{download.name}</p>
       <p id={description}>
-        Right-click the download link and choose <strong>Save Link As</strong> to pick a folder.
-        Clicking the link uses your browser’s download settings.
+        {'request' in download ? (
+          'Choose a folder and file name on your device.'
+        ) : (
+          <>
+            Right-click the download link and choose <strong>Save Link As</strong> to pick a folder.
+            Clicking the link uses your browser’s download settings.
+          </>
+        )}
       </p>
       <div className="form-actions">
-        <Button onClick={() => dialog.current?.close()}>Close</Button>
-        {url && (
-          <a className="button button-primary" href={url} download={download.name}>
-            Download file
-          </a>
+        <Button onClick={onClose}>Close</Button>
+        {'request' in download ? (
+          <Button tone="primary" onClick={() => void chooseLocation(download.request)}>
+            Choose location
+          </Button>
+        ) : (
+          url && (
+            <a className="button button-primary" href={url} download={download.name}>
+              Download file
+            </a>
+          )
         )}
       </div>
-    </dialog>,
-    document.body,
+    </AppDialog>
   );
 }

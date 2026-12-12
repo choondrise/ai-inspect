@@ -12,11 +12,11 @@ Run **Site documentation batch** to try seven inputs and 48 outputs. In the work
 
 Runs with multiple outputs offer **Save all**, which downloads the complete result as one ZIP file. You can also save each output individually.
 
-Save opens the native destination picker when your browser supports it. In other browsers, the save prompt offers a download link you can right-click and save to a folder of your choice.
+Save opens a prompt inside the app window. Choose location opens the native destination picker when your browser supports it. In other browsers, the save prompt offers a download link you can right-click and save to a folder of your choice.
 
 The results screen lists downloadable files. Open saved files in Word, Excel, or another document tool for content review.
 
-File icons use green for Excel, the app’s blue for Word, red for PDF, off-white for text, and orange for images.
+File icons use green for Excel, the app’s blue for Word, red for PDF, light gray for text, and orange for images.
 
 Sending a chat message places its attachments above that message and clears them from the composer. User messages appear on the right, and assistant messages appear on the left. Assistant files appear below the reply as individual downloads for up to three files or as one ZIP for larger batches. Ask the demo assistant for a batch to see the ZIP. Publishing resets the chat.
 

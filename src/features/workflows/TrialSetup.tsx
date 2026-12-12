@@ -62,6 +62,7 @@ function TrialFileList({
 
 export function TrialSetup({
   initial,
+  onChange,
   checks,
   outputNames,
   onSaveExamples,
@@ -71,6 +72,7 @@ export function TrialSetup({
   onReturn,
 }: {
   checks: Check[];
+  onChange: (configuration: TrialConfiguration) => void;
   initial?: TrialConfiguration | undefined;
   outputNames: readonly string[];
   onSaveExamples: () => void;
@@ -124,7 +126,7 @@ export function TrialSetup({
     if (!added.length) return;
     const files = [...getValues(field), ...added];
     setValue(field, files, { shouldValidate: isSubmitted });
-    if (field !== 'referenceFiles') return;
+    if (field !== 'referenceFiles') return onChange(getValues());
 
     const matches = [...getValues('references')];
     const used = new Set(matches.map((reference) => reference.fileId));
@@ -143,6 +145,7 @@ export function TrialSetup({
       }
     }
     setValue('references', matches, { shouldValidate: isSubmitted });
+    onChange(getValues());
   }
 
   function removeFile(field: 'testFiles' | 'referenceFiles', id: number) {
@@ -158,6 +161,7 @@ export function TrialSetup({
         { shouldValidate: isSubmitted },
       );
     }
+    onChange(getValues());
   }
 
   function chooseReference(output: string, value: string) {
@@ -166,6 +170,7 @@ export function TrialSetup({
     const file = getValues('referenceFiles').find((candidate) => String(candidate.id) === value);
     if (file) remaining.push({ output, name: file.name, fileId: file.id });
     setValue('references', remaining, { shouldValidate: isSubmitted });
+    onChange(getValues());
   }
 
   return (
@@ -249,15 +254,16 @@ export function TrialSetup({
           </Button>
           <Button
             disabled={references.length === outputNames.length}
-            onClick={() =>
+            onClick={() => {
               setValue(
                 'references',
                 outputNames.map(
                   (output) => referencesByOutput.get(output) ?? { output, name: output },
                 ),
                 { shouldValidate: isSubmitted },
-              )
-            }
+              );
+              onChange(getValues());
+            }}
           >
             Use examples for unmatched outputs
           </Button>
