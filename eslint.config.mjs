@@ -10,6 +10,7 @@ export default tseslint.config(
       globals: {
         process: 'readonly',
         Buffer: 'readonly',
+        AbortController: 'readonly',
         console: 'readonly',
         URL: 'readonly',
         document: 'readonly',
@@ -27,7 +28,7 @@ export default tseslint.config(
   },
   { ignores: ['dist/', 'node_modules/'] },
   {
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}', 'electron/*.ts'],
     extends: [tseslint.configs.recommendedTypeChecked],
     languageOptions: { parserOptions: { projectService: true } },
     plugins: { 'react-hooks': hooks },

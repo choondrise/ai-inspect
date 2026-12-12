@@ -22,3 +22,5 @@ coverage/
 /.pilot-private/
 __pycache__/
 .pytest_cache/
+*.aiinspect.json
+installation.bin

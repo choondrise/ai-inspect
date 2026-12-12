@@ -1,12 +1,12 @@
 # Current project context
 
-The offline design is approved. See the [desktop pilot decisions](./pilot.md) for the first Electron integration milestone, server findings and deferred work. The current build is still the offline prototype.
+The offline design is approved. See the [desktop pilot decisions](./pilot.md) for the first Electron integration milestone, server findings and deferred work. The [desktop development build](desktop.md) runs inspection workflows separately from the offline prototype.
 
 The original [AI Inspect logo](../assets/branding/ai-inspect-logo.png) is the source asset for the review header, desktop preview title bar, and browser tab. When packaging Electron, derive the platform icons from this PNG and use them for the installed app and its shortcuts. Verify the icon in the Windows taskbar and installed shortcuts, and in the macOS Dock if macOS ships. [Electron Forge icon guidance](https://www.electronforge.io/guides/create-and-add-icons)
 
 The existing client VPS has an authenticated document API, a private runner, a saved workflow catalog, and a Word report generator. The HTML uses simulated operations and fictional documents. The business rules and open design choices are in its Business rules and Questions sections.
 
-The first live workflow will use Run workflow to submit the displayed Excel workbook, Word template, and editable report date. The report generator must read template metadata from the document, accept arbitrary input basenames and any valid report date, and preserve images for manual review. Scheduling is deferred.
+The first desktop workflow uses Run workflow to submit the displayed Excel workbook, Word template, and editable report date. The report generator must read template metadata from the document, accept arbitrary input basenames and any valid report date, and preserve images for manual review. Scheduling is deferred.
 
 ## Golden verification
 

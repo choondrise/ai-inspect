@@ -1,6 +1,6 @@
 # AI Inspect
 
-AI Inspect is a planned Electron desktop client for running and authoring document automations. This repository currently contains its interactive design review prototype.
+AI Inspect includes an [Electron development build](docs/desktop.md) for running inspection reports and an independent offline design review for the full workflow and authoring experience.
 
 ## Design review
 
@@ -50,4 +50,4 @@ The golden cases use the prototype’s Example, Empty, and Issue starting states
 
 The browser journeys cover BR-01 through BR-07 in the review UI, including catalog refresh, all sample workflows, file and date validation, external saves, authoring, critical overrides and publication. The additional suite scans ten representative screens with axe. The 70% coverage floor applies to the workflow logic modules exercised by the Node tests. Browser coverage is tracked by scenario.
 
-The review build uses synthetic documents and a scripted assistant. Real Excel transformations, server persistence, AI responses, and native Electron packaging require separate integration tests when those features ship. This project has no database, Python service, IPC or deployment target.
+The review build uses synthetic documents and a scripted assistant. Electron IPC and desktop report generation have separate tests. The server source and client-specific evidence stay in the private repository.

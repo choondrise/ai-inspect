@@ -69,6 +69,11 @@ jobs:
           sha256sum 'AI Inspect - Design Review.html' package-lock.json
       - name: Install Chromium
         run: npx --no-install playwright install --with-deps chromium
+      - name: Desktop build and isolated window smoke
+        run: |
+          node node_modules/electron/install.js
+          npm run desktop:build
+          xvfb-run -a npm run desktop:smoke
       - name: Golden smoke cases
         run: npm run smoke
       - name: User journeys and accessibility

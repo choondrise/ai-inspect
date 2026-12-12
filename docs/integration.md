@@ -1,6 +1,24 @@
 # Windows pilot integration acceptance
 
-This is a plan. The HTML review uses simulations. The [pilot decisions](pilot.md) define scope. The server's private report follow-up tracks outstanding wording, placement, template, date-policy and presentation differences. Keep these out of the integration change. A successful transfer does not certify report accuracy.
+The HTML review uses simulations. The [pilot decisions](pilot.md) define scope. The server's private report follow-up tracks outstanding wording, placement, template, date-policy and presentation differences. Keep these out of the integration change. A successful transfer does not certify report accuracy.
+
+## Implementation tracker
+
+Mark each step complete with a tested revision and evidence. The first milestone covers steps 1 through 5 for both projects on Windows. The pilot decisions are settled. Expand strict server type checks throughout.
+
+- [ ] 1. Electron foundation and security
+- [ ] 2. Server connectivity and authentication
+- [ ] 3. Separate PIREKO and WE-KR catalog entries
+- [ ] 4. Native file handling and persistent folder preferences
+- [ ] 5. Real execution, progress and verified downloads
+- [ ] 6. Croatian localization
+- [ ] 7. AI-assisted authoring
+- [ ] 8. Trial verification and publication
+- [ ] 9. Windows packaging and comprehensive testing
+
+### Progress on 12 December 2026
+
+Steps 1 through 5 have a [development build](desktop.md). Linux Electron ran both project workflows with synthetic inputs through the local HTTPS API and generator. Native dialog responses were automated. Encrypted settings and saved folder recovery passed on relaunch. Server release `fec06a3` passed CI and was activated on the pilot VPS. Authenticated catalog and isolated worker checks passed separately. Keep the boxes open pending installed Windows acceptance, including real dialogs, live network tests and interruption cases. The deferred generator findings remain tracked in private Git.
 
 ## First working workflow
 
