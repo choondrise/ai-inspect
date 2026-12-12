@@ -13,6 +13,10 @@ const resources = new Map([
 const policy =
   "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 app.setName('AI Inspect');
+if (app.isPackaged) {
+  for (const flag of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address'])
+    app.commandLine.removeSwitch(flag);
+}
 protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true } },
 ]);
@@ -81,8 +85,14 @@ else
         if (!parsed.success) throw new Error('Invalid desktop request');
         return main.dispatch(parsed.data);
       });
+      let closing = false;
+      let finishClose = false;
       win.on('close', (event) => {
-        if (main.active) {
+        if (closing && !finishClose) {
+          event.preventDefault();
+          return;
+        }
+        if (main.active && !finishClose) {
           const response = dialog.showMessageBoxSync(win, {
             type: 'warning',
             message: 'An operation is in progress.',
@@ -95,7 +105,17 @@ else
             event.preventDefault();
             return;
           }
+          event.preventDefault();
+          closing = true;
           main.stop();
+          const until = Date.now() + 5000;
+          const timer = setInterval(() => {
+            if (main.active && Date.now() < until) return;
+            clearInterval(timer);
+            finishClose = true;
+            if (!win.isDestroyed()) win.close();
+          }, 100);
+          return;
         }
         remember(win);
       });

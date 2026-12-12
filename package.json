@@ -19,7 +19,8 @@
     "policy": "node scripts/policy.mjs",
     "desktop:build": "npm run typecheck && node scripts/build-desktop.mjs",
     "desktop": "npm run desktop:build && electron .",
-    "desktop:smoke": "node scripts/smoke-desktop.mjs"
+    "desktop:smoke": "node scripts/smoke-desktop.mjs",
+    "windows:test-build": "npm run desktop:build && node scripts/package-windows.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.2.2",
@@ -31,6 +32,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electron/fuses": "2.1.3",
+    "@electron/packager": "20.3.1",
     "@eslint/js": "9.39.1",
     "@types/node": "22.20.8",
     "@types/react": "19.3.0",
@@ -43,6 +46,7 @@
     "eslint-plugin-react-hooks": "7.0.1",
     "eslint-plugin-security": "4.2.1",
     "playwright": "1.65.1",
+    "pngjs": "7.0.0",
     "prettier": "3.10.2",
     "tsx": "4.23.15",
     "typescript": "5.9.3",

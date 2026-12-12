@@ -51,3 +51,7 @@ Steps 1 through 5 have a [development build](desktop.md). Linux Electron ran bot
 ## Evidence required
 
 Run desktop and server gates, contract tests against an isolated service and installed journeys on a clean Windows machine without developer tools. Before distribution verify signing, hardened Electron fuses, icons, shortcuts and manual upgrade. Run the authenticated end-to-end report on the intended network. Include offline startup, connection loss, cancellation races, wrong certificate, changed inputs and failed downloads. Record the installer hash, server revision, configuration version, test results, known differences and human sign-off without client documents or credentials. Keep a working prior installer and compatible server release.
+
+### Windows test handoff
+
+The [personal test build](desktop.md#windows-11-x64-personal-test) supports a separate synthetic practice run without live provisioning. Record Windows version, ZIP SHA-256, native dialog results, folder isolation, close and cancellation behavior, saved report checks and any failures. Recheck on Windows with the live service once provisioning is authorized. The local fixture does not establish live network acceptance or signing.
