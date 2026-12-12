@@ -4,12 +4,26 @@ The approved offline design is the interaction reference. Keep it runnable again
 
 See the [integration acceptance plan](integration.md) for milestones, failure cases and verification. Report wording and presentation corrections are deferred and tracked privately.
 
+## Agreed integration order
+
+Start with existing deterministic workflows on Windows. Keep operating-system integrations behind the Electron bridge so the same screens and contracts can be reused on other platforms. Prove PIREKO end to end before integrating live AI authoring. Expose PIREKO and WE-KR as separate server-defined workflows. Each card supplies the project identifier regardless of filenames.
+
+Add Croatian UI localization after the first working workflow and before client delivery. Keep labels, dates, validation and error messages translatable from the start. Expand strict server type checking as each module is integrated and keep migrated modules in CI.
+
+## Desktop preferences and availability
+
+- Remember one local folder per workflow across restarts. Keep manual selection available for files from different locations. Never upload an entire folder.
+- Restore window size and position on launch. Keep the window accessible when the monitor configuration changes.
+- If the server is unreachable, open the application with an explanation and **Retry**. Reconnect without restarting the app or resubmitting work.
+- Allow one active workflow at a time. Warn before closing during an active operation. Let the user stay in the app. A close request does not prove that the server stopped.
+- Show upload and download percentages when the total byte count is known. Show activity without an invented percentage during processing or transfers with an unknown total.
+
 ## First acceptance milestone
 
 The owner installs the Windows client personally and configures one dedicated server for one operator. Updates are manual. Use one client build with per-installation configuration. No simultaneous operators, tenant selector, job-level client identity, scheduling or run recovery in this pilot.
 
 1. Connect to the authenticated server, load its catalog and refresh without restarting.
-2. Select an Excel workbook and Word template independently or suggest the most recently modified matching files from saved local folders. Confirm the selections and editable report date with Run workflow. Send only the chosen files. Accept arbitrary basenames and any valid report date.
+2. Select an Excel workbook and Word template independently or suggest the most recently modified matching files from the workflow’s saved local folder. Confirm the selections and editable report date with Run workflow. Send only the chosen files. Accept arbitrary basenames and any valid report date.
 3. Run the existing generator once. Surface failures and cancellations without automatic resubmission. Use the template metadata to advance the report number. Produce one Word report. Preserve images for manual handling.
 4. Save to a chosen destination. Verify the 20 November template and 27 November workbook against the approved 27 November report outside Git. Check updated values, dates, numbering and layout separately from manual image edits. Repeat with renamed inputs and an earlier report date. Require human inspection before use.
 5. Exercise the installed app on Windows, including shortcuts, icon, uploads, downloads, disconnects, expired authentication and cancellation. The offline browser tests cannot establish desktop or server behavior.
@@ -39,7 +53,7 @@ Check server capabilities before enabling TXT input, workflow metadata editing o
 
 ## Later versions
 
-- **Early priority** Prepare Croatian UI localization after the English pilot. Keep user-facing text, date formats and validation messages easy to translate.
+- Allow a separate saved folder for each input role within a workflow. Preserve the existing shared folder as the default when upgrading.
 - Add a one-time application login code for self-service installation.
 - Allow conversational modification of existing automation logic, including owner-created workflows, through a new trial and explicit publication. Keep the current version active during editing.
 - Add duplication, version history, rollback, archiving and a deliberate deletion policy covering retained examples.
