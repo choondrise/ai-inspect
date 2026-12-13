@@ -44,7 +44,13 @@ async function readInput(
     }
   return digest(file.bytes);
 }
+export class FailedRun extends Problem {
+  constructor(readonly id: string) {
+    super('Workflow failed. Check the files or start a repair.');
+  }
+}
 type Start =
+  | { repair: string; message: string }
   | { script: string; inputs: Input[]; project?: Project }
   | { prepare: string }
   | { reply: string; questionId: string; answer: string }
@@ -52,6 +58,10 @@ type Start =
 const isolationFailure =
   'The server could not confirm document isolation. Processing stopped. Contact the server operator.';
 const failures = new Map([
+  ['WorkflowRegressionFailed', 'The previous trial no longer matches. Refine the repair in chat.'],
+  ['RepairInputsChanged', 'Select the unchanged files from the failed run.'],
+  ['RepairUnavailable', 'The original trial is unavailable. Start a new workflow.'],
+  ['WorkflowDefinitionChanged', 'Workflow changed. Refresh workflows.'],
   ['BuiltinBypassProbeFailed', isolationFailure],
   ['CanaryChanged', isolationFailure],
   ['IsolationCheckUnavailable', isolationFailure],
@@ -206,7 +216,7 @@ export class Jobs {
   async submit(start: Start) {
     return this.operation('checking', async (signal) => {
       const server = health.parse(await this.api.call('/health', { signal }));
-      if (server.activeJob) throw new Problem('Another workflow is running.');
+      if (server.activeJob || server.signingIn) throw new Problem('Another workflow is running.');
       const requestKey = randomUUID();
       let id: string | undefined,
         started = false;
@@ -234,14 +244,21 @@ export class Jobs {
           started = true;
         } else {
           const job =
-            'prepare' in start
+            'repair' in start
               ? identity.parse(
-                  await this.api.call('/jobs/' + start.prepare + '/prepare-workflow', {
-                    body: { requestKey, name: 'New workflow', kind: 'deterministic' },
+                  await this.api.call('/jobs/' + start.repair + '/repair-workflow', {
+                    body: { requestKey, message: start.message },
                     signal,
                   }),
                 )
-              : await this.reserve(start, requestKey, signal);
+              : 'prepare' in start
+                ? identity.parse(
+                    await this.api.call('/jobs/' + start.prepare + '/prepare-workflow', {
+                      body: { requestKey, name: 'New workflow', kind: 'deterministic' },
+                      signal,
+                    }),
+                  )
+                : await this.reserve(start, requestKey, signal);
           id = job.id;
           signal.throwIfAborted();
           started = true;
@@ -270,6 +287,8 @@ export class Jobs {
             started = false;
             throw new Problem('The job did not start. Refresh workflows.');
           }
+          if (current.state === 'failed' && current.failure === 'SavedWorkflowFailed')
+            throw new FailedRun(id);
           if (current.state !== 'running')
             throw new Problem(
               current.state === 'cancelled'

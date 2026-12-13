@@ -181,3 +181,49 @@ test('bounded server errors distinguish repeated failures and resources without 
     assert.equal(calls.filter((p) => p.endsWith('/start')).length, 1);
   }
 });
+
+test('repair, rollback and sign-in use closed typed IPC requests', () => {
+  const valid = (operation) => commands.safeParse({ action: 'workflow', operation }).success;
+  const login = { kind: 'account', action: 'start', session: id };
+  const repair = { kind: 'chat', repair: id, files: [], text: 'Handle the same field on page two' };
+  const rollback = { kind: 'rollback', id, version: 2 };
+  for (const op of [login, repair, rollback]) assert.ok(valid(op));
+  for (const op of [
+    { ...login, token: 'bad' },
+    { ...login, action: 'logout' },
+    { ...login, session: 'bad' },
+    { ...repair, repair: '../path' },
+    { ...rollback, version: 1 },
+    { ...rollback, version: 2.5 },
+  ])
+    assert.equal(valid(op), false);
+});
+test('a repair starts a single new job against the failed run without uploading other files', async () => {
+  const source = randomUUID();
+  const { jobs, calls } = runner((path, options) => {
+    if (path === '/jobs/' + source + '/repair-workflow') {
+      assert.equal(options.body.message, 'Fix the date');
+      return { id, scriptHash: digest('repair') };
+    }
+    if (path.endsWith('/start')) return {};
+    return { ...manifest(['output.txt']), state: 'ready' };
+  });
+  assert.equal((await jobs.submit({ repair: source, message: 'Fix the date' })).id, id);
+  assert.deepEqual(calls, [
+    '/health',
+    '/jobs/' + source + '/repair-workflow',
+    '/jobs/' + id + '/start',
+    '/jobs/' + id,
+  ]);
+});
+test('failed jobs only surface the known repair diagnostic and job handle', async () => {
+  const { jobs } = runner((path) =>
+    path.endsWith('/start')
+      ? {}
+      : { id, state: 'failed', failure: 'SavedWorkflowFailed', failureDetails: ['private'] },
+  );
+  await assert.rejects(
+    jobs.submit(turn),
+    (error) => error.id === id && !error.message.includes('private'),
+  );
+});

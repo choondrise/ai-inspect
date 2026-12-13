@@ -1,3 +1,4 @@
+import { useLanguage } from '../../shared/language';
 import { StopReply } from '../../shared/StopReply';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -33,17 +34,18 @@ type Prompt = z.infer<typeof promptSchema>;
 
 function AttachmentList<Id extends string | number>({
   attachments,
-  label = 'Attached files',
+  label,
   onRemove,
 }: {
   attachments: readonly { id: Id; name: string }[];
   label?: string;
   onRemove?: (id: Id) => void;
 }) {
+  const { t } = useLanguage();
   if (!attachments.length) return null;
 
   return (
-    <ul className="attachments" aria-label={label}>
+    <ul className="attachments" aria-label={label ?? t('Attached files')}>
       {attachments.map((attachment) => (
         <li key={attachment.id}>
           <FileTypeIcon filename={attachment.name} />
@@ -51,7 +53,7 @@ function AttachmentList<Id extends string | number>({
           {onRemove && (
             <button
               type="button"
-              aria-label={`Remove ${attachment.name}`}
+              aria-label={`${t('Remove')} ${attachment.name}`}
               onClick={() => onRemove(attachment.id)}
             >
               <X size={14} />
@@ -75,6 +77,7 @@ export function Chat({
   onAttach,
   onRemove,
   filesFor,
+  fixedFiles,
   pick,
   feedback,
   upload,
@@ -91,11 +94,13 @@ export function Chat({
   onAttach?: (names: string[]) => void;
   onRemove: (id: string) => void;
   filesFor: (message: Message, index: number) => ReactNode;
+  fixedFiles?: boolean;
   pick?: () => void;
   feedback?: ReactNode;
   upload?: number | undefined;
   busy?: boolean;
 }) {
+  const { t } = useLanguage();
   const attachmentId = useId();
   const attachmentInput = useRef<HTMLInputElement>(null);
   const [pointerFocus, setPointerFocus] = useState(false);
@@ -131,7 +136,7 @@ export function Chat({
           className="message-list"
           ref={conversationRef}
           role="log"
-          aria-label="Conversation"
+          aria-label={t('Conversation')}
           tabIndex={0}
         >
           {messages.length === 0 && (
@@ -140,10 +145,11 @@ export function Chat({
                 <Sparkles size={16} />
               </span>
               <div className="message-bubble">
-                <strong>Start with a workflow goal</strong>
+                <strong>{t('Start with a workflow goal')}</strong>
                 <p>
-                  Describe the inputs, the changes to make, and what the finished document should
-                  contain.
+                  {t(
+                    'Describe the inputs, the changes to make, and what the finished document should contain.',
+                  )}
                 </p>
               </div>
             </div>
@@ -161,7 +167,7 @@ export function Chat({
                   <AttachmentList attachments={message.attachments} />
                 )}
                 <div className="message-bubble">
-                  <strong>{message.role}</strong>
+                  <strong>{t(message.role)}</strong>
                   <p>{message.text}</p>
                 </div>
                 {message.role === 'Assistant' && filesFor(message, index)}
@@ -169,7 +175,11 @@ export function Chat({
             </div>
           ))}
           {turn === 'running' && (
-            <div className="message message-assistant" role="status" aria-label="Generating reply">
+            <div
+              className="message message-assistant"
+              role="status"
+              aria-label={t('Generating reply')}
+            >
               <span className="message-icon" aria-hidden="true">
                 <Sparkles size={16} />
               </span>
@@ -184,7 +194,7 @@ export function Chat({
           )}
           {turn === 'stopped' && (
             <div className="notice" role="status">
-              Turn stopped. You can continue the conversation.
+              {t('Turn stopped. You can continue the conversation.')}
             </div>
           )}
         </div>
@@ -195,13 +205,14 @@ export function Chat({
           disabled={busy}
           tone="quiet"
           onClick={() => {
-            const example =
-              'Update the inspection template using Excel progress values. Keep the existing images.';
+            const example = t(
+              'Update the inspection template using Excel progress values. Keep the existing images.',
+            );
             setValue('message', example, { shouldValidate: true });
             onDraftChange(example);
           }}
         >
-          Use an example prompt
+          {t('Use an example prompt')}
         </Button>
       )}
       {feedback}
@@ -213,19 +224,19 @@ export function Chat({
       >
         <AttachmentList attachments={attachments} onRemove={onRemove} />
         <label className="sr-only" htmlFor={`${attachmentId}-message`}>
-          Message
+          {t('Message')}
         </label>
         {errors.message && (
           <span className="field-error" id={`${attachmentId}-error`} role="alert">
-            Enter a message to continue.
+            {t('Enter a message to continue.')}
           </span>
         )}
         <div className="composer-row">
           <Button
             className="button-icon"
-            aria-label="Attach files"
-            title="Attach files"
-            disabled={busy}
+            aria-label={t('Attach files')}
+            title={t('Attach files')}
+            disabled={busy || fixedFiles}
             onClick={pick ?? (() => attachmentInput.current?.click())}
           >
             <Paperclip size={16} aria-hidden="true" />
@@ -234,7 +245,7 @@ export function Chat({
             ref={attachmentInput}
             hidden
             type="file"
-            aria-label="Attach files"
+            aria-label={t('Attach files')}
             accept={documentExtensions}
             multiple
             onChange={(event) => {
@@ -255,7 +266,7 @@ export function Chat({
               })}
               aria-invalid={Boolean(errors.message)}
               aria-describedby={errors.message ? `${attachmentId}-error` : undefined}
-              placeholder="Describe or refine the workflow…"
+              placeholder={t('Describe or refine the workflow…')}
               rows={1}
               spellCheck={false}
               autoCorrect="off"
@@ -290,8 +301,8 @@ export function Chat({
               className="button-icon"
               tone="primary"
               type="submit"
-              aria-label="Send"
-              title={trialRunning ? 'Wait for the trial to finish before sending' : 'Send'}
+              aria-label={t('Send')}
+              title={trialRunning ? t('Wait for the trial to finish before sending') : t('Send')}
               disabled={trialRunning || busy}
             >
               <Send size={16} aria-hidden="true" />
@@ -299,7 +310,12 @@ export function Chat({
           )}
         </div>
         {upload !== undefined && (
-          <progress className="upload-line" aria-label="Uploading files" value={upload} max={100} />
+          <progress
+            className="upload-line"
+            aria-label={t('Uploading files')}
+            value={upload}
+            max={100}
+          />
         )}
       </form>
     </section>
@@ -311,6 +327,7 @@ export function Trial({
   configuration,
   reviewHint = 'Simulated checks · Review the files before publishing.',
   published,
+  blockOverride,
   onPublish,
   onDownload,
   onRefine,
@@ -321,34 +338,38 @@ export function Trial({
   configuration: TrialConfiguration;
   reviewHint?: string;
   published: boolean;
+  blockOverride?: boolean;
   onPublish: (override: boolean) => void;
   onDownload: () => void;
   onRefine: () => void;
   saving: boolean;
   onReturn: () => void;
 }) {
+  const { t } = useLanguage();
   const passed = checks.filter((check) => check.passed).length;
   const [confirming, setConfirming] = useState(false);
   const criticalMismatch = checks.some((check) => check.critical && !check.passed);
   return (
-    <section className="trial-layout" aria-label="Trial results">
+    <section className="trial-layout" aria-label={t('Trial results')}>
       <div className="result-tools">
         <div>
           <strong>
-            {passed} of {checks.length} checks passed
+            {passed} {t('of')} {checks.length} {t('checks passed')}
           </strong>
           <p className="hint">{reviewHint}</p>
         </div>
         <Button onClick={onDownload} disabled={saving}>
           <ArrowDownToLine size={16} />{' '}
-          {configuration.references.length > 1 ? 'Save trial outputs (ZIP)' : 'Save trial output'}
+          {configuration.references.length > 1
+            ? t('Save trial outputs (ZIP)')
+            : t('Save trial output')}
         </Button>
       </div>
       <div className="trial-reference">
-        <strong>Test inputs</strong>
-        <AttachmentList attachments={configuration.testFiles} label="Test inputs" />
-        <strong>Output and reference pairs</strong>
-        <ul className="trial-reference-pairs" aria-label="Compared outputs and references">
+        <strong>{t('Test inputs')}</strong>
+        <AttachmentList attachments={configuration.testFiles} label={t('Test inputs')} />
+        <strong>{t('Output and reference pairs')}</strong>
+        <ul className="trial-reference-pairs" aria-label={t('Compared outputs and references')}>
           {configuration.references.map((reference) => (
             <li key={reference.output}>
               <span className="file-chip">
@@ -357,10 +378,10 @@ export function Trial({
               </span>
               <ArrowRight size={16} aria-hidden="true" />
               <span className="file-chip">
-                <span className="sr-only">Reference</span>
+                <span className="sr-only">{t('Reference')}</span>
                 <FileTypeIcon filename={reference.name} />
                 <span>{reference.name}</span>
-                {reference.fileId === undefined && <small>Assistant</small>}
+                {reference.fileId === undefined && <small>{t('Assistant')}</small>}
               </span>
             </li>
           ))}
@@ -377,47 +398,49 @@ export function Trial({
               <p>{check.detail}</p>
             </div>
             <span className="tag">
-              {check.passed ? 'Passed' : check.critical ? 'Critical mismatch' : 'Mismatch'}
+              {check.passed ? t('Passed') : check.critical ? t('Critical mismatch') : t('Mismatch')}
             </span>
           </li>
         ))}
       </ul>
       {criticalMismatch && !published && (
         <div className="notice" role="alert">
-          A critical check failed. Refine the workflow in chat or publish with the mismatch.
+          {t('A critical check failed. Refine the workflow in chat or publish with the mismatch.')}
         </div>
       )}
       {published && (
         <p role="status">
           {criticalMismatch
-            ? 'Published with a critical mismatch.'
-            : 'Workflow published to the catalog.'}
+            ? t('Published with a critical mismatch.')
+            : t('Workflow published to the catalog.')}
         </p>
       )}
       <div className="form-actions trial-footer">
         {confirming && !published ? (
           <>
-            <strong>Publish despite the critical mismatch?</strong>
-            <Button onClick={() => setConfirming(false)}>Cancel</Button>
+            <strong>{t('Publish despite the critical mismatch?')}</strong>
+            <Button onClick={() => setConfirming(false)}>{t('Cancel')}</Button>
             <Button tone="primary" onClick={() => onPublish(true)}>
-              Publish anyway
+              {t('Publish anyway')}
             </Button>
           </>
         ) : (
           <>
             <Button onClick={onReturn}>
-              {published ? 'View workflow catalog' : 'Back to trial setup'}
+              {published ? t('View workflow catalog') : t('Back to trial setup')}
             </Button>
             {!published && (
               <>
                 <Button tone={criticalMismatch ? 'primary' : 'default'} onClick={onRefine}>
-                  Refine in chat
+                  {t('Refine in chat')}
                 </Button>
                 {criticalMismatch ? (
-                  <Button onClick={() => setConfirming(true)}>Override and publish</Button>
+                  <Button disabled={blockOverride} onClick={() => setConfirming(true)}>
+                    {t('Override and publish')}
+                  </Button>
                 ) : (
                   <Button tone="primary" onClick={() => onPublish(false)}>
-                    <Check size={17} /> Approve and publish workflow
+                    <Check size={17} /> {t('Approve and publish workflow')}
                   </Button>
                 )}
               </>

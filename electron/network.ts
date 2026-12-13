@@ -13,6 +13,8 @@ export const credentials = z.strictObject({
 export type Credentials = z.infer<typeof credentials>;
 export const digest = (data: Buffer | string) => createHash('sha256').update(data).digest('hex');
 export const limits = z.object({
+  accountVersion: z.number().optional(),
+  repairVersion: z.number().optional(),
   trialVersion: z.number().optional(),
   savedWorkflowVersion: z.number().optional(),
   uploadVersion: z.literal(2),
@@ -24,7 +26,11 @@ export const limits = z.object({
   availableInputBytes: z.int().nonnegative(),
   chunkBytes: z.int().min(1).max(4194304),
 });
-export const health = z.object({ status: z.literal('ok'), activeJob: z.uuid().nullable() });
+export const health = z.object({
+  status: z.literal('ok'),
+  activeJob: z.uuid().nullable(),
+  signingIn: z.boolean().optional(),
+});
 type Options = {
   put?: boolean;
   body?: unknown;
@@ -116,7 +122,9 @@ export class Api {
       : [];
     return {
       catalog: caps.data.inspectionWorkflows,
-      busy: state.activeJob !== null,
+      busy: state.activeJob !== null || !!state.signingIn,
+      accountSupported: caps.data.accountVersion === 1,
+      repairSupported: caps.data.repairVersion === 1,
       authoring,
       custom,
     };

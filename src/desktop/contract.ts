@@ -19,6 +19,7 @@ export const card = z.strictObject({
 export type Card = z.infer<typeof card> &
   Partial<Pick<import('../features/workflows/model').WorkflowDetails, 'icon' | 'iconColor'>>;
 export const commands = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('language'), locale: z.enum(['en', 'hr']) }),
   z.strictObject({ action: z.literal('catalog') }),
   z.strictObject({ action: z.literal('workflow'), operation }),
   z.strictObject({ action: z.literal('configure') }),
@@ -36,7 +37,22 @@ export type Status = {
   stage: 'idle' | 'checking' | 'uploading' | 'running' | 'downloading' | 'stopping';
   percent?: number;
 };
+export const accountState = z.strictObject({
+  state: z.enum(['ready', 'failed', 'expired', 'cancelled', 'unavailable', 'signedOut', 'waiting']),
+  url: z
+    .string()
+    .regex(/^https:\/\/(?:auth\.openai\.com|chatgpt\.com)\/[a-zA-Z0-9_/-]{1,120}$/)
+    .optional(),
+  code: z
+    .string()
+    .regex(/^[A-Za-z0-9-]{4,32}$/)
+    .optional(),
+});
 export type Reply = {
+  account?: z.infer<typeof accountState>;
+  accountSupported?: boolean;
+  repairSupported?: boolean;
+  failedRun?: string;
   error?: string;
   custom?: SavedCard[];
   authoring?: boolean;
@@ -62,3 +78,4 @@ declare global {
     inspect: Bridge;
   }
 }
+export type Repair = { failed: string; files: FileChoice[]; card: SavedCard };

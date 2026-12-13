@@ -1,3 +1,4 @@
+import { useLanguage } from '../../shared/language';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ClipboardCheck, FileText, FolderOpen, Images, Layers3, Sheet } from 'lucide-react';
 import { useId } from 'react';
@@ -43,6 +44,7 @@ export function WorkflowEditor({
   onClose: () => void;
   onSave: (workflow: Workflow) => void;
 }) {
+  const { t, message } = useLanguage();
   const id = useId();
   const {
     register,
@@ -72,15 +74,15 @@ export function WorkflowEditor({
           void handleSubmit(save)(event);
         }}
       >
-        <h2 id={id}>Edit workflow</h2>
+        <h2 id={id}>{t('Edit workflow')}</h2>
         <div className="editor-fields">
           {(errors.name || errors.description) && (
             <div role="alert" className="field-error">
-              Complete the highlighted fields to save your changes.
+              {t('Complete the highlighted fields to save your changes.')}
             </div>
           )}
           <div className="stacked-label">
-            <label htmlFor={id + '-name'}>Name</label>
+            <label htmlFor={id + '-name'}>{t('Name')}</label>
             <input
               id={id + '-name'}
               type="text"
@@ -92,12 +94,12 @@ export function WorkflowEditor({
             />
             {errors.name && (
               <span className="field-error" id={id + '-name-error'}>
-                {errors.name.message}
+                {message(errors.name.message)}
               </span>
             )}
           </div>
           <div className="stacked-label">
-            <label htmlFor={id + '-description'}>Description</label>
+            <label htmlFor={id + '-description'}>{t('Description')}</label>
             <textarea
               id={id + '-description'}
               rows={3}
@@ -109,20 +111,25 @@ export function WorkflowEditor({
             />
             {errors.description && (
               <span className="field-error" id={id + '-description-error'}>
-                {errors.description.message}
+                {message(errors.description.message)}
               </span>
             )}
           </div>
           {(['icon', 'iconColor'] as const).map((field) => (
             <fieldset className="appearance-picker" key={field}>
               <legend>
-                {field === 'icon' ? 'Icon' : 'Icon color'}{' '}
-                <span aria-hidden="true">{field === 'icon' ? icon : iconColor}</span>
+                {field === 'icon' ? t('Icon') : t('Icon color')}{' '}
+                <span aria-hidden="true">{t(field === 'icon' ? icon : iconColor)}</span>
               </legend>
               <div>
                 {workflowDetails.shape[field].options.map((option) => (
-                  <label key={option} title={option}>
-                    <input type="radio" {...register(field)} value={option} aria-label={option} />
+                  <label key={option} title={t(option)}>
+                    <input
+                      type="radio"
+                      {...register(field)}
+                      value={option}
+                      aria-label={t(option)}
+                    />
                     <WorkflowIcon workflow={{ ...workflow, icon, iconColor, [field]: option }} />
                   </label>
                 ))}
@@ -131,9 +138,9 @@ export function WorkflowEditor({
           ))}
         </div>
         <div className="form-actions setup-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button type="submit" tone="primary">
-            Save changes
+            {t('Save changes')}
           </Button>
         </div>
       </form>

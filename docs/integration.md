@@ -79,10 +79,7 @@ without logging identities, codes or tokens. Verify a text turn and synthetic do
 turn. Leave saved workflows and reports usable without that login or after expiry.
 Never substitute a billed API key.
 
-Track a guided first-login and reauthentication flow for a future release. Include
-device authorization, denial, timeout, account changes, revoked access, quota
-exhaustion and sign-out. Keep account tokens on the dedicated server. Prove this
-on a clean server before calling onboarding complete.
+The development client supports [device authorization](desktop.md#connecting-chatgpt-on-a-dedicated-server), cancellation and expiry. Before acceptance, verify a fresh login on a clean server, denial, revoked access, quota exhaustion and reauthentication. Account switching and sign-out remain operator tasks. Keep account tokens on the dedicated server.
 
 ### Live workflows and trial evidence, 13 December 2026
 

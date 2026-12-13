@@ -1,3 +1,4 @@
+import { useLanguage } from '../shared/language';
 import { useId, useState } from 'react';
 import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -12,7 +13,16 @@ import { publishForm, type SavedCard, type Execution } from './workflow';
 import type { Task } from './useOperation';
 import { Feedback } from './Results';
 
-function PublishName({ onClose, save }: { onClose: () => void; save: (name: string) => void }) {
+function PublishName({
+  onClose,
+  save,
+  repair,
+}: {
+  repair?: string | undefined;
+  onClose: () => void;
+  save: (name: string) => void;
+}) {
+  const { t } = useLanguage();
   const id = useId();
   const {
     register,
@@ -20,7 +30,7 @@ function PublishName({ onClose, save }: { onClose: () => void; save: (name: stri
     formState: { errors },
   } = useForm({
     resolver: zodResolver(publishForm.pick({ name: true })),
-    defaultValues: { name: '' },
+    defaultValues: { name: repair ?? '' },
   });
   return (
     <AppDialog label={id} onClose={onClose}>
@@ -28,21 +38,22 @@ function PublishName({ onClose, save }: { onClose: () => void; save: (name: stri
         className="trial-layout"
         onSubmit={(event) => void handleSubmit(({ name }) => save(name))(event)}
       >
-        <h2 id={id}>Publish workflow</h2>
+        <h2 id={id}>{repair ? t('Publish repaired version') : t('Publish workflow')}</h2>
         <label className="stacked-label">
-          Workflow name
+          {t('Workflow name')}
           <input
+            readOnly={!!repair}
             autoComplete="off"
             maxLength={80}
             aria-invalid={!!errors.name}
             {...register('name')}
           />
         </label>
-        {errors.name && <p role="alert">Enter a workflow name.</p>}
+        {errors.name && <p role="alert">{t('Enter a workflow name.')}</p>}
         <div className="form-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button tone="primary" type="submit">
-            Publish workflow
+            {t('Publish workflow')}
           </Button>
         </div>
       </form>
@@ -50,6 +61,7 @@ function PublishName({ onClose, save }: { onClose: () => void; save: (name: stri
   );
 }
 export function LiveTrial({
+  repair,
   task,
   card,
   source,
@@ -57,6 +69,7 @@ export function LiveTrial({
   published,
   catalog,
 }: {
+  repair?: import('./contract').Repair | undefined;
   task: Task;
   card: SavedCard | undefined;
   source: Execution;
@@ -64,7 +77,10 @@ export function LiveTrial({
   published: () => void;
   catalog: () => void;
 }) {
-  const [configuration, configure] = useState<TrialConfiguration>();
+  const { t } = useLanguage();
+  const [configuration, configure] = useState<TrialConfiguration | undefined>(() =>
+    repair ? { testFiles: repair.files, referenceFiles: [], references: [] } : undefined,
+  );
   const [result, show] = useState<Execution>();
   const [decision, decide] = useState<boolean>();
   const [complete, setComplete] = useState(false);
@@ -96,14 +112,14 @@ export function LiveTrial({
   }
   const checks = card
     ? [
-        { label: 'Workflow checks', detail: card.conditions, critical: true, passed: true },
+        { label: t('Workflow checks'), detail: card.conditions, critical: true, passed: true },
         ...card.outputs.map((output, i) => ({
           label: output,
           critical: true,
           passed: review?.pairs[i]?.match ?? false,
           detail: review?.pairs[i]?.match
-            ? 'Exact match'
-            : 'Different file bytes. Review the output against its reference.',
+            ? t('Exact match')
+            : t('Different file bytes. Review the output against its reference.'),
         })),
       ]
     : [];
@@ -127,42 +143,42 @@ export function LiveTrial({
         onClick={complete ? catalog : review ? reset : back}
       >
         <ArrowLeft size={16} />{' '}
-        {complete ? 'Workflow catalog' : review ? 'Trial setup' : 'Authoring'}
+        {complete ? t('Workflow catalog') : review ? t('Trial setup') : t('Authoring')}
       </Button>
       <AuthoringProgress current={complete ? 'Publish' : review ? 'Review trial' : 'Trial setup'} />
       <div className="app-heading">
         <div>
           <h2>
             {complete
-              ? 'Workflow published'
+              ? t('Workflow published')
               : preparing
-                ? 'Preparing trial'
+                ? t('Preparing trial')
                 : running
-                  ? 'Trial in progress'
+                  ? t('Trial in progress')
                   : review
-                    ? 'Review trial'
-                    : 'Trial setup'}
+                    ? t('Review trial')
+                    : t('Trial setup')}
           </h2>
           <p>
             {complete
-              ? 'The workflow is available in the catalog.'
+              ? t('The workflow is available in the catalog.')
               : review
-                ? 'Check the outputs and comparison results before publishing.'
+                ? t('Check the outputs and comparison results before publishing.')
                 : running
-                  ? 'Running the draft workflow with your test files.'
-                  : 'Choose test inputs and a reference for each expected output.'}
+                  ? t('Running the draft workflow with your test files.')
+                  : t('Choose test inputs and a reference for each expected output.')}
           </p>
         </div>
       </div>
       {preparing || running ? (
-        <section className="trial-layout" aria-label="Trial progress">
+        <section className="trial-layout" aria-label={t('Trial progress')}>
           <div className="result-state" role="status">
             <LoaderCircle className="spinner" size={27} aria-hidden="true" />
-            <h3>{preparing ? 'Preparing workflow and checks…' : 'Generating outputs…'}</h3>
+            <h3>{preparing ? t('Preparing workflow and checks…') : t('Generating outputs…')}</h3>
             <p>
               {preparing
-                ? 'Preparing the automation and checks for this draft.'
-                : 'Comparing the generated files with your selected references.'}
+                ? t('Preparing the automation and checks for this draft.')
+                : t('Comparing the generated files with your selected references.')}
             </p>
             <StopReply onStop={() => void window.inspect.stop({})} />
           </div>
@@ -181,16 +197,28 @@ export function LiveTrial({
                 onDownload={() => download(result)}
                 saving={task.pending}
                 onRefine={back}
-                reviewHint="Exact file comparison includes formatting and timestamps. Review the files before publishing."
+                blockOverride={!!repair}
+                reviewHint={
+                  repair
+                    ? t('Repairs require exact matches. Even timestamps can change file bytes.')
+                    : t(
+                        'Exact file comparison includes formatting and timestamps. Review the files before publishing.',
+                      )
+                }
               />
             ) : (
               <TrialSetup
+                fixedHint={
+                  repair
+                    ? t('The previous trial passed again. Retest the failed files below.')
+                    : undefined
+                }
                 initial={configuration}
                 onChange={configure}
                 checks={[
                   { ...checks[0]!, label: card.conditions },
                   {
-                    label: 'Exact file match for each expected output',
+                    label: t('Exact file match for each expected output'),
                     detail: '',
                     critical: true,
                     passed: false,
@@ -212,6 +240,7 @@ export function LiveTrial({
           </div>
           {result && decision !== undefined && (
             <PublishName
+              repair={repair?.card.name}
               onClose={() => decide(undefined)}
               save={(name) => {
                 task.run(

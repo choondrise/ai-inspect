@@ -1,3 +1,4 @@
+import { useLanguage } from '../../shared/language';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowDownToLine, FlaskConical, Paperclip, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
@@ -34,12 +35,15 @@ const initialConfiguration: TrialConfiguration = {
 function TrialFileList({
   files,
   label,
+  locked,
   onRemove,
 }: {
   files: TrialFile[];
   label: string;
+  locked?: boolean;
   onRemove: (id: TrialFile['id']) => void;
 }) {
+  const { t } = useLanguage();
   if (!files.length) return null;
   return (
     <ul className="attachments" aria-label={label}>
@@ -47,13 +51,15 @@ function TrialFileList({
         <li key={file.id}>
           <FileTypeIcon filename={file.name} />
           <span>{file.name}</span>
-          <button
-            type="button"
-            aria-label={`Remove ${file.name}`}
-            onClick={() => onRemove(file.id)}
-          >
-            <X size={14} aria-hidden="true" />
-          </button>
+          {!locked && (
+            <button
+              type="button"
+              aria-label={`${t('Remove')} ${file.name}`}
+              onClick={() => onRemove(file.id)}
+            >
+              <X size={14} aria-hidden="true" />
+            </button>
+          )}
         </li>
       ))}
     </ul>
@@ -61,6 +67,7 @@ function TrialFileList({
 }
 
 export function TrialSetup({
+  fixedHint,
   initial,
   pick,
   roles,
@@ -80,6 +87,7 @@ export function TrialSetup({
   examples?: readonly string[];
 
   onChange: (configuration: TrialConfiguration) => void;
+  fixedHint?: string | undefined;
   initial?: TrialConfiguration | undefined;
   outputNames: readonly string[];
   onSaveExamples: () => void;
@@ -88,6 +96,7 @@ export function TrialSetup({
   onRun: (configuration: TrialConfiguration) => void;
   onReturn: () => void;
 }) {
+  const { t, message } = useLanguage();
   const [unmatchedOnly, setUnmatchedOnly] = useState(false);
   const identity = useId();
   const testInput = useRef<HTMLInputElement>(null);
@@ -199,7 +208,7 @@ export function TrialSetup({
   return (
     <form
       className="trial-layout"
-      aria-label="Trial setup"
+      aria-label={t('Trial setup')}
       onSubmit={(event) => {
         void handleSubmit(onRun, () => {
           const form = event.target;
@@ -213,55 +222,58 @@ export function TrialSetup({
     >
       {(errors.testFiles || errors.references) && (
         <p className="notice" role="alert">
-          Choose the missing trial files before running the comparison.
+          {t('Choose the missing trial files before running the comparison.')}
         </p>
       )}
       <section className="form-section">
-        <h3>Test inputs</h3>
-        <p className="hint">Add files in as many batches as you need.</p>
+        <h3>{t('Test inputs')}</h3>
+        <p className="hint">{fixedHint ?? t('Add files in as many batches as you need.')}</p>
         {roles && (
           <p className="hint">
-            Input order: {roles.map((slot) => slot.original ?? slot.name).join(' → ')}
+            {t('Input order:')} {roles.map((slot) => slot.original ?? slot.name).join(' → ')}
           </p>
         )}
-        <div className="trial-actions">
-          <Button
-            aria-invalid={Boolean(errors.testFiles)}
-            aria-describedby={errors.testFiles ? `${identity}-test-error` : undefined}
-            onClick={() =>
-              pick ? pick((files) => append('testFiles', files)) : testInput.current?.click()
-            }
-          >
-            <Paperclip size={16} /> Add test files
-          </Button>
-          <input
-            ref={testInput}
-            type="file"
-            hidden
-            aria-label="Trial input files"
-            accept={documentExtensions}
-            multiple
-            onChange={(event) => {
-              addFiles('testFiles', event.target.files);
-              event.target.value = '';
-            }}
-          />
-        </div>
+        {!fixedHint && (
+          <div className="trial-actions">
+            <Button
+              aria-invalid={Boolean(errors.testFiles)}
+              aria-describedby={errors.testFiles ? `${identity}-test-error` : undefined}
+              onClick={() =>
+                pick ? pick((files) => append('testFiles', files)) : testInput.current?.click()
+              }
+            >
+              <Paperclip size={16} /> {t('Add test files')}
+            </Button>
+            <input
+              ref={testInput}
+              type="file"
+              hidden
+              aria-label={t('Trial input files')}
+              accept={documentExtensions}
+              multiple
+              onChange={(event) => {
+                addFiles('testFiles', event.target.files);
+                event.target.value = '';
+              }}
+            />
+          </div>
+        )}
         <TrialFileList
+          locked={!!fixedHint}
           files={testFiles}
-          label="Selected test inputs"
+          label={t('Selected test inputs')}
           onRemove={(id) => removeFile('testFiles', id)}
         />
         {errors.testFiles?.message && (
           <p className="field-error" id={`${identity}-test-error`}>
-            {errors.testFiles.message}
+            {message(errors.testFiles.message)}
           </p>
         )}
       </section>
       <section className="form-section">
-        <h3>Expected outputs</h3>
+        <h3>{t('Expected outputs')}</h3>
         <p className="hint">
-          Match one reference to each output. Unique matching filenames pair automatically.
+          {t('Match one reference to each output. Unique matching filenames pair automatically.')}
         </p>
         <div className="trial-actions">
           <Button
@@ -271,13 +283,13 @@ export function TrialSetup({
                 : expectedInput.current?.click()
             }
           >
-            <Paperclip size={16} /> Add expected files
+            <Paperclip size={16} /> {t('Add expected files')}
           </Button>
           <input
             ref={expectedInput}
             type="file"
             hidden
-            aria-label="Expected output files"
+            aria-label={t('Expected output files')}
             accept={documentExtensions}
             multiple
             onChange={(event) => {
@@ -286,7 +298,7 @@ export function TrialSetup({
             }}
           />
           <Button tone="quiet" disabled={saving} onClick={onSaveExamples}>
-            <ArrowDownToLine size={16} /> Save assistant examples
+            <ArrowDownToLine size={16} /> {t('Save assistant examples')}
           </Button>
           <Button
             disabled={
@@ -303,16 +315,16 @@ export function TrialSetup({
               onChange(getValues());
             }}
           >
-            Use examples for unmatched outputs
+            {t('Use examples for unmatched outputs')}
           </Button>
         </div>
         <TrialFileList
           files={referenceFiles}
-          label="Uploaded reference files"
+          label={t('Uploaded reference files')}
           onRemove={(id) => removeFile('referenceFiles', id)}
         />
         <p className="hint" role="status">
-          {references.length} of {outputNames.length} outputs matched
+          {references.length} {t('of')} {outputNames.length} {t('outputs matched')}
         </p>
         {outputNames.length > 3 && (
           <Button
@@ -320,10 +332,10 @@ export function TrialSetup({
             aria-pressed={unmatchedOnly}
             onClick={() => setUnmatchedOnly(!unmatchedOnly)}
           >
-            {unmatchedOnly ? 'Show all outputs' : 'Show unmatched only'}
+            {unmatchedOnly ? t('Show all outputs') : t('Show unmatched only')}
           </Button>
         )}
-        <ul className="trial-pairs" aria-label="Output and reference pairs">
+        <ul className="trial-pairs" aria-label={t('Output and reference pairs')}>
           {outputNames.map((output, index) => {
             const reference = referencesByOutput.get(output);
             if (unmatchedOnly && reference) return null;
@@ -335,7 +347,7 @@ export function TrialSetup({
                   <span>{output}</span>
                 </span>
                 <label className="sr-only" htmlFor={id}>
-                  Reference for {output}
+                  {t('Reference for')} {output}
                 </label>
                 <select
                   id={id}
@@ -346,8 +358,10 @@ export function TrialSetup({
                   value={reference ? String(reference.fileId ?? 'assistant') : ''}
                   onChange={(event) => chooseReference(output, event.target.value)}
                 >
-                  <option value="">Choose a reference</option>
-                  {available(output) && <option value="assistant">Use assistant example</option>}
+                  <option value="">{t('Choose a reference')}</option>
+                  {available(output) && (
+                    <option value="assistant">{t('Use assistant example')}</option>
+                  )}
                   {referenceFiles.map((file) => (
                     <option
                       key={file.id}
@@ -367,34 +381,36 @@ export function TrialSetup({
         </ul>
         {errors.references?.message && (
           <p className="field-error" id={`${identity}-references-error`}>
-            {errors.references.message}
+            {message(errors.references.message)}
           </p>
         )}
       </section>
       <section className="form-section">
         <div className="result-tools">
-          <h3>Automatic checks</h3>
+          <h3>{t('Automatic checks')}</h3>
           <Button tone="quiet" onClick={onRefine}>
-            Refine checks in chat
+            {t('Refine checks in chat')}
           </Button>
         </div>
         <ul className="trial-required">
           {checks.map((check) => (
             <li key={check.label}>
-              {check.label} {check.critical && <span className="tag">Critical</span>}
+              {check.label} {check.critical && <span className="tag">{t('Critical')}</span>}
             </li>
           ))}
         </ul>
       </section>
       <p className="hint">
         {pick
-          ? 'Comparison checks exact file bytes. Formatting and timestamps can cause differences.'
+          ? t(
+              'Comparison checks exact file bytes. Formatting and timestamps can cause differences.',
+            )
           : 'This demo simulates the comparison.'}
       </p>
       <div className="form-actions trial-footer">
-        <Button onClick={onReturn}>Back to authoring</Button>
+        <Button onClick={onReturn}>{t('Back to authoring')}</Button>
         <Button tone="primary" type="submit">
-          <FlaskConical size={16} /> Generate and compare outputs
+          <FlaskConical size={16} /> {t('Generate and compare outputs')}
         </Button>
       </div>
     </form>

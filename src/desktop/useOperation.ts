@@ -1,7 +1,9 @@
+import { useLanguage } from '../shared/language';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { Operation } from './workflow';
 import type { Reply } from './contract';
 export function useOperation() {
+  const { t } = useLanguage();
   const task = useMutation({
     mutationFn: (operation: Operation) => window.inspect.workflow({ operation }),
     gcTime: 0,
@@ -18,16 +20,16 @@ export function useOperation() {
   const kind = task.isPending ? task.variables.kind : undefined;
   const label =
     kind === 'prepare'
-      ? 'Drafting workflow and checks…'
+      ? t('Drafting workflow and checks…')
       : kind === 'trial'
-        ? 'Running trial and checking results…'
+        ? t('Running trial and checking results…')
         : kind === 'chat'
           ? ''
           : kind === 'execute'
-            ? 'Running workflow…'
+            ? t('Running workflow…')
             : kind === 'download'
-              ? 'Saving files…'
-              : 'Please wait…';
+              ? t('Saving files…')
+              : t('Please wait…');
   function run(op: Operation, done?: (reply: Reply) => void, failed?: () => void) {
     task.mutate(op, {
       onError: () => failed?.(),
@@ -39,6 +41,7 @@ export function useOperation() {
   }
   return {
     run,
+    failedRun: task.data?.failedRun,
     pending: task.isPending,
     kind,
     reset: task.reset,
@@ -49,9 +52,9 @@ export function useOperation() {
       kind === 'chat' && stage?.stage === 'uploading'
         ? ''
         : stage?.stage === 'stopping'
-          ? 'Stopping…'
+          ? t('Stopping…')
           : stage?.percent !== undefined
-            ? stage.stage + ' ' + stage.percent + '%'
+            ? t(stage.stage) + ' ' + stage.percent + '%'
             : label,
   };
 }

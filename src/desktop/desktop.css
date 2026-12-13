@@ -175,3 +175,8 @@
 .desktop .report-actions .desktop-buttons {
   max-width: 100%;
 }
+
+.desktop .author-heading p.repair-help {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

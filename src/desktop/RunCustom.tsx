@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useLanguage } from '../shared/language';
+import { AppDialog } from '../features/workflows/AppDialog';
+import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -11,7 +13,22 @@ import type { Task } from './useOperation';
 import type { FileChoice } from './contract';
 
 const selected = z.object({ name: z.string(), id: z.uuid(), modified: z.number() });
-export function RunCustom({ card, task, back }: { card: SavedCard; task: Task; back: () => void }) {
+export function RunCustom({
+  card,
+  task,
+  back,
+  supported,
+  onFix,
+}: {
+  supported: boolean;
+  onFix: (failed: string, files: FileChoice[]) => void;
+  card: SavedCard;
+  task: Task;
+  back: () => void;
+}) {
+  const { t, message } = useLanguage();
+  const [confirm, ask] = useState(false);
+  const title = useId();
   const [result, setResult] = useState<Execution>();
   const [folder, setFolder] = useState('');
   const uniqueTypes =
@@ -32,7 +49,7 @@ export function RunCustom({ card, task, back }: { card: SavedCard; task: Task; b
   const slots = [
     ...card.inputs.map((slot, i) => ({
       name: slot.name,
-      label: 'Input ' + (i + 1) + ' · ' + (slot.original ?? slot.name),
+      label: t('Input') + ' ' + (i + 1) + ' · ' + (slot.original ?? slot.name),
     })),
   ];
   const schema = z
@@ -66,7 +83,7 @@ export function RunCustom({ card, task, back }: { card: SavedCard; task: Task; b
       (reply) => setResult(reply.execution),
     );
   }
-  const previous = result ? 'Run setup' : 'Workflows';
+  const previous = result ? t('Run setup') : t('Workflows');
   function goBack() {
     task.reset();
     if (result) {
@@ -88,29 +105,58 @@ export function RunCustom({ card, task, back }: { card: SavedCard; task: Task; b
           ← {previous}
         </Button>
         <div className="app-heading">
-          <h2>{result ? 'Files ready' : card.name}</h2>
+          <h2>{result ? t('Files ready') : card.name}</h2>
+          {supported && !result && card.version > 1 && (
+            <Button disabled={task.pending} onClick={() => ask(true)}>
+              {t('Restore previous version')}
+            </Button>
+          )}
         </div>
+        {confirm && (
+          <AppDialog label={title} onClose={() => ask(false)}>
+            <div className="trial-layout">
+              <h2 id={title}>{t('Restore previous version')}</h2>
+              <p>
+                {t(
+                  'Restore this workflow’s previous rules? The name and appearance will stay the same.',
+                )}
+              </p>
+              <div className="form-actions">
+                <Button onClick={() => ask(false)}>{t('Cancel')}</Button>
+                <Button
+                  tone="primary"
+                  onClick={() => {
+                    ask(false);
+                    task.run({ kind: 'rollback', id: card.id, version: card.version }, back);
+                  }}
+                >
+                  {t('Restore previous version')}
+                </Button>
+              </div>
+            </div>
+          </AppDialog>
+        )}
         {!result ? (
           <>
             <section>
-              <strong>Workflow checks</strong>
+              <strong>{t('Workflow checks')}</strong>
               <p>{card.conditions}</p>
             </section>
             <section>
-              <h3>Input files</h3>
+              <h3>{t('Input files')}</h3>
               {uniqueTypes ? (
                 <div className="desktop-buttons">
                   <Button disabled={task.pending} onClick={() => suggest(false)}>
-                    Use saved folder
+                    {t('Use saved folder')}
                   </Button>
                   <Button disabled={task.pending} onClick={() => suggest(true)}>
-                    Choose folder
+                    {t('Choose folder')}
                   </Button>
                   {folder && <span>{folder}</span>}
                 </div>
               ) : (
                 <p className="hint">
-                  Some inputs share a file type. Choose each file to confirm its role.
+                  {t('Some inputs share a file type. Choose each file to confirm its role.')}
                 </p>
               )}
               {slots.map(({ name, label }, i) => {
@@ -131,13 +177,14 @@ export function RunCustom({ card, task, back }: { card: SavedCard; task: Task; b
                         }
                       >
                         <FileTypeIcon filename={file?.name ?? name} />
-                        {file?.name ?? 'Choose file'}
+                        {file?.name ?? t('Choose file')}
                       </Button>
                       {file && (
                         <Button
                           disabled={task.pending}
-                          aria-label={'Remove ' + file.name}
+                          aria-label={t('Remove') + ' ' + file.name}
                           onClick={() => {
+                            task.reset();
                             unregister(`files.${i}`);
                           }}
                         >
@@ -146,9 +193,9 @@ export function RunCustom({ card, task, back }: { card: SavedCard; task: Task; b
                       )}
                     </div>
                     {errors.files?.[i]?.name?.message && (
-                      <span role="alert">{errors.files[i].name.message}</span>
+                      <span role="alert">{message(errors.files[i].name.message)}</span>
                     )}
-                    {isSubmitted && !file && <span role="alert">Choose a file.</span>}
+                    {isSubmitted && !file && <span role="alert">{t('Choose a file.')}</span>}
                   </div>
                 );
               })}
@@ -160,12 +207,15 @@ export function RunCustom({ card, task, back }: { card: SavedCard; task: Task; b
       </div>
       <div className="report-actions">
         <Feedback task={task} />
+        {supported && task.failedRun && (
+          <Button onClick={() => onFix(task.failedRun!, files)}>{t('Fix with AI')}</Button>
+        )}
         <Button disabled={task.pending} onClick={goBack}>
-          Back
+          {t('Back')}
         </Button>
         {!result && task.kind !== 'execute' && (
           <Button type="submit" tone="primary" disabled={task.pending}>
-            Run workflow
+            {t('Run workflow')}
           </Button>
         )}
       </div>

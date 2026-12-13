@@ -10,7 +10,8 @@ import {
 import type { Reply } from '../src/desktop/contract';
 import { digest, Problem } from './network';
 import type { Reports } from './report';
-import type { Result } from './jobs';
+import { accountState } from '../src/desktop/contract';
+import { FailedRun, type Result } from './jobs';
 import { Documents } from './documents';
 
 const candidate = z.object({
@@ -24,9 +25,11 @@ type Turn = {
   question?: string;
   preparing?: string;
   prepared?: boolean;
+  repair?: boolean;
 };
 export class Workflows {
   private docs: Documents;
+  private failures = new Map<string, string[]>();
   private results = new Map<string, Result>();
   private turns = new Map<string, Turn>();
   private candidates = new Map<string, { card: SavedCard; source: string }>();
@@ -68,27 +71,38 @@ export class Workflows {
     const prior = op.parent ? this.turns.get(op.parent) : undefined;
     if (op.parent && !prior) throw new Problem('Start a new chat.');
     const context = [prior?.context, 'User: ' + op.text].filter(Boolean).join('\n');
-    const files = [...(prior?.files ?? []), ...op.files];
+    const failed = op.repair ? this.failures.get(op.repair) : undefined;
+    if ((op.repair && (!failed || prior)) || ((failed || prior?.repair) && op.files.length))
+      throw new Problem('Invalid repair request.');
+    const repair = !!failed || !!prior?.repair;
+    const files = failed ?? [...(prior?.files ?? []), ...op.files];
     if (files.length > 128 || context.length > 16000)
       throw new Problem('This conversation has reached the server limit. Start a new chat.');
     const parent = op.parent;
     const job = await this.jobs.submit(
-      parent && prior?.question && !op.files.length
-        ? { reply: parent, questionId: prior.question, answer: op.text }
-        : parent && prior?.files.length && !prior.prepared && !prior.question && !op.files.length
-          ? { parent, parentResultHash: this.result(parent).resultHash, message: op.text }
-          : {
-              inputs: this.docs.inputs(files),
-              script: JSON.stringify({
-                kind: files.length ? 'document-prompt-v1' : 'author-chat-v1',
-                prompt: context,
-              }),
-            },
+      op.repair
+        ? { repair: op.repair, message: op.text }
+        : parent && prior?.question && !op.files.length
+          ? { reply: parent, questionId: prior.question, answer: op.text }
+          : parent &&
+              prior?.files.length &&
+              (!prior.prepared || repair) &&
+              !prior.question &&
+              !op.files.length
+            ? { parent, parentResultHash: this.result(parent).resultHash, message: op.text }
+            : {
+                inputs: this.docs.inputs(files),
+                script: JSON.stringify({
+                  kind: files.length ? 'document-prompt-v1' : 'author-chat-v1',
+                  prompt: context,
+                }),
+              },
     );
     const source = op.files.length ? undefined : prior?.preparing;
     if ('question' in job) {
       this.turns.set(job.id, {
         files,
+        repair,
         context: context + '\nAssistant: ' + job.question.question,
         question: job.question.id,
         ...(source ? { preparing: source } : {}),
@@ -98,6 +112,7 @@ export class Workflows {
     const execution = source ? this.prepared(job, source) : this.finish(job);
     this.turns.set(job.id, {
       files,
+      repair,
       prepared: !!source,
       context: context + '\nAssistant: ' + execution.summary,
     });
@@ -113,6 +128,18 @@ export class Workflows {
   async handle(op: Exclude<Operation, { kind: 'suggest' }>): Promise<Reply> {
     const api = this.jobs.api;
     switch (op.kind) {
+      case 'account': {
+        const { action, session } = op;
+        return {
+          account: accountState.parse(await api.call('/v1/account', { body: { action, session } })),
+        };
+      }
+      case 'rollback': {
+        z.object({ id: z.literal(op.id), version: z.literal(op.version + 1) }).parse(
+          await api.call('/v1/workflows/' + op.id + '/rollback', { body: { version: op.version } }),
+        );
+        return { notice: 'Previous version restored.' };
+      }
       case 'pick':
         return this.docs.pick(op.multiple);
       case 'download':
@@ -132,12 +159,18 @@ export class Workflows {
           workflowId: card.id,
           definitionHash: card.definitionHash,
         });
-        const job = await this.jobs.submit({
-          script,
-          inputs: this.docs.inputs(op.files, card.inputs),
-        });
-        if ('question' in job) throw new Problem('Unexpected clarification.');
-        return { execution: this.finish(job) };
+        try {
+          const job = await this.jobs.submit({
+            script,
+            inputs: this.docs.inputs(op.files, card.inputs),
+          });
+          if ('question' in job) throw new Problem('Unexpected clarification.');
+          return { execution: this.finish(job) };
+        } catch (error) {
+          if (!(error instanceof FailedRun)) throw error;
+          this.failures.set(error.id, op.files);
+          return { error: error.message, failedRun: error.id };
+        }
       }
       case 'prepare': {
         if (!this.turns.has(op.id) || !this.result(op.id).outputs.length)

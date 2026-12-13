@@ -1,3 +1,4 @@
+import { dialogText, setDialogLanguage } from './dialogLanguage';
 import { Workflows } from './workflows';
 import { app, dialog, type BrowserWindow } from 'electron';
 import { basename, join } from 'node:path';
@@ -49,6 +50,10 @@ export class Desktop {
     this.choices.clear();
   }
   async dispatch(cmd: Command): Promise<Reply> {
+    if (cmd.action === 'language') {
+      setDialogLanguage(this.win, cmd.locale);
+      return {};
+    }
     if (cmd.action === 'status') return { status: this.reports?.status ?? { stage: 'idle' } };
     if (cmd.action === 'stop') {
       this.stop();
@@ -72,9 +77,9 @@ export class Desktop {
     if (cmd.action === 'configure') {
       const path = (
         await dialog.showOpenDialog(this.win, {
-          title: 'Choose trusted installation settings',
+          title: dialogText(this.win, 'Choose trusted installation settings'),
           properties: ['openFile'],
-          filters: [{ name: 'AI Inspect connection', extensions: ['json'] }],
+          filters: [{ name: dialogText(this.win, 'AI Inspect connection'), extensions: ['json'] }],
         })
       ).filePaths[0];
       if (!path) return {};
@@ -109,8 +114,12 @@ export class Desktop {
         const stored = this.settings.customFolders?.[op.id];
         const path =
           op.choose || !stored
-            ? (await dialog.showOpenDialog(this.win, { properties: ['openDirectory'] }))
-                .filePaths[0]
+            ? (
+                await dialog.showOpenDialog(this.win, {
+                  title: dialogText(this.win, 'Choose folder'),
+                  properties: ['openDirectory'],
+                })
+              ).filePaths[0]
             : stored;
         if (!path) return {};
         const picked = await this.workflows!.suggest(op.id, op.definitionHash, path);
@@ -141,7 +150,10 @@ export class Desktop {
         };
       }
       case 'file': {
-        const name = cmd.role === 'workbook' ? 'Excel workbook' : 'Word template';
+        const name = dialogText(
+          this.win,
+          cmd.role === 'workbook' ? 'Excel workbook' : 'Word template',
+        );
         const path = (
           await dialog.showOpenDialog(this.win, {
             title: name,
@@ -154,7 +166,12 @@ export class Desktop {
       case 'folder': {
         const settings = this.settings;
         const path = cmd.choose
-          ? (await dialog.showOpenDialog(this.win, { properties: ['openDirectory'] })).filePaths[0]
+          ? (
+              await dialog.showOpenDialog(this.win, {
+                title: dialogText(this.win, 'Choose folder'),
+                properties: ['openDirectory'],
+              })
+            ).filePaths[0]
           : settings.folders[cmd.project];
         if (!path) return {};
         const files = await this.choices.latest(path);
@@ -179,9 +196,9 @@ export class Desktop {
       case 'save': {
         if (!this.reports.filename) throw new Problem('No result ready.');
         const chosen = await dialog.showSaveDialog(this.win, {
-          title: 'Save report as a new document',
+          title: dialogText(this.win, 'Save report as a new document'),
           defaultPath: join(app.getPath('documents'), basename(this.reports.filename)),
-          filters: [{ name: 'Word document', extensions: ['docx'] }],
+          filters: [{ name: dialogText(this.win, 'Word document'), extensions: ['docx'] }],
         });
         if (!chosen.filePath) return {};
         await this.reports.save(chosen.filePath);

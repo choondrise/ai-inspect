@@ -47,6 +47,12 @@ export const details = workflowDetails
   .strict();
 export const operation = z.discriminatedUnion('kind', [
   z.strictObject({
+    kind: z.literal('account'),
+    action: z.enum(['check', 'start', 'poll', 'cancel']),
+    session: z.uuid(),
+  }),
+  z.strictObject({ kind: z.literal('rollback'), id: z.uuid(), version: z.int().min(2) }),
+  z.strictObject({
     kind: z.literal('suggest'),
     id: z.uuid(),
     definitionHash: z.hash('sha256'),
@@ -75,6 +81,7 @@ export const operation = z.discriminatedUnion('kind', [
     ...message.shape,
     files: ids,
     parent: z.uuid().optional(),
+    repair: z.uuid().optional(),
   }),
   z.strictObject({ kind: z.literal('prepare'), id: z.uuid() }),
   z.strictObject({

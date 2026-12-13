@@ -2,6 +2,14 @@
 
 The desktop and offline review have independent entry points. Run `npm ci --ignore-scripts`, then `node node_modules/electron/install.js` to install the pinned runtime. Run `npm run desktop` to compile and launch. The desktop build goes into `dist/desktop`. The review build cleans `dist`, so rebuild the desktop after building the review. No installer is produced.
 
+## Language
+
+The desktop starts in Croatian for a Croatian system language and in English otherwise. Select **Hrvatski** or **English** in the sidebar to switch for the session, including while editing a draft. The offline review stays in English. Switching keeps the same project keys, file selections, editable values and ISO report date. A Croatian date appears below the native date control, whose appearance follows the platform. Application-provided dialog titles and file filters follow the session language. Operating system buttons can retain the system language.
+
+Server-provided workflow names, descriptions, checks, filenames, draft content and chat replies stay as received. The authoring account and language of generated documents are independent of this preference.
+
+The renderer chooses translated labels from a bundled catalog. The language IPC command accepts only `en` or `hr` from the trusted main frame under the existing strict command schema. This prevents a caller from supplying arbitrary dialog text or altering the file filters, credentials or operation state. It updates only this window's in-memory dialog language. Test a rejected locale, native dialog titles and live switching in `npm run desktop:smoke`. Check the calendar date and selected templates before and after switching in `npm run desktop:practice`. On Windows also confirm native dialog text with the real pickers.
+
 ## Manual provisioning
 
 The installer operator chooses **Configure connection** and selects a trusted installation JSON file supplied outside Git. Only accept files from the provisioning owner. The three required fields are the HTTPS origin in `endpoint` (including a nondefault port, no path or trailing slash), the exact PEM server leaf in `certificate`, and the provisioned application bearer credential in `token`. Use a host or IP listed in the certificate. The client checks hostname, chain, pin and authenticated capabilities before storing the connection. Reprovision on certificate or credential rotation. Never bypass verification.
@@ -22,7 +30,7 @@ Authoring requires server support and a separately signed-in ChatGPT account. Se
 
 Set up trial prepares a reusable candidate after a document turn. Choose separate test inputs and one expected file for each output. Add files in batches, in the listed input order. Unique matching filenames pair automatically. You can also select a compatible reference manually or use the corresponding assistant example directly. Electron verifies example bytes against the original manifest before including them in the trial. Generate and compare outputs uses the isolated deterministic worker. Review each pair, download and inspect the results. Exact matches compare file bytes. A different timestamp alone can cause a difference. A successful workflow check and a reference mismatch can coexist. Override and publish requires a separate Publish anyway confirmation. The server records that decision without a written explanation. Matching files proceed directly to naming. Execution or validation failures block publication. Publish saves reviewed evidence, refreshes the catalog and clears that draft. Keep sensitive data out of workflow names, role filenames and descriptions.
 
-The desktop supports file roles and the built-in report date. Arbitrary custom form fields, retained draft history across restarts, localization, signing and an installer are outside the current build. See the [integration tracker](integration.md).
+The desktop supports file roles and the built-in report date. Arbitrary custom form fields, retained draft history across restarts, signing and an installer are outside the current build. See the [integration tracker](integration.md).
 
 ## Verification
 
@@ -49,3 +57,15 @@ Before choosing this route, reserve the app identity, package the desktop as MSI
 Set up trial starts server preparation only after a successful example. When the assistant needs a decision during preparation, answer in the same conversation. A text reply resumes preparation. Attaching new files starts a new document turn and requires a fresh example. Stopping, leaving the session or encountering a service error never approves a workflow. A prepared candidate still needs a separate trial with user-provided inputs and expected files, followed by human review and publication.
 
 The server checks for the exact GPT-6.3-Astra selector and medium effort on the signed-in ChatGPT account. Account availability can vary. A missing model, changed catalog, permissions issue or worker resource failure must be resolved separately from changing business rules. Keep client authentication and all model tools on the server.
+
+## Connecting ChatGPT on a dedicated server
+
+Choose **Configure connection** using the installation file from the operator. On servers offering account setup, choose **ChatGPT account** in Workflows. The readiness check reads the server account and checks access to the configured model. If signed out, choose **Sign in to ChatGPT**, open the displayed OpenAI address in a trusted browser and enter the temporary code there. Only approve a login you started on your own dedicated server. Never send anyone the code. Wait for the ready message before closing the dialog. Cancel abandons the pending attempt. An abandoned server session expires within ten minutes.
+
+The desktop never asks for an OpenAI password or stores ChatGPT tokens. Everyone authorized to use this server shares its authoring account and allowance. An already connected account cannot be replaced from the app. Ask the installer to handle changes. Reports and deterministic runs need no ChatGPT sign-in. Older brokers omit the account control.
+
+## Repair and restore
+
+After a saved workflow fails its deterministic checks, choose **Fix with AI**. Describe the correction and send it. The server reuses the failed inputs, instructions and filtered diagnostics. Keep the files on disk for testing. Continue the conversation to refine the result. Attachments are fixed to this run. Built-in inspection reports and infrastructure errors do not offer repair.
+
+During trial preparation the previous approved trial must reproduce the published output bytes. Then compare the repaired results on the failed files with expected results or reviewed assistant examples. Even timestamps can change bytes. A mismatch blocks repair publication. A changed workflow or missing original evidence requires a fresh run or a new workflow. Inspect each document externally before approval. Publishing creates a new version of the same workflow. Open its run screen and confirm **Restore previous version** to restore the immediately preceding rules while keeping the current presentation. Restoring again reverses that decision.

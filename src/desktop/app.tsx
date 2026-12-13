@@ -1,3 +1,5 @@
+import { LanguageProvider, LanguageSwitch } from './LanguageProvider';
+import { useLanguage } from '../shared/language';
 import { AppWindow } from '../features/workflows/AppDialog';
 import { DraftHistory } from '../features/workflows/DraftHistory';
 import { hasContent } from '../features/workflows/drafts';
@@ -5,6 +7,7 @@ import { WorkflowEditor, WorkflowIcon } from '../features/workflows/WorkflowEdit
 import type { Workflow } from '../features/workflows/model';
 import type { SavedCard } from './workflow';
 import { Author, blank, type Conversation } from './Author';
+import { Account } from './Account';
 import { RunCustom } from './RunCustom';
 import { useOperation } from './useOperation';
 import { Feedback } from './Results';
@@ -75,6 +78,7 @@ function presentation(c: SavedCard | Card): Workflow {
   };
 }
 function DesktopApp() {
+  const { t, countLabel, message } = useLanguage();
   const task = useOperation();
   const [author, showAuthor] = useState(false);
   const [custom, choose] = useState<SavedCard>();
@@ -118,7 +122,7 @@ function DesktopApp() {
   const busy = catalog.isFetching || configure.isPending;
   const cards =
     catalog.data?.catalog?.filter((c) =>
-      [c.name, c.description, c.source ?? 'Server']
+      [c.name, c.description, c.source ?? t('Server')]
         .join(' ')
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
@@ -136,12 +140,12 @@ function DesktopApp() {
   }
 
   const connection = busy
-    ? 'Connecting…'
+    ? t('Connecting…')
     : error
-      ? 'Server unavailable'
+      ? t('Server unavailable')
       : catalog.data?.busy
-        ? 'Server busy'
-        : 'Server connected';
+        ? t('Server busy')
+        : t('Server connected');
   function back() {
     select(undefined);
     choose(undefined);
@@ -158,24 +162,24 @@ function DesktopApp() {
               <button
                 type="button"
                 aria-current={!author ? 'page' : undefined}
-                aria-label="Workflows"
-                title={collapsed ? 'Workflows' : undefined}
+                aria-label={t('Workflows')}
+                title={collapsed ? t('Workflows') : undefined}
                 disabled={pending || busy}
                 onClick={back}
               >
                 <Layers3 size={17} />
-                {!collapsed && 'Workflows'}
+                {!collapsed && t('Workflows')}
               </button>
               <button
                 type="button"
-                aria-label="Authoring"
-                title={enabled ? 'Authoring' : 'Connect to a server with authoring support'}
+                aria-label={t('Authoring')}
+                title={enabled ? t('Authoring') : t('Connect to a server with authoring support')}
                 disabled={!enabled || pending || busy}
                 aria-current={author ? 'page' : undefined}
                 onClick={() => (hasContent(draft) ? open(draft) : fresh())}
               >
                 <Sparkles size={17} />
-                {!collapsed && 'Authoring'}
+                {!collapsed && t('Authoring')}
               </button>
               {enabled && (
                 <div className="live-history" inert={pending || busy}>
@@ -199,15 +203,16 @@ function DesktopApp() {
               {!active && !author && !custom && (
                 <button
                   type="button"
-                  title="Configure connection"
-                  aria-label="Configure connection"
+                  title={t('Configure connection')}
+                  aria-label={t('Configure connection')}
                   disabled={busy || pending}
                   onClick={() => configure.mutate()}
                 >
                   <Settings size={17} />
-                  {!collapsed && 'Connection'}
+                  {!collapsed && t('Connection')}
                 </button>
               )}
+              <LanguageSwitch collapsed={collapsed} />
               <div className="app-nav-footer" role="status" title={connection}>
                 <span
                   className="status-dot"
@@ -236,7 +241,19 @@ function DesktopApp() {
             }}
           />
         ) : custom ? (
-          <RunCustom task={task} card={custom} back={back} />
+          <RunCustom
+            supported={!!catalog.data?.repairSupported}
+            onFix={(failed, files) =>
+              open({
+                ...blank(++serial.current),
+                title: t('Fix with AI') + ' · ' + custom.name,
+                repair: { failed, files, card: custom },
+              })
+            }
+            task={task}
+            card={custom}
+            back={back}
+          />
         ) : active ? (
           <Report
             card={active}
@@ -248,19 +265,27 @@ function DesktopApp() {
         ) : (
           <main className="app-main">
             <div className="app-heading">
-              <h2>Workflows</h2>
+              <h2>{t('Workflows')}</h2>
+              {!error && catalog.data?.accountSupported && (
+                <Account disabled={busy || pending || !!catalog.data.busy} />
+              )}
             </div>
             {error ? (
               <div className="empty">
                 <Unplug />
-                <h3>Connection unavailable</h3>
-                <p role="alert">{error}</p>
+                <h3>{t('Connection unavailable')}</h3>
+                <p role="alert">{message(error)}</p>
+                <p>
+                  {t(
+                    'Choose the installation file first. Then open ChatGPT account to enable AI authoring.',
+                  )}
+                </p>
                 <div className="desktop-buttons">
                   <Button disabled={busy} onClick={() => configure.mutate()}>
-                    Configure connection
+                    {t('Configure connection')}
                   </Button>
                   <Button tone="primary" disabled={busy} onClick={refresh}>
-                    Retry
+                    {t('Retry')}
                   </Button>
                 </div>
               </div>
@@ -270,21 +295,19 @@ function DesktopApp() {
                   <label className="search">
                     <Search size={17} />
                     <input
-                      aria-label="Search workflows"
+                      aria-label={t('Search workflows')}
                       type="search"
-                      placeholder="Search workflows"
+                      placeholder={t('Search workflows')}
                       value={query}
                       onChange={(e) => search(e.target.value)}
                     />
                   </label>
                   <div className="catalog-actions">
-                    <span className="hint">
-                      {count} {count === 1 ? 'workflow' : 'workflows'}
-                    </span>
+                    <span className="hint">{countLabel(count, 'workflow')}</span>
                     <Button
                       disabled={busy}
-                      aria-label="Refresh workflows"
-                      title="Refresh workflows"
+                      aria-label={t('Refresh workflows')}
+                      title={t('Refresh workflows')}
                       className="button-icon"
                       onClick={refresh}
                     >
@@ -292,13 +315,13 @@ function DesktopApp() {
                     </Button>
                     {enabled && (
                       <Button tone="primary" disabled={pending || busy} onClick={fresh}>
-                        New workflow
+                        {t('New workflow')}
                       </Button>
                     )}
                   </div>
                 </div>
                 {catalog.data?.busy && (
-                  <p role="status">Another workflow is running. Refresh when it finishes.</p>
+                  <p role="status">{t('Another workflow is running. Refresh when it finishes.')}</p>
                 )}
                 <Feedback task={task} />
                 {editing && (
@@ -329,7 +352,7 @@ function DesktopApp() {
                       <div className="workflow-description">
                         <div className="workflow-name">
                           <h3>{card.name}</h3>
-                          <span className="tag">{card.source ?? 'Server'}</span>
+                          <span className="tag">{card.source ?? t('Server')}</span>
                         </div>
                         <p>{card.description}</p>
                         <small>
@@ -337,7 +360,7 @@ function DesktopApp() {
                         </small>
                       </div>
                       <Button
-                        aria-label={'Edit ' + card.name}
+                        aria-label={t('Edit') + ' ' + card.name}
                         disabled={pending || busy}
                         onClick={() => edit(presentation(card))}
                       >
@@ -345,10 +368,10 @@ function DesktopApp() {
                       </Button>
                       <Button
                         disabled={busy || pending || catalog.data?.busy}
-                        aria-label={'Run ' + card.name}
+                        aria-label={t('Run') + ' ' + card.name}
                         onClick={() => select(card)}
                       >
-                        Run <ChevronRight size={16} />
+                        {t('Run')} <ChevronRight size={16} />
                       </Button>
                     </article>
                   ))}
@@ -358,17 +381,16 @@ function DesktopApp() {
                       <div className="workflow-description">
                         <div className="workflow-name">
                           <h3>{c.name}</h3>
-                          <span className="tag">Published</span>
+                          <span className="tag">{t('Published')}</span>
                         </div>
                         <p>{c.description ?? c.conditions}</p>
                         <small>
-                          {c.inputs.length} {c.inputs.length === 1 ? 'input' : 'inputs'} →{' '}
-                          {c.outputs.length} {c.outputs.length === 1 ? 'output' : 'outputs'} · v
-                          {c.version}
+                          {countLabel(c.inputs.length, 'input')} →{' '}
+                          {countLabel(c.outputs.length, 'output')} · v{c.version}
                         </small>
                       </div>
                       <Button
-                        aria-label={'Edit ' + c.name}
+                        aria-label={t('Edit') + ' ' + c.name}
                         disabled={pending || busy}
                         onClick={() => edit(presentation(c))}
                       >
@@ -376,28 +398,30 @@ function DesktopApp() {
                       </Button>
                       <Button
                         disabled={busy || pending || catalog.data?.busy}
-                        aria-label={'Run ' + c.name}
+                        aria-label={t('Run') + ' ' + c.name}
                         onClick={() => {
                           task.reset();
                           choose(c);
                         }}
                       >
-                        Run <ChevronRight size={16} />
+                        {t('Run')} <ChevronRight size={16} />
                       </Button>
                     </article>
                   ))}
                 </div>
                 {!count &&
                   (busy ? (
-                    <p role="status">Loading workflows…</p>
+                    <p role="status">{t('Loading workflows…')}</p>
                   ) : (
                     <div className="empty" role="status">
                       <FolderOpen size={24} />
-                      <h3>{query.trim() ? 'No matching workflows' : 'No workflows available.'}</h3>
+                      <h3>
+                        {query.trim() ? t('No matching workflows') : t('No workflows available.')}
+                      </h3>
                       {query.trim() && (
                         <>
-                          <p>Try a different search.</p>
-                          <Button onClick={() => search('')}>Clear search</Button>
+                          <p>{t('Try a different search.')}</p>
+                          <Button onClick={() => search('')}>{t('Clear search')}</Button>
                         </>
                       )}
                     </div>
@@ -409,7 +433,7 @@ function DesktopApp() {
       </div>
       <footer className="app-footer">
         <span>AI Inspect · v{__APP_VERSION__}</span>
-        <span>Powered by "Code Inspect" Intelligence</span>
+        <span lang="en">Powered by "Code Inspect" Intelligence</span>
       </footer>
     </AppWindow>
   );
@@ -417,7 +441,9 @@ function DesktopApp() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
-      <DesktopApp />
+      <LanguageProvider>
+        <DesktopApp />
+      </LanguageProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

@@ -1,3 +1,4 @@
+import { dialogText } from './dialogLanguage';
 import { app, dialog, type BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { lstat } from 'node:fs/promises';
@@ -22,9 +23,9 @@ export class Documents {
   }
   async pick(multiple: boolean) {
     const { filePaths } = await dialog.showOpenDialog(this.win, {
-      title: 'Choose documents',
+      title: dialogText(this.win, 'Choose documents'),
       properties: multiple ? ['openFile', 'multiSelections'] : ['openFile'],
-      filters: [{ name: 'Documents', extensions: formats }],
+      filters: [{ name: dialogText(this.win, 'Documents'), extensions: formats }],
     });
     if (filePaths.length > 128) throw new Problem('Select up to 128 files at once.');
     const picked = [];
@@ -114,16 +115,21 @@ export class Documents {
       if (!archive && !item) throw new Problem('Unknown file.');
       const name = archive ? 'Examples.zip' : item!.name;
       const { filePath } = await dialog.showSaveDialog(this.win, {
+        title: dialogText(this.win, 'Save as'),
         defaultPath: join(app.getPath('documents'), name),
-        filters: [{ name: 'Result', extensions: [extname(name).slice(1)] }],
+        filters: [{ name: dialogText(this.win, 'Result'), extensions: [extname(name).slice(1)] }],
       });
       if (!filePath) return {};
       if (archive) await this.archive(job, filePath);
       else await this.jobs.download(job, index!, filePath);
       return { saved: true, notice: 'Document saved.' };
     }
-    const folder = (await dialog.showOpenDialog(this.win, { properties: ['openDirectory'] }))
-      .filePaths[0];
+    const folder = (
+      await dialog.showOpenDialog(this.win, {
+        title: dialogText(this.win, 'Choose folder'),
+        properties: ['openDirectory'],
+      })
+    ).filePaths[0];
     if (!folder) return {};
     const saved: string[] = [],
       failed: string[] = [];

@@ -1,3 +1,5 @@
+import { calendarDate } from '../shared/localization';
+import { useLanguage } from '../shared/language';
 import { StopReply } from '../shared/StopReply';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -16,7 +18,7 @@ import { Button, Segmented } from '../shared/ui';
 import { FileTypeIcon } from '../features/workflows/FileTypeIcon';
 import { runForm, type Card, type Selections, type Reply, type Role } from './contract';
 type Mode = 'files' | 'folder';
-const labels = { workbook: 'Excel workbook', previous: 'Word template' };
+const labels = { workbook: 'Excel workbook', previous: 'Word template' } as const;
 const stages = {
   checking: 'Checking files',
   uploading: 'Uploading',
@@ -24,7 +26,7 @@ const stages = {
   downloading: 'Downloading',
   stopping: 'Stopping',
   idle: 'Please wait',
-};
+} as const;
 function today() {
   const d = new Date();
   return [
@@ -46,6 +48,7 @@ export function Report({
   onMode: (mode: Mode) => void;
   back: () => void;
 }) {
+  const { t, locale, message } = useLanguage();
   const { project } = card;
   const [files, setFiles] = useState<Selections>({});
   const [folder, setFolder] = useState(savedFolder);
@@ -124,15 +127,15 @@ export function Report({
               : back
           }
         >
-          <ArrowLeft size={16} /> {result ? 'Run setup' : 'Back to workflows'}
+          <ArrowLeft size={16} /> {result ? t('Run setup') : t('Back to workflows')}
         </Button>
         <div className="app-heading">
           <div>
-            <h2>{result ? 'Report result' : card.name}</h2>
+            <h2>{result ? t('Report result') : card.name}</h2>
             <p>
               {result
-                ? 'Open the saved document in Word and review it before use.'
-                : 'Confirm the source files and date before you run.'}
+                ? t('Open the saved document in Word and review it before use.')
+                : t('Confirm the source files and date before you run.')}
             </p>
           </div>
         </div>
@@ -140,7 +143,7 @@ export function Report({
           <>
             <div className="result-tools">
               <span className="tag">
-                <Check size={14} /> Files ready
+                <Check size={14} /> {t('Files ready')}
               </span>
               <strong>{card.name}</strong>
             </div>
@@ -148,11 +151,11 @@ export function Report({
               <FileTypeIcon filename={result} large />
               <div>
                 <h3>{result}</h3>
-                <p>Word file</p>
+                <p>{t('Word file')}</p>
               </div>
               <Button disabled={busy} onClick={() => action.mutate(() => window.inspect.save({}))}>
                 <Download size={16} />
-                Save
+                {t('Save')}
               </Button>
             </article>
           </>
@@ -161,13 +164,13 @@ export function Report({
             <section>
               <div className="section-title">
                 <Files size={18} />
-                <h3>Input files</h3>
+                <h3>{t('Input files')}</h3>
               </div>
               <Segmented
-                label="Input method"
+                label={t('Input method')}
                 options={[
-                  { value: 'files', label: 'Choose files' },
-                  { value: 'folder', label: 'Use saved folder' },
+                  { value: 'files', label: t('Choose files') },
+                  { value: 'folder', label: t('Use saved folder') },
                 ]}
                 value={mode}
                 onChange={change}
@@ -188,19 +191,20 @@ export function Report({
                     }
                   >
                     <FolderOpen size={16} />
-                    Find latest files
+                    {t('Find latest files')}
                   </Button>
                   <Button
                     onClick={() =>
                       action.mutate(() => window.inspect.folder({ project, choose: true }))
                     }
                   >
-                    Choose folder
+                    {t('Choose folder')}
                   </Button>
                   <span>{folder}</span>
                   <p className="hint">
-                    We suggest the most recently modified workbook and Word template. You can
-                    replace either file.
+                    {t(
+                      'We suggest the most recently modified workbook and Word template. You can replace either file.',
+                    )}
                   </p>
                 </div>
               )}
@@ -208,9 +212,9 @@ export function Report({
                 const file = files[role];
                 return (
                   <div key={role} className="desktop-field">
-                    <strong>{labels[role]}</strong>
+                    <strong>{t(labels[role])}</strong>
                     <Button
-                      aria-label={labels[role]}
+                      aria-label={t(labels[role])}
                       aria-description={file?.name}
                       aria-invalid={!!errors[role]}
                       onClick={() => choose(role)}
@@ -221,11 +225,19 @@ export function Report({
                         }
                       />
                       {file
-                        ? file.name + ' · ' + new Date(file.modified).toLocaleString()
-                        : 'Select a file'}
+                        ? file.name + ' · ' + new Date(file.modified).toLocaleString(locale)
+                        : t('Select a file')}
                     </Button>
 
-                    {errors[role] && <span role="alert">Choose the {labels[role]}.</span>}
+                    {errors[role] && (
+                      <span role="alert">
+                        {t(
+                          role === 'workbook'
+                            ? 'Choose the Excel workbook.'
+                            : 'Choose the Word template.',
+                        )}
+                      </span>
+                    )}
                   </div>
                 );
               })}
@@ -233,39 +245,42 @@ export function Report({
             <section>
               <div className="section-title">
                 <CalendarDays size={18} />
-                <h3>Run details</h3>
+                <h3>{t('Run details')}</h3>
               </div>
               <label className="desktop-field">
-                <strong>Report date</strong>
+                <strong>{t('Report date')}</strong>
                 <input
                   type="date"
                   aria-description={reportDate}
                   aria-invalid={!!errors.date}
                   {...register('date')}
                 />
+                {locale === 'hr' && reportDate && (
+                  <span className="hint">{calendarDate(reportDate, locale)}</span>
+                )}
               </label>
-              {errors.date && <span role="alert">Choose a valid date.</span>}
+              {errors.date && <span role="alert">{t('Choose a valid date.')}</span>}
             </section>
           </fieldset>
         )}
       </div>
       <div className="report-actions">
-        {error && <p role="alert">{error}</p>}
-        {saved && !error && <span role="status">Document saved.</span>}
+        {error && <p role="alert">{message(error)}</p>}
+        {saved && !error && <span role="status">{t('Document saved.')}</span>}
         {status && status.stage !== 'idle' ? (
           <>
             <span role="status">
-              {stages[status.stage]}… {status.percent !== undefined ? status.percent + '%' : ''}
+              {t(stages[status.stage])}… {status.percent !== undefined ? status.percent + '%' : ''}
             </span>
             <StopReply onStop={() => void window.inspect.stop({})} />
           </>
         ) : !result ? (
           <Button type="submit" disabled={busy} tone="primary">
-            Run workflow <ArrowRight size={16} />
+            {t('Run workflow')} <ArrowRight size={16} />
           </Button>
         ) : (
           <Button disabled={busy} onClick={back}>
-            Back to workflows
+            {t('Back to workflows')}
           </Button>
         )}
       </div>

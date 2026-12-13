@@ -9,7 +9,7 @@ const root = await mkdtemp(join(tmpdir(), 'inspect-practice-'));
 let app, page;
 async function launch() {
   const entry = process.platform === 'linux' ? 'scripts/launch-test.cjs' : '.';
-  app = await electron.launch({ args: ['--user-data-dir=' + root, entry] });
+  app = await electron.launch({ args: ['--lang=en-US', '--user-data-dir=' + root, entry] });
   page = await app.firstWindow();
   page.setDefaultTimeout(25000);
 }
@@ -80,6 +80,16 @@ try {
       await page.getByLabel('Report date').getAttribute('aria-description'),
       '2026-11-27',
     );
+    await click('Hrvatski');
+    await page.getByRole('heading', { name: 'Practice - ' + project }).waitFor();
+    assert.equal(await page.getByLabel('Datum izvještaja').inputValue(), '2026-11-27');
+    assert.equal(
+      await button('Predložak programa Word').getAttribute('aria-description'),
+      'Prior report.docx',
+    );
+    await page.getByText(/27\.\s*11\.\s*2026\./).waitFor();
+    await click('English');
+    assert.equal(await page.getByLabel('Report date').inputValue(), '2026-11-27');
     await shot(project);
     if (project === 'PIREKO') {
       await app.evaluate(
