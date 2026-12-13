@@ -198,8 +198,8 @@ export function Report({
                   </Button>
                   <span>{folder}</span>
                   <p className="hint">
-                    Find latest files suggests the most recently modified workbook and Word
-                    template. You can replace either file.
+                    We suggest the most recently modified workbook and Word template. You can
+                    replace either file.
                   </p>
                 </div>
               )}
