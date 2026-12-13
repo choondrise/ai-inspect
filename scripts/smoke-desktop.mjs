@@ -29,7 +29,12 @@ try {
   assert.equal(await splitter.getAttribute('aria-valuenow'), '19');
   await splitter.press('Enter');
   assert.ok((await bottomGap()) < 150);
-  await sidebar.getByRole('button', { name: 'Expand sidebar' }).click();
+  const expand = sidebar.getByRole('button', { name: 'Expand sidebar' });
+  assert.equal(await expand.evaluate((el) => document.activeElement === el), true);
+  await page.keyboard.press('Enter');
+  assert.equal(await splitter.getAttribute('aria-valuenow'), '19');
+  await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
+  await expand.click();
   assert.equal(await splitter.getAttribute('aria-valuenow'), '19');
   await splitter.press('Home');
   assert.equal(await sidebar.locator('.language-flag').count(), 0);
