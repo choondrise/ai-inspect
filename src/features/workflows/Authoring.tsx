@@ -1,3 +1,4 @@
+import { StopReply } from '../../shared/StopReply';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ArrowDownToLine,
@@ -7,7 +8,6 @@ import {
   Paperclip,
   Send,
   Sparkles,
-  Square,
   UserRound,
   X,
 } from 'lucide-react';
@@ -205,12 +205,11 @@ export function Chat({
             </div>
           ))}
           {turn === 'running' && (
-            <div className="message message-assistant" role="status">
+            <div className="message message-assistant" role="status" aria-label="Generating reply">
               <span className="message-icon" aria-hidden="true">
                 <Sparkles size={16} />
               </span>
               <div className="message-bubble">
-                <span>Drafting workflow…</span>
                 <div className="typing-indicator" aria-hidden="true">
                   <span />
                   <span />
@@ -312,9 +311,7 @@ export function Chat({
             />
           </div>
           {turn === 'running' ? (
-            <Button className="button-icon" aria-label="Stop" title="Stop" onClick={onStop}>
-              <Square size={15} aria-hidden="true" />
-            </Button>
+            <StopReply onStop={onStop} />
           ) : (
             <Button
               className="button-icon"

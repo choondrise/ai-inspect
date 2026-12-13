@@ -20,7 +20,7 @@ export function useOperation() {
       : kind === 'trial'
         ? 'Running trial and checking results…'
         : kind === 'chat'
-          ? 'Assistant is typing…'
+          ? ''
           : kind === 'execute'
             ? 'Running workflow…'
             : kind === 'download'

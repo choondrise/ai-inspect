@@ -1,3 +1,4 @@
+import { StopReply } from '../shared/StopReply';
 import { AuthoringProgress } from '../features/workflows/AuthoringProgress';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -175,7 +176,7 @@ export function Author({
           </div>
         ))}
         {task.kind === 'chat' && (
-          <div className="message message-assistant">
+          <div className="message message-assistant" role="status" aria-label="Generating reply">
             <Sparkles size={16} />
             <div className="typing-indicator">
               <span />
@@ -244,16 +245,20 @@ export function Author({
               }}
             />
           </div>
-          <Button
-            tone="primary"
-            className="button-icon"
-            type="submit"
-            disabled={task.pending}
-            aria-label="Send"
-            title="Send"
-          >
-            <Send size={17} />
-          </Button>
+          {task.kind === 'chat' ? (
+            <StopReply onStop={() => void window.inspect.stop({})} />
+          ) : (
+            <Button
+              tone="primary"
+              className="button-icon"
+              type="submit"
+              disabled={task.pending}
+              aria-label="Send"
+              title="Send"
+            >
+              <Send size={17} />
+            </Button>
+          )}
         </div>
       </form>
     </main>

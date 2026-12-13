@@ -20,7 +20,7 @@ File icons use green for Excel, the app’s blue for Word, red for PDF, light gr
 
 Sending a chat message places its attachments above that message and clears them from the composer. User messages appear on the right, and assistant messages appear on the left. Assistant files appear below the reply as individual downloads for up to three files or as one ZIP for larger batches. Ask the demo assistant for a batch to see the ZIP. Publishing resets the chat.
 
-The composer stays at the bottom, and **Set up trial** is in the authoring header. Use **Enter** to send or **Shift+Enter** for a new line. The chat shows **Drafting workflow…** until the assistant replies, then scrolls to the latest reply.
+The composer stays at the bottom, and **Set up trial** is in the authoring header. Use **Enter** to send or **Shift+Enter** for a new line. While a reply is in progress, three dots animate and a red square replaces Send. Stop cancels the turn. Send returns when the turn ends.
 
 Preparation starts when you select **Set up trial**. You can leave authoring while the assistant works. Use **Refine checks in chat** and try “Skip the table structure check” to simulate a revision. Critical mismatches require a separate confirmation to publish.
 

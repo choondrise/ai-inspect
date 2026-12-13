@@ -689,10 +689,13 @@ async function issue(page, { inputs, expected }) {
   assert.ok(composerGap >= 0 && composerGap < 40, 'The composer sits just above the footer');
   await messageField.fill(inputs.interruptPrompt);
   await messageField.press('Enter');
-  const typing = conversation.getByRole('status').filter({ hasText: 'Drafting workflow…' });
+  const typing = conversation.getByRole('status', { name: 'Generating reply' });
   const dots = typing.locator('.typing-indicator > span');
   await typing.waitFor();
-  assert.equal(await typing.getByText('Drafting workflow…', { exact: true }).isVisible(), true);
+  assert.equal((await typing.innerText()).trim(), '');
+  assert.equal(await composer.getByRole('button', { name: 'Send', exact: true }).count(), 0);
+  const stopIcon = composer.getByRole('button', { name: 'Stop', exact: true }).locator('svg');
+  assert.equal(await stopIcon.evaluate((el) => getComputedStyle(el).fill), 'rgb(180, 35, 50)');
   assert.equal(await headerTrial.isEnabled(), false);
   assert.equal(await dots.count(), 3);
   const animation = await dots.evaluateAll((elements) =>

@@ -4,11 +4,13 @@ import { FileTypeIcon } from '../features/workflows/FileTypeIcon';
 import type { Execution } from './workflow';
 import type { Task } from './useOperation';
 export function Feedback({ task }: { task: Task }) {
+  if (task.kind === 'chat')
+    return task.progress ? <span role="status">{task.progress}</span> : null;
   if (task.pending)
     return (
       <div className="desktop-buttons">
         <span role="status">{task.progress}</span>
-        {['chat', 'execute', 'trial', 'download', 'prepare'].includes(task.kind ?? '') && (
+        {['execute', 'trial', 'download', 'prepare'].includes(task.kind ?? '') && (
           <Button onClick={() => void window.inspect.stop({})}>
             <Square size={14} />
             Stop
