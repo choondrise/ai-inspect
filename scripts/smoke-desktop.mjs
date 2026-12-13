@@ -8,12 +8,26 @@ const root = await mkdtemp(join(tmpdir(), 'inspect-smoke-'));
 let app;
 try {
   app = await electron.launch({
-    args: ['--lang=en-US', '--user-data-dir=' + root, '.'],
+    // Xvfb has no hardware compositor or window manager. Keep frame-based input checks active.
+    args: [
+      ...(process.platform === 'linux'
+        ? [
+            '--disable-gpu',
+            '--disable-renderer-backgrounding',
+            '--disable-backgrounding-occluded-windows',
+          ]
+        : []),
+      '--lang=en-US',
+      '--user-data-dir=' + root,
+      '.',
+    ],
     timeout: 15000,
   });
   const page = await app.firstWindow({ timeout: 10000 });
   page.setDefaultTimeout(5000);
   await page.getByText('Welcome to AI Inspect').waitFor();
+  await page.bringToFront();
+  await page.waitForFunction(() => document.visibilityState === 'visible');
   const sidebar = page.getByRole('navigation', { name: 'AI Inspect workspace' });
   await sidebar.getByText('Not configured').waitFor();
   assert.equal(await page.locator('.desktop > header').count(), 0);
@@ -112,7 +126,7 @@ try {
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await page.getByText('Welcome to AI Inspect').waitFor();
   assert.equal(app.windows().length, 1);
-  console.log('Desktop launch, restricted bridge, navigation policy and offline retry passed.');
+  console.log('Desktop launch, restricted bridge, navigation, onboarding and settings passed.');
 } finally {
   await app?.close();
   await rm(root, { recursive: true, force: true });
