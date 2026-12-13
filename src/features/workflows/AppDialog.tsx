@@ -10,10 +10,16 @@ import { createPortal } from 'react-dom';
 
 const DialogHost = createContext<HTMLDivElement | null>(null);
 
-export function AppWindow({ children }: { children: ReactNode }) {
+export function AppWindow({
+  children,
+  className = 'app-preview',
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   return (
-    <div className="app-preview">
+    <div className={className}>
       <DialogHost value={host}>{children}</DialogHost>
       <div ref={setHost} />
     </div>

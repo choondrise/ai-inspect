@@ -1,6 +1,6 @@
 # Current project context
 
-The offline design is approved. See the [desktop pilot decisions](./pilot.md) for the first Electron integration milestone, server findings and deferred work. The [desktop development build](desktop.md) runs inspection workflows separately from the offline prototype.
+The offline design is approved. See the [desktop pilot decisions](./pilot.md) for the first Electron integration milestone, server findings and deferred work. The [desktop development build](desktop.md) runs live inspection reports, deterministic saved workflows, server-side chat, separate trials and reviewed publication. The offline prototype is independent. See [verification and open items](integration.md).
 
 The original [AI Inspect logo](../assets/branding/ai-inspect-logo.png) is the source asset for the review header, desktop preview title bar, and browser tab. When packaging Electron, derive the platform icons from this PNG and use them for the installed app and its shortcuts. Verify the icon in the Windows taskbar and installed shortcuts, and in the macOS Dock if macOS ships. [Electron Forge icon guidance](https://www.electronforge.io/guides/create-and-add-icons)
 

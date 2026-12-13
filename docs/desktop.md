@@ -14,7 +14,15 @@ Select either built-in project from the server. Choose a workbook and prior Word
 
 Use **Save** for a new filename on a filesystem supporting hard links, such as NTFS. The client verifies the temporary file size and digest before publishing the name without replacing an existing file. Open the document externally to inspect content and layout. The application cannot attest to report correctness.
 
-The first desktop build covers the two inspection workflows. Authoring, general saved-workflow cards, metadata editing, localization, signing and an installer are still pending. See the [integration tracker](integration.md).
+## Custom workflows and authoring
+
+Refresh retrieves the dedicated server's deterministic workflows. Edit the display name, description, icon and color using the pencil. Custom runs require one confirmed document per server-defined role. For unique file types a shared folder can suggest the newest files. For repeated types choose files manually to prevent ambiguous assignments. Save all reports any files that could not be saved. Saving again never submits another run.
+
+Authoring requires server support and a separately signed-in ChatGPT account. See [account onboarding](integration.md#client-account-onboarding). Ask a question or attach examples. Enter sends and Shift+Enter inserts a line. Click download to save assistant examples, with a ZIP for more than three outputs. Text follow-ups on a document result continue with the latest result. Attaching additional files rebuilds the request with earlier selected originals and conversation context. Keep the originals in place. New chat and history preserve drafts in memory for this session. Removing a draft clears the local entry only. While an operation runs, wait for it or use Stop before switching views.
+
+Set up trial prepares a reusable candidate after a document turn. Choose separate test inputs and one expected file for each output. To use an assistant example, save it first and unpack ZIPs. Run trial uses the isolated deterministic worker. Review each pair, download and inspect the results. Exact matches compare file bytes. A different timestamp alone can cause a difference. Provide a reason to accept a difference. Execution or validation failures block publication. Publish saves reviewed evidence, refreshes the catalog and clears that draft. Keep sensitive data out of workflow names, role filenames and descriptions.
+
+The desktop supports file roles and the built-in report date. Arbitrary custom form fields, automatic reference pairing, retained draft history across restarts, localization, signing and an installer are outside the current build. See the [integration tracker](integration.md).
 
 ## Verification
 

@@ -1,0 +1,80 @@
+import { z } from 'zod';
+import { workflowDetails } from '../features/workflows/model';
+export const filename = z
+  .string()
+  .regex(
+    /^(?!(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\.)[a-z0-9][a-z0-9_-]{0,63}\.(docx?|xlsx?|xlsm|pdf|txt|jpg|jpeg|png)$/i,
+  );
+const slot = z.object({ name: filename, original: z.string().max(255).optional() });
+export const definition = z.object({
+  inputs: z.array(slot).min(1).max(128),
+  outputs: z.array(filename).min(1).max(64),
+  conditions: z.string().max(6000),
+});
+export const savedCard = definition.extend({
+  id: z.uuid(),
+  version: z.int().positive(),
+  definitionHash: z.hash('sha256'),
+  name: z.string().min(1).max(120),
+  description: z.string().max(2000).optional(),
+  icon: workflowDetails.shape.icon.optional(),
+  iconColor: workflowDetails.shape.iconColor.optional(),
+});
+export type SavedCard = z.infer<typeof savedCard>;
+export const review = z.object({
+  reviewHash: z.hash('sha256'),
+  pairs: z
+    .array(z.object({ output: filename, reference: filename, match: z.boolean() }))
+    .min(1)
+    .max(64),
+});
+export type Execution = {
+  id: string;
+  summary: string;
+  outputs: string[];
+  question?: string;
+  candidate?: SavedCard;
+  review?: z.infer<typeof review>;
+};
+const ids = z.array(z.uuid()).max(128);
+export const message = z.strictObject({ text: z.string().trim().min(1).max(12000) });
+export const publishForm = z.strictObject({
+  name: z.string().trim().min(1).max(80),
+  override: z.string().trim().max(1000),
+});
+export const operation = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('suggest'),
+    id: z.uuid(),
+    definitionHash: z.hash('sha256'),
+    choose: z.boolean(),
+  }),
+  z.strictObject({ kind: z.literal('pick'), multiple: z.boolean() }),
+  z.strictObject({
+    kind: z.literal('edit'),
+    id: z.uuid(),
+    details: workflowDetails.extend({ description: z.string().trim().min(1).max(2000) }).strict(),
+  }),
+  z.strictObject({
+    kind: z.literal('execute'),
+    id: z.uuid(),
+    definitionHash: z.hash('sha256'),
+    files: ids,
+  }),
+  z.strictObject({
+    kind: z.literal('download'),
+    id: z.uuid(),
+    index: z.int().min(0).max(63).optional(),
+    archive: z.boolean().optional(),
+  }),
+  z.strictObject({
+    kind: z.literal('chat'),
+    ...message.shape,
+    files: ids,
+    parent: z.uuid().optional(),
+  }),
+  z.strictObject({ kind: z.literal('prepare'), id: z.uuid() }),
+  z.strictObject({ kind: z.literal('trial'), id: z.uuid(), files: ids, references: ids }),
+  z.strictObject({ kind: z.literal('publish'), id: z.uuid(), ...publishForm.shape }),
+]);
+export type Operation = z.infer<typeof operation>;

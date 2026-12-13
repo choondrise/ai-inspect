@@ -2,6 +2,7 @@ import { request } from 'node:https';
 import { checkServerIdentity } from 'node:tls';
 import { X509Certificate, createHash } from 'node:crypto';
 import { z } from 'zod';
+import { savedCard } from '../src/desktop/workflow';
 import { card } from '../src/desktop/contract';
 export class Problem extends Error {}
 export const credentials = z.strictObject({
@@ -12,6 +13,8 @@ export const credentials = z.strictObject({
 export type Credentials = z.infer<typeof credentials>;
 export const digest = (data: Buffer | string) => createHash('sha256').update(data).digest('hex');
 export const limits = z.object({
+  trialVersion: z.number().optional(),
+  savedWorkflowVersion: z.number().optional(),
   uploadVersion: z.literal(2),
   inspectionReportVersion: z.literal(1),
   inspectionWorkflows: z
@@ -23,6 +26,7 @@ export const limits = z.object({
 });
 export const health = z.object({ status: z.literal('ok'), activeJob: z.uuid().nullable() });
 type Options = {
+  put?: boolean;
   body?: unknown;
   signal?: AbortSignal;
   receive?: (chunk: Buffer) => Promise<void>;
@@ -47,7 +51,7 @@ export class Api {
         {
           agent: false,
           signal,
-          method: binary ? 'PUT' : bytes ? 'POST' : 'GET',
+          method: binary || options.put ? 'PUT' : bytes ? 'POST' : 'GET',
           ca: this.config.certificate,
           minVersion: 'TLSv1.2',
           checkServerIdentity: (host, peer) =>
@@ -104,6 +108,17 @@ export class Api {
     const caps = limits.safeParse(await this.call('/capabilities'));
     if (!caps.success)
       throw new Problem('The server needs an update or its report worker is unavailable.');
-    return { catalog: caps.data.inspectionWorkflows, busy: state.activeJob !== null };
+    const authoring = caps.data.trialVersion === 1;
+    const custom = authoring
+      ? z
+          .array(savedCard)
+          .parse(await this.call('/workflows?view=desktop', { max: 8 * 1024 * 1024 }))
+      : [];
+    return {
+      catalog: caps.data.inspectionWorkflows,
+      busy: state.activeJob !== null,
+      authoring,
+      custom,
+    };
   }
 }

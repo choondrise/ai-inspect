@@ -1,3 +1,4 @@
+import { operation, type SavedCard, type Execution } from './workflow';
 import { z } from 'zod';
 export const project = z.enum(['PIREKO', 'WE_KR']);
 export type Project = z.infer<typeof project>;
@@ -18,6 +19,7 @@ export const card = z.strictObject({
 export type Card = z.infer<typeof card>;
 export const commands = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('catalog') }),
+  z.strictObject({ action: z.literal('workflow'), operation }),
   z.strictObject({ action: z.literal('configure') }),
   z.strictObject({ action: z.literal('file'), role }),
   z.strictObject({ action: z.literal('folder'), project, choose: z.boolean() }),
@@ -35,6 +37,11 @@ export type Status = {
 };
 export type Reply = {
   error?: string;
+  custom?: SavedCard[];
+  authoring?: boolean;
+  picked?: FileChoice[];
+  execution?: Execution;
+  notice?: string;
   catalog?: Card[];
   busy?: boolean;
   files?: Selections;

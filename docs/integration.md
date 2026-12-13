@@ -55,3 +55,39 @@ Run desktop and server gates, contract tests against an isolated service and ins
 ### Windows test handoff
 
 The [personal test build](desktop.md#windows-11-x64-personal-test) supports a separate synthetic practice run without live provisioning. Record Windows version, ZIP SHA-256, native dialog results, folder isolation, close and cancellation behavior, saved report checks and any failures. Recheck on Windows with the live service once provisioning is authorized. The local fixture does not establish live network acceptance or signing.
+
+### Live Linux verification, 2026-12-13
+
+Desktop `d82acd2` connected to VPS revision `fec06a3` with OS-protected settings.
+The default Linux profile loaded both projects after relaunch. A separate sandboxed
+Electron profile used synthetic inputs and automated native dialog responses.
+PIREKO used a saved folder and WE-KR used individual selections. Both runs for
+27 November 2026 produced Word downloads identical byte for byte to the corresponding
+synthetic practice references. Catalog refresh, missing folder recovery, saved folder
+persistence and compact layout passed. The broker was idle before and after the runs.
+
+These references test integration with the existing generator. Human review of
+report accuracy, live Windows testing, interruption and cancellation checks remain open.
+
+### Client account onboarding
+
+The pilot VPS already had a signed-in ChatGPT account. A fresh client server cannot
+assume this. The installation credential connects Electron to the broker and never
+signs the client into ChatGPT. Before enabling authoring for a new client, arrange a
+server-side Codex login with the client's own subscription. Confirm account readiness
+without logging identities, codes or tokens. Verify a text turn and synthetic document
+turn. Leave saved workflows and reports usable without that login or after expiry.
+Never substitute a billed API key.
+
+Track a guided first-login and reauthentication flow for a future release. Include
+device authorization, denial, timeout, account changes, revoked access, quota
+exhaustion and sign-out. Keep account tokens on the dedicated server. Prove this
+on a clean server before calling onboarding complete.
+
+### Live workflows and trial evidence, 13 December 2026
+
+Server release `340b894` passed the private gates and CI with matching package hashes. Both services passed activation checks. The prior installation remains available for rollback. The live subscription answered a text question, converted synthetic TXT to uppercase and prepared a reusable procedure. The isolated deterministic trial matched a separate changed input and reference exactly. No synthetic workflow was published on the live server.
+
+The private desktop journey with `--authoring` uses real HTTPS, SQLite, transfers and publication with a fixture executor. It covers rejected credentials, signed-out authoring, Stop, clarifications, switching drafts, seven inputs, 48 outputs, ZIP integrity, validation, mismatch review, corrected references, publication, metadata edits, relaunch and Save all with partial and full collisions. The report journey uses the actual generator. Both use sandboxed Linux Electron with native picker selections supplied by the harness. Unit tests cover connection loss, cancellation races and verified download retries. No resubmission follows a disconnect.
+
+Remaining acceptance includes the client's fresh Codex sign-in, a client-approved live publication, Windows exercises, server-side conversation and abandoned input cleanup, allocation limits, typed non-file options for custom workflows and independent report review. No automatic pairing or semantic similarity percentage is claimed. The installation cannot infer correctness from a single matching example.

@@ -137,3 +137,49 @@
   overflow-wrap: anywhere;
   max-width: 100%;
 }
+.desktop {
+  position: relative;
+  isolation: isolate;
+}
+.live-history {
+  display: contents;
+}
+.live-results {
+  display: grid;
+  gap: var(--s2);
+  margin-block: var(--s3);
+}
+.live-messages {
+  min-height: 0;
+  box-shadow: inset 0 6px 6px -6px var(--line-strong);
+}
+.desktop .message-bubble p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.desktop .report-actions {
+  max-height: 35vh;
+  overflow: auto;
+}
+.desktop .report-actions p {
+  overflow-wrap: anywhere;
+}
+
+.desktop .saved-workflow {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+.desktop .live-results {
+  min-width: 0;
+  max-width: 100%;
+}
+.desktop .live-results .assistant-file {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.desktop .report-actions .desktop-buttons {
+  max-width: 100%;
+}
+.desktop .app-main-chat .composer {
+  max-height: 45%;
+  overflow: auto;
+}

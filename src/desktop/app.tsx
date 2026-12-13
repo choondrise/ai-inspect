@@ -1,3 +1,13 @@
+import { AppWindow } from '../features/workflows/AppDialog';
+import { DraftHistory } from '../features/workflows/DraftHistory';
+import { hasContent } from '../features/workflows/drafts';
+import { WorkflowEditor, WorkflowIcon } from '../features/workflows/WorkflowEditor';
+import type { Workflow } from '../features/workflows/model';
+import type { SavedCard } from './workflow';
+import { Author, blank, type Conversation } from './Author';
+import { RunCustom } from './RunCustom';
+import { useOperation } from './useOperation';
+import { Feedback } from './Results';
 import {
   QueryClient,
   QueryClientProvider,
@@ -5,11 +15,13 @@ import {
   useMutation,
   useIsMutating,
 } from '@tanstack/react-query';
-import { StrictMode, useState } from 'react';
+import { StrictMode, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
   FolderOpen,
   Layers3,
+  Sparkles,
+  Pencil,
   ChevronRight,
   FileText,
   RefreshCw,
@@ -35,7 +47,41 @@ const client = new QueryClient({
     mutations: { retry: false, networkMode: 'always' },
   },
 });
+function presentation(c: SavedCard): Workflow {
+  return {
+    id: c.id,
+    name: c.name,
+    description: c.description ?? c.conditions.slice(0, 2000),
+    icon: c.icon ?? 'Layers',
+    iconColor: c.iconColor ?? 'Blue',
+    source: 'Published',
+    version: String(c.version),
+    type: 'text',
+    inputs: '',
+    inputRoles: [],
+    outputs: [],
+  };
+}
 function DesktopApp() {
+  const task = useOperation();
+  const [author, showAuthor] = useState(false);
+  const [custom, choose] = useState<SavedCard>();
+  const [editing, edit] = useState<Workflow>();
+  const [drafts, setDrafts] = useState<Conversation[]>([blank(0)]);
+  const serial = useRef(0);
+  const draft = drafts[0]!;
+  function open(next: Conversation) {
+    if (task.pending) return;
+    select(undefined);
+    choose(undefined);
+    task.reset();
+    showAuthor(true);
+    setDrafts([next, ...drafts.filter((d) => d.id !== next.id && hasContent(d))]);
+  }
+  function fresh() {
+    open(blank(++serial.current));
+  }
+
   const [active, select] = useState<Card>();
   const [query, search] = useState('');
   const [methods, remember] = useState<Partial<Record<Project, 'files' | 'folder'>>>({});
@@ -46,6 +92,8 @@ function DesktopApp() {
     onSuccess: (reply) => {
       if (reply.catalog) {
         client.setQueryData(['catalog'], reply);
+        setDrafts([blank(++serial.current)]);
+        task.reset();
         remember({});
         search('');
       }
@@ -63,6 +111,13 @@ function DesktopApp() {
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
     ) ?? [];
+  const saved = (catalog.data?.custom ?? []).filter((c) =>
+    (c.name + ' ' + (c.description ?? c.conditions))
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  const count = cards.length + saved.length;
+  const enabled = catalog.data?.authoring && !error;
   function refresh() {
     configure.reset();
     void catalog.refetch();
@@ -77,17 +132,20 @@ function DesktopApp() {
         : 'Server connected';
   function back() {
     select(undefined);
+    choose(undefined);
+    showAuthor(false);
+    task.reset();
     refresh();
   }
   return (
-    <div className="desktop">
+    <AppWindow className="desktop">
       <div className="window-body">
         <Sidebar>
-          {(collapsed) => (
+          {(collapsed, expand) => (
             <>
               <button
                 type="button"
-                aria-current="page"
+                aria-current={!author ? 'page' : undefined}
                 aria-label="Workflows"
                 title={collapsed ? 'Workflows' : undefined}
                 disabled={pending || busy}
@@ -96,12 +154,42 @@ function DesktopApp() {
                 <Layers3 size={17} />
                 {!collapsed && 'Workflows'}
               </button>
-              {!active && (
+              <button
+                type="button"
+                aria-label="Authoring"
+                title={enabled ? 'Authoring' : 'Connect to a server with authoring support'}
+                disabled={!enabled || pending || busy}
+                aria-current={author ? 'page' : undefined}
+                onClick={() => open(draft)}
+              >
+                <Sparkles size={17} />
+                {!collapsed && 'Authoring'}
+              </button>
+              {enabled && (
+                <div className="live-history" inert={pending || busy}>
+                  <DraftHistory
+                    collapsed={collapsed}
+                    onExpand={expand}
+                    active={author}
+                    drafts={drafts}
+                    onSelect={(item) => open(drafts.find((d) => d.id === item.id)!)}
+                    onRename={(id, title) =>
+                      setDrafts(drafts.map((d) => (d.id === id ? { ...d, title } : d)))
+                    }
+                    onDelete={(id) => {
+                      const rest = drafts.filter((d) => d.id !== id);
+                      setDrafts(rest.length ? rest : [blank(++serial.current)]);
+                      task.reset();
+                    }}
+                  />
+                </div>
+              )}
+              {!active && !author && !custom && (
                 <button
                   type="button"
                   title="Configure connection"
                   aria-label="Configure connection"
-                  disabled={busy}
+                  disabled={busy || pending}
                   onClick={() => configure.mutate()}
                 >
                   <Settings size={17} />
@@ -118,7 +206,25 @@ function DesktopApp() {
             </>
           )}
         </Sidebar>
-        {active ? (
+        {author ? (
+          <Author
+            key={draft.id}
+            task={task}
+            draft={draft}
+            update={(next) =>
+              setDrafts((current) => current.map((d) => (d.id === next.id ? next : d)))
+            }
+            fresh={fresh}
+            published={() => {
+              const rest = drafts.slice(1);
+              setDrafts([blank(++serial.current), ...rest]);
+              search('');
+              back();
+            }}
+          />
+        ) : custom ? (
+          <RunCustom task={task} card={custom} back={back} published={back} />
+        ) : active ? (
           <Report
             card={active}
             savedFolder={catalog.data?.folders?.[active.project] ?? ''}
@@ -160,7 +266,7 @@ function DesktopApp() {
                   </label>
                   <div className="catalog-actions">
                     <span className="hint">
-                      {cards.length} {cards.length === 1 ? 'workflow' : 'workflows'}
+                      {count} {count === 1 ? 'workflow' : 'workflows'}
                     </span>
                     <Button
                       disabled={busy}
@@ -171,10 +277,37 @@ function DesktopApp() {
                     >
                       <RefreshCw size={17} className={busy ? 'spinner' : ''} />
                     </Button>
+                    {enabled && (
+                      <Button tone="primary" disabled={pending || busy} onClick={fresh}>
+                        New workflow
+                      </Button>
+                    )}
                   </div>
                 </div>
                 {catalog.data?.busy && (
                   <p role="status">Another workflow is running. Refresh when it finishes.</p>
+                )}
+                <Feedback task={task} />
+                {editing && (
+                  <WorkflowEditor
+                    workflow={editing}
+                    onClose={() => edit(undefined)}
+                    onSave={(w) =>
+                      task.run(
+                        {
+                          kind: 'edit',
+                          id: w.id,
+                          details: {
+                            name: w.name,
+                            description: w.description,
+                            icon: w.icon!,
+                            iconColor: w.iconColor!,
+                          },
+                        },
+                        refresh,
+                      )
+                    }
+                  />
                 )}
                 <div className="catalog">
                   {cards.map((card) => (
@@ -202,17 +335,45 @@ function DesktopApp() {
                     </article>
                   ))}
                 </div>
-                {!cards.length &&
+                {saved.map((c) => (
+                  <article className="workflow saved-workflow" key={c.id}>
+                    <WorkflowIcon workflow={presentation(c)} />
+                    <div className="workflow-description">
+                      <div className="workflow-name">
+                        <h3>{c.name}</h3>
+                        <span className="tag">Published</span>
+                      </div>
+                      <p>{c.description ?? c.conditions}</p>
+                      <small>
+                        {c.inputs.length} input(s) → {c.outputs.length} output(s) · v{c.version}
+                      </small>
+                    </div>
+                    <Button
+                      aria-label={'Edit ' + c.name}
+                      disabled={pending || busy}
+                      onClick={() => edit(presentation(c))}
+                    >
+                      <Pencil size={16} />
+                    </Button>
+                    <Button
+                      disabled={busy || pending || catalog.data?.busy}
+                      aria-label={'Run ' + c.name}
+                      onClick={() => {
+                        task.reset();
+                        choose(c);
+                      }}
+                    >
+                      Run <ChevronRight size={16} />
+                    </Button>
+                  </article>
+                ))}
+                {!count &&
                   (busy ? (
                     <p role="status">Loading workflows…</p>
                   ) : (
                     <div className="empty" role="status">
                       <FolderOpen size={24} />
-                      <h3>
-                        {query.trim()
-                          ? 'No matching workflows'
-                          : 'No inspection workflows available.'}
-                      </h3>
+                      <h3>{query.trim() ? 'No matching workflows' : 'No workflows available.'}</h3>
                       {query.trim() && (
                         <>
                           <p>Try a different search.</p>
@@ -230,7 +391,7 @@ function DesktopApp() {
         <span>AI Inspect · v{__APP_VERSION__}</span>
         <span>Powered by "Code Inspect" Intelligence</span>
       </footer>
-    </div>
+    </AppWindow>
   );
 }
 createRoot(document.getElementById('root')!).render(

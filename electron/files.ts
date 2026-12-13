@@ -4,7 +4,8 @@ import { basename, join, dirname, extname } from 'node:path';
 import type { FileChoice, Role, Selections } from '../src/desktop/contract';
 import { Problem } from './network';
 export const extension = { workbook: '.xlsx', previous: '.docx' };
-export type Selected = FileChoice & { path: string; size: number; ino: number; role: Role };
+export type LocalFile = FileChoice & { path: string; size: number; ino: number };
+export type Selected = LocalFile & { role: Role };
 export async function inspectFile(path: string, role: Role): Promise<Selected> {
   const stat = await lstat(path);
   const name = basename(path);
@@ -26,7 +27,7 @@ export async function inspectFile(path: string, role: Role): Promise<Selected> {
     ino: stat.ino,
   };
 }
-export function display({ name, modified, id }: Selected): FileChoice {
+export function display({ name, modified, id }: LocalFile): FileChoice {
   return { name, modified, id };
 }
 export class Choices {
@@ -67,7 +68,7 @@ export class Choices {
   }
 }
 export async function readSelected(
-  file: Selected,
+  file: LocalFile,
   signal: AbortSignal,
   chunkSize: number,
   onChunk?: (data: Buffer, offset: number) => Promise<void>,
@@ -110,9 +111,10 @@ export async function saveVerified(
   path: string,
   expected: { size: number; sha256: string },
   download: (receive: (chunk: Buffer) => Promise<void>) => Promise<unknown>,
+  suffix = '.docx',
 ) {
-  if (!path.toLowerCase().endsWith('.docx'))
-    throw new Problem('Use a Word document name ending in .docx.');
+  if (!path.toLowerCase().endsWith(suffix))
+    throw new Problem('Use a file name ending in ' + suffix + '.');
   const temp = join(dirname(path), '.' + randomUUID() + '.part');
   const handle = await open(temp, 'wx', 0o600);
   try {
@@ -133,4 +135,45 @@ export async function saveVerified(
     await handle.close();
     await unlink(temp);
   }
+}
+
+export async function suggestFiles(
+  folder: string,
+  slots: { name: string }[],
+): Promise<LocalFile[]> {
+  const types = slots.map((slot) => extname(slot.name).toLowerCase());
+  if (new Set(types).size !== types.length)
+    throw new Problem(
+      'Multiple inputs have the same file type. Choose files manually to confirm their roles.',
+    );
+  const latest = new Map<string, LocalFile>();
+  const ties = new Set<string>();
+  for await (const entry of await opendir(folder)) {
+    if (!entry.isFile() || entry.name.startsWith('~$')) continue;
+    const suffix = extname(entry.name).toLowerCase();
+    if (!types.includes(suffix)) continue;
+    const path = join(folder, entry.name);
+    const stat = await lstat(path);
+    if (!stat.isFile() || !stat.size || entry.name.length > 255)
+      throw new Problem('Choose files manually. A matching document is unavailable.');
+    const prior = latest.get(suffix);
+    if (!prior || stat.mtimeMs > prior.modified) {
+      latest.set(suffix, {
+        path,
+        id: randomUUID(),
+        name: entry.name,
+        modified: stat.mtimeMs,
+        size: stat.size,
+        ino: stat.ino,
+      });
+      ties.delete(suffix);
+    } else if (stat.mtimeMs === prior.modified) ties.add(suffix);
+  }
+  if (ties.size)
+    throw new Problem('Files share the newest modification time. Choose files manually.');
+  return types.map((type) => {
+    const file = latest.get(type);
+    if (!file) throw new Problem('No matching ' + type + ' file. Choose files manually.');
+    return file;
+  });
 }

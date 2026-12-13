@@ -1,6 +1,6 @@
 # AI Inspect
 
-AI Inspect includes an [Electron development build](docs/desktop.md) for running inspection reports and an independent offline design review for the full workflow and authoring experience.
+AI Inspect includes an [Electron development build](docs/desktop.md) for inspection reports, saved workflows, authoring and reviewed publication. The independent offline design review uses simulated operations.
 
 ## Design review
 

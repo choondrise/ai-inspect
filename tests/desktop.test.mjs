@@ -160,3 +160,22 @@ test('stopping an upload cancels the reservation without starting a report', asy
   );
   assert.equal(reports.status.stage, 'idle');
 });
+
+test('custom folders suggest by type in role order and reject ambiguous assignments', async (t) => {
+  const { suggestFiles } = await import('../electron/files.ts');
+  const dir = await temp(t);
+  for (const name of ['old.txt', 'new.txt', 'report.pdf', '~$draft.txt']) {
+    const path = join(dir, name);
+    await writeFile(path, name);
+    await utimes(path, 10, name === 'old.txt' ? 5 : 10);
+  }
+  const slots = [{ name: 'a.pdf' }, { name: 'b.txt' }];
+  assert.deepEqual(
+    (await suggestFiles(dir, slots)).map((f) => f.name),
+    ['report.pdf', 'new.txt'],
+  );
+  await assert.rejects(suggestFiles(dir, [...slots, slots[0]]), /same file type/);
+  await assert.rejects(suggestFiles(dir, [{ name: 'a.png' }]), /No matching/);
+  await utimes(join(dir, 'old.txt'), 10, 10);
+  await assert.rejects(suggestFiles(dir, slots), /share the newest/);
+});

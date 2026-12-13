@@ -1,0 +1,171 @@
+import type { BrowserWindow } from 'electron';
+import { z } from 'zod';
+import {
+  definition,
+  review,
+  type Execution,
+  type Operation,
+  type SavedCard,
+} from '../src/desktop/workflow';
+import type { Reply } from '../src/desktop/contract';
+import { digest, Problem } from './network';
+import type { Reports } from './report';
+import type { Result } from './jobs';
+import { Documents } from './documents';
+
+const candidate = z.object({
+  inputs: definition.shape.inputs,
+  conditions: definition.shape.conditions,
+  plan: z.object({ outputs: definition.shape.outputs }),
+});
+type Turn = { files: string[]; context: string; question?: string };
+export class Workflows {
+  private docs: Documents;
+  private results = new Map<string, Result>();
+  private turns = new Map<string, Turn>();
+  private candidates = new Map<string, SavedCard>();
+  private reviews = new Map<string, { candidate: string; reviewHash: string }>();
+  constructor(
+    win: BrowserWindow,
+    private jobs: Reports,
+  ) {
+    this.docs = new Documents(win, jobs);
+  }
+  private result(id: string) {
+    const result = this.results.get(id);
+    if (!result) throw new Problem('This result is no longer available.');
+    return result;
+  }
+  private finish(job: Result): Execution {
+    this.results.set(job.id, job);
+    return {
+      id: job.id,
+      outputs: job.outputs.map((item) => item.name),
+      summary: job.validation?.summary ?? 'Files ready',
+    };
+  }
+  private async chat(op: Extract<Operation, { kind: 'chat' }>) {
+    const prior = op.parent ? this.turns.get(op.parent) : undefined;
+    if (op.parent && !prior) throw new Problem('Start a new chat.');
+    const context = [prior?.context, 'User: ' + op.text].filter(Boolean).join('\n');
+    const files = [...(prior?.files ?? []), ...op.files];
+    if (files.length > 128 || context.length > 16000)
+      throw new Problem('This conversation has reached the server limit. Start a new chat.');
+    const parent = op.parent;
+    const job = await this.jobs.submit(
+      parent && prior?.question && !op.files.length
+        ? { reply: parent, questionId: prior.question, answer: op.text }
+        : parent && prior?.files.length && !prior.question && !op.files.length
+          ? { parent, parentResultHash: this.result(parent).resultHash, message: op.text }
+          : {
+              inputs: this.docs.inputs(files),
+              script: JSON.stringify({
+                kind: files.length ? 'document-prompt-v1' : 'author-chat-v1',
+                prompt: context,
+              }),
+            },
+    );
+    if ('question' in job) {
+      this.turns.set(job.id, {
+        files,
+        context: context + '\nAssistant: ' + job.question.question,
+        question: job.question.id,
+      });
+      return { id: job.id, outputs: [], summary: job.question.question, question: job.question.id };
+    }
+    const execution = this.finish(job);
+    this.turns.set(job.id, { files, context: context + '\nAssistant: ' + execution.summary });
+    return execution;
+  }
+  async suggest(id: string, hash: string, path: string) {
+    const card = (await this.jobs.api.catalog()).custom.find(
+      (c) => c.id === id && c.definitionHash === hash,
+    );
+    if (!card) throw new Problem('Workflow changed. Refresh workflows.');
+    return this.docs.suggest(path, card.inputs);
+  }
+  async handle(op: Exclude<Operation, { kind: 'suggest' }>): Promise<Reply> {
+    const api = this.jobs.api;
+    switch (op.kind) {
+      case 'pick':
+        return this.docs.pick(op.multiple);
+      case 'download':
+        return this.docs.download(this.result(op.id), op.index, op.archive);
+      case 'edit':
+        await api.call('/v1/workflows/' + op.id + '/metadata', { body: op.details, put: true });
+        return { notice: 'Changes saved.' };
+      case 'chat':
+        return { execution: await this.chat(op) };
+      case 'execute': {
+        const card = (await api.catalog()).custom.find(
+          (c) => c.id === op.id && c.definitionHash === op.definitionHash,
+        );
+        if (!card) throw new Problem('Workflow changed. Refresh workflows.');
+        const script = JSON.stringify({
+          kind: 'saved-workflow-run-v1',
+          workflowId: card.id,
+          definitionHash: card.definitionHash,
+        });
+        const job = await this.jobs.submit({
+          script,
+          inputs: this.docs.inputs(op.files, card.inputs),
+        });
+        if ('question' in job) throw new Problem('Unexpected clarification.');
+        return { execution: this.finish(job) };
+      }
+      case 'prepare': {
+        if (!this.turns.has(op.id) || !this.result(op.id).outputs.length)
+          throw new Problem('Generate examples first.');
+        const job = await this.jobs.submit({ prepare: op.id });
+        if ('question' in job)
+          throw new Problem('Refine the instructions in chat before trying again.');
+        const parsed = candidate.parse(job.workflowCandidate);
+        const card = {
+          id: job.id,
+          version: 1,
+          name: 'Trial setup',
+          definitionHash: digest(JSON.stringify(job.workflowCandidate)),
+          inputs: parsed.inputs,
+          conditions: parsed.conditions,
+          outputs: parsed.plan.outputs,
+        };
+        this.candidates.set(job.id, card);
+        return { execution: { ...this.finish(job), candidate: card } };
+      }
+      case 'trial': {
+        const card = this.candidates.get(op.id);
+        if (!card) throw new Problem('Set up trial first.');
+        const inputs = this.docs.inputs(op.files, card.inputs);
+        const references = this.docs.inputs(
+          op.references,
+          card.outputs.map((name) => ({ name })),
+          'reference',
+        );
+        const script = JSON.stringify({
+          kind: 'saved-workflow-trial-v1',
+          candidate: card.id,
+          definitionHash: card.definitionHash,
+          references: references.map((r) => r.name),
+        });
+        const job = await this.jobs.submit({ script, inputs: [...inputs, ...references] });
+        if ('question' in job) throw new Problem('Unexpected clarification.');
+        const checked = review.parse(await api.call('/jobs/' + job.id + '/review-workflow'));
+        this.reviews.set(job.id, { candidate: card.id, reviewHash: checked.reviewHash });
+        return { execution: { ...this.finish(job), review: checked } };
+      }
+      case 'publish': {
+        const decision = this.reviews.get(op.id);
+        if (!decision) throw new Problem('Review a completed trial first.');
+        await api.call('/jobs/' + decision.candidate + '/activate-workflow', {
+          body: {
+            name: op.name,
+            trialId: op.id,
+            reviewHash: decision.reviewHash,
+            ...(op.override ? { override: op.override } : {}),
+          },
+        });
+        return { notice: 'Workflow published.' };
+      }
+    }
+  }
+}

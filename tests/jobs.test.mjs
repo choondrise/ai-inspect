@@ -1,0 +1,159 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Reports } from '../electron/report.ts';
+import { verifyResult } from '../electron/jobs.ts';
+import { digest, Problem } from '../electron/network.ts';
+import { commands } from '../src/desktop/contract.ts';
+import { savedCard } from '../src/desktop/workflow.ts';
+
+const id = randomUUID();
+function manifest(names) {
+  const outputs = names.map((name) => ({ name, sha256: digest('demo'), size: 4 }));
+  return { id, resultHash: digest(JSON.stringify(outputs)), outputs };
+}
+test('batch outputs are bounded, case insensitive and safe on Windows', () => {
+  const batch = Array.from({ length: 48 }, (_, i) => 'item_' + i + '.txt');
+  assert.equal(verifyResult(manifest(batch)).outputs.length, 48);
+  for (const names of [
+    ['../file.txt'],
+    ['CON.txt'],
+    ['Lpt1.pdf'],
+    ['A.docx', 'a.docx'],
+    ['setup.exe'],
+    [...batch, ...batch],
+  ]) {
+    assert.throws(() => verifyResult(manifest(names)));
+  }
+  assert.throws(() => verifyResult({ ...manifest(batch), resultHash: 'a'.repeat(64) }));
+  assert.ok(
+    savedCard.safeParse({
+      id,
+      version: 1,
+      definitionHash: digest('abc'),
+      conditions: 'plain text',
+      name: 'Batch',
+      inputs: batch.slice(0, 7).map((name) => ({ name })),
+      outputs: batch,
+    }).success,
+  );
+});
+test('workflow IPC rejects paths, code, missing metadata, invalid IDs and unbounded turns', () => {
+  const chat = { kind: 'chat', text: 'Question', files: [] };
+  const valid = (operation) => commands.safeParse({ action: 'workflow', operation }).success;
+  assert.ok(valid(chat));
+  for (const op of [
+    { ...chat, script: 'forbidden' },
+    { ...chat, files: ['/tmp/doc.txt'] },
+    { ...chat, text: ' ' },
+    { ...chat, text: 'a'.repeat(12001) },
+    { kind: 'edit', id, details: {} },
+    { kind: 'download', id, index: 64 },
+    { kind: 'publish', id, name: '', override: '' },
+  ])
+    assert.equal(valid(op), false);
+});
+function runner(handle) {
+  const calls = [];
+  const jobs = new Reports({
+    call: async (path, options = {}) => {
+      calls.push(path);
+      if (path === '/health') return { status: 'ok', activeJob: null };
+      if (path === '/capabilities')
+        return {
+          inspectionReportVersion: 1,
+          inspectionWorkflows: [],
+          uploadVersion: 2,
+          availableInputBytes: 100,
+          chunkBytes: 1024,
+        };
+      if (path === '/jobs') return { id, scriptHash: digest(options.body.script) };
+      return handle(path, options, jobs);
+    },
+  });
+  return { calls, jobs };
+}
+const turn = { script: JSON.stringify({ kind: 'author-chat-v1', prompt: 'hello' }), inputs: [] };
+test('transient status loss retries only the read and never resubmits', async () => {
+  let polls = 0;
+  const { calls, jobs } = runner((path) => {
+    if (path.endsWith('/start')) return {};
+    if (!polls++) throw Object.assign(new Error(), { code: 'ECONNRESET' });
+    return { ...manifest([]), state: 'ready' };
+  });
+  await jobs.submit(turn);
+  assert.equal(polls, 2);
+  assert.equal(calls.filter((p) => p.endsWith('/start')).length, 1);
+});
+test('loss of status or a different response ID cannot be mistaken for success', async () => {
+  for (const data of [null, { ...manifest([]), state: 'ready', id: randomUUID() }]) {
+    const { jobs, calls } = runner((path) => {
+      if (path.endsWith('/start')) return {};
+      if (!data) throw new Error('offline');
+      return data;
+    });
+    await assert.rejects(jobs.submit(turn), /status unknown/);
+    assert.equal(calls.filter((p) => p.endsWith('/start')).length, 1);
+    assert.equal(jobs.status.stage, 'idle');
+  }
+});
+test('stop reconciles a lost cancellation response and distinguishes late or unknown results', async () => {
+  for (const [state, reason] of [
+    ['cancelled', /Run cancelled/],
+    ['ready', /finished before/],
+    ['unknown', /could not be confirmed/],
+  ]) {
+    const { jobs, calls } = runner((path, _, app) => {
+      if (path.endsWith('/start')) {
+        app.stop();
+        throw new Error('interrupted');
+      }
+      if (path.endsWith('/cancel')) throw new Error('response lost');
+      return { id, state };
+    });
+    await assert.rejects(jobs.submit(turn), reason);
+    assert.equal(calls.filter((p) => p.endsWith('/cancel')).length, 1);
+    assert.equal(jobs.status.stage, 'idle');
+  }
+});
+test('signed out authoring gives a specific error without starting another job', async () => {
+  const { jobs } = runner((path) =>
+    path.endsWith('/start') ? {} : { id, state: 'failed', failure: 'LoginRequired' },
+  );
+  await assert.rejects(jobs.submit(turn), /Sign in to ChatGPT/);
+  assert.equal(jobs.status.stage, 'idle');
+});
+test('stopped, corrupt and expired downloads leave no files and allow download-only retry', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'inspect-download-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const file = join(dir, 'report.txt');
+  let mode = 'stop';
+  const { jobs, calls } = runner(async (path, options, app) => {
+    if (path.endsWith('/approve')) {
+      if (mode === 'expired') throw new Problem('Expired');
+      return {};
+    }
+    await options.receive(Buffer.from(mode === 'bad' ? 'junk' : 'demo'));
+    if (mode === 'stop') app.stop();
+  });
+  const result = manifest(['report.txt']);
+  for (const [action, pattern] of [
+    ['stop', /stopped/],
+    ['bad', /verification/],
+    ['expired', /Expired/],
+  ]) {
+    mode = action;
+    await assert.rejects(jobs.download(result, 0, file), pattern);
+    assert.deepEqual(await readdir(dir), []);
+  }
+  mode = 'ok';
+  await jobs.download(result, 0, file);
+  assert.equal(await readFile(file, 'utf8'), 'demo');
+  assert.equal(
+    calls.some((p) => p.endsWith('/start')),
+    false,
+  );
+});

@@ -1,3 +1,4 @@
+import { Workflows } from './workflows';
 import { app, dialog, type BrowserWindow } from 'electron';
 import { basename, join } from 'node:path';
 import { readFile, lstat } from 'node:fs/promises';
@@ -31,6 +32,7 @@ export class Desktop {
   private settings: Settings | undefined;
   private api: Api | undefined;
   private reports: Reports | undefined;
+  private workflows: Workflows | undefined;
   private pending = false;
   constructor(private readonly win: BrowserWindow) {}
   get active() {
@@ -43,6 +45,7 @@ export class Desktop {
     this.settings = settings;
     this.api = new Api(settings.connection);
     this.reports = new Reports(this.api);
+    this.workflows = new Workflows(this.win, this.reports);
     this.choices.clear();
   }
   async dispatch(cmd: Command): Promise<Reply> {
@@ -80,17 +83,38 @@ export class Desktop {
       const connection = credentials.parse(JSON.parse(await readFile(path, 'utf8')));
       const response = await new Api(connection).catalog();
       const settings = { connection, folders: {} };
-      writeSettings(settings);
+      await writeSettings(settings);
       this.connect(settings);
       return response;
     }
     if (!this.settings) {
-      const saved = readSettings();
+      const saved = await readSettings();
       if (saved) this.connect(saved);
     }
     if (!this.api || !this.reports || !this.settings)
       throw new Problem('Select the installation file provided by your administrator.');
     switch (cmd.action) {
+      case 'workflow': {
+        const op = cmd.operation;
+        if (op.kind !== 'suggest') return this.workflows!.handle(op);
+        const stored = this.settings.customFolders?.[op.id];
+        const path =
+          op.choose || !stored
+            ? (await dialog.showOpenDialog(this.win, { properties: ['openDirectory'] }))
+                .filePaths[0]
+            : stored;
+        if (!path) return {};
+        const picked = await this.workflows!.suggest(op.id, op.definitionHash, path);
+        if (path !== stored) {
+          const next = {
+            ...this.settings,
+            customFolders: { ...this.settings.customFolders, [op.id]: path },
+          };
+          await writeSettings(next);
+          this.settings = next;
+        }
+        return { picked, folder: basename(path) || 'Selected folder' };
+      }
       case 'catalog': {
         const response = await this.api.catalog();
         const folders: NonNullable<Reply['folders']> = {};
@@ -120,7 +144,7 @@ export class Desktop {
         const files = await this.choices.latest(path);
         if (cmd.choose) {
           const next = { ...settings, folders: { ...settings.folders, [cmd.project]: path } };
-          writeSettings(next);
+          await writeSettings(next);
           this.settings = next;
         }
         return {

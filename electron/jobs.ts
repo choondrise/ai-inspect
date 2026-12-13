@@ -1,0 +1,245 @@
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import { z } from 'zod';
+import { Api, Problem, digest, limits, health } from './network';
+import { readSelected, type LocalFile } from './files';
+import { filename } from '../src/desktop/workflow';
+import type { Project, Status } from '../src/desktop/contract';
+
+const hash = z.hash('sha256');
+const identity = z.object({ id: z.uuid(), scriptHash: hash });
+const state = z.object({ id: z.uuid(), state: z.string(), failure: z.string().nullish() });
+const ready = z.object({
+  id: z.uuid(),
+  resultHash: hash,
+  outputs: z
+    .array(
+      z.object({
+        name: filename,
+        sha256: hash,
+        size: z
+          .int()
+          .positive()
+          .max(128 * 1024 * 1024),
+      }),
+    )
+    .max(64),
+  validation: z.object({ summary: z.string().max(16000).optional() }).optional(),
+  workflowCandidate: z.unknown().optional(),
+});
+export type Result = z.infer<typeof ready>;
+export type Input = { file: LocalFile; name: string };
+type Start =
+  | { script: string; inputs: Input[]; project?: Project }
+  | { prepare: string }
+  | { reply: string; questionId: string; answer: string }
+  | { parent: string; parentResultHash: string; message: string };
+const unknownStatus =
+  'Server status unknown. Refresh workflows and check the job before running again.';
+export function verifyResult(data: unknown) {
+  const result = ready.parse(data);
+  if (
+    new Set(result.outputs.map((x) => x.name.toLowerCase())).size !== result.outputs.length ||
+    digest(JSON.stringify(result.outputs)) !== result.resultHash
+  )
+    throw new Problem('Invalid output manifest.');
+  return result;
+}
+export class Jobs {
+  status: Status = { stage: 'idle' };
+  private controller?: AbortController;
+  constructor(readonly api: Api) {}
+  stop() {
+    if (this.status.stage !== 'idle') {
+      this.status = { stage: 'stopping' };
+      this.controller?.abort();
+    }
+  }
+  async operation<T>(stage: Status['stage'], run: (signal: AbortSignal) => Promise<T>) {
+    if (this.status.stage !== 'idle') throw new Problem('An operation is already active.');
+    this.status = { stage };
+    this.controller = new AbortController();
+    try {
+      return await run(this.controller.signal);
+    } finally {
+      this.status = { stage: 'idle' };
+    }
+  }
+  private async reserve(
+    start: Extract<Start, { script: string }>,
+    requestKey: string,
+    signal: AbortSignal,
+  ) {
+    const { script, inputs: files } = start;
+    const caps = limits.parse(await this.api.call('/capabilities', { signal }));
+    if (start.project && !caps.inspectionWorkflows.some((card) => card.project === start.project))
+      throw new Problem('Refresh workflows. This project is unavailable.');
+    const total = files.reduce((sum, x) => sum + x.file.size, 0);
+    if (total > caps.availableInputBytes)
+      throw new Problem('Insufficient server capacity for the selected files.');
+    const inputs = [];
+    for (const { file, name } of files)
+      inputs.push({
+        name,
+        original: file.name,
+        size: file.size,
+        sha256: await readSelected(file, signal, caps.chunkBytes),
+      });
+    const body = { requestKey, script, inputs };
+    if (!files.length)
+      return identity
+        .extend({ scriptHash: z.literal(digest(script)) })
+        .parse(await this.api.call('/jobs', { body, signal }));
+    const job = identity
+      .extend({ scriptHash: z.literal(digest(script)), state: z.literal('receiving') })
+      .parse(await this.api.call('/v2/uploads', { body, signal }));
+    const base = '/v2/uploads/' + job.id;
+    let sent = 0;
+    this.status = { stage: 'uploading', percent: 0 };
+    for (const [index, { file }] of files.entries()) {
+      const item = inputs[index]!;
+      const actual = await readSelected(file, signal, caps.chunkBytes, async (bytes, offset) => {
+        z.object({ offset: z.literal(offset + bytes.length) }).parse(
+          await this.api.call(base + '/files/' + item.name + '?offset=' + offset, {
+            body: bytes,
+            signal,
+          }),
+        );
+        sent += bytes.length;
+        this.status = { stage: 'uploading', percent: Math.floor((100 * sent) / total) };
+      });
+      if (actual !== item.sha256) throw new Problem('File contents changed. Reselect inputs.');
+    }
+    z.object({ id: z.literal(job.id), state: z.literal('uploaded') }).parse(
+      await this.api.call(base + '/complete', { body: {}, signal }),
+    );
+    return job;
+  }
+  private async cancel(id: string) {
+    const path = '/jobs/' + id;
+    await this.api.call(path + '/cancel', { body: {} }).catch(() => undefined);
+    for (let i = 0; i < 20; i++) {
+      const check = state.safeParse(await this.api.call(path).catch(() => null));
+      if (!check.success || check.data.id !== id) break;
+      if (check.data.state === 'cancelled') throw new Problem('Run cancelled.');
+      if (['ready', 'approved'].includes(check.data.state))
+        throw new Problem('The job finished before it could be stopped.');
+      if (check.data.state !== 'running') break;
+      await delay(500);
+    }
+    throw new Problem('Cancellation could not be confirmed. Refresh before running again.');
+  }
+  private async poll(id: string, signal: AbortSignal) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      signal.throwIfAborted();
+      try {
+        return await this.api.call('/jobs/' + id, { signal, max: 4194304 });
+      } catch (error) {
+        if (!(
+          error instanceof Error &&
+          'code' in error &&
+          ['ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'EAI_AGAIN', 'ENETUNREACH'].includes(
+            String(error.code),
+          )
+        ))
+          break;
+        if (attempt < 2) await delay(400 * (attempt + 1), undefined, { signal });
+      }
+    }
+    throw new Problem(unknownStatus);
+  }
+  async submit(start: Start) {
+    return this.operation('checking', async (signal) => {
+      const server = health.parse(await this.api.call('/health', { signal }));
+      if (server.activeJob) throw new Problem('Another workflow is running.');
+      const requestKey = randomUUID();
+      let id: string | undefined,
+        started = false;
+      try {
+        if ('reply' in start) {
+          id = start.reply;
+          started = true;
+          await this.api.call('/jobs/' + id + '/reply', {
+            body: { questionId: start.questionId, answer: start.answer },
+            signal,
+          });
+        } else if ('parent' in start) {
+          this.status = { stage: 'running' };
+          const reply = state.parse(
+            await this.api.call('/jobs/' + start.parent + '/continue', {
+              body: {
+                requestKey,
+                parentResultHash: start.parentResultHash,
+                message: start.message,
+              },
+              signal,
+            }),
+          );
+          id = reply.id;
+          started = true;
+        } else {
+          const job =
+            'prepare' in start
+              ? identity.parse(
+                  await this.api.call('/jobs/' + start.prepare + '/prepare-workflow', {
+                    body: { requestKey, name: 'New workflow', kind: 'deterministic' },
+                    signal,
+                  }),
+                )
+              : await this.reserve(start, requestKey, signal);
+          id = job.id;
+          signal.throwIfAborted();
+          started = true;
+          await this.api
+            .call('/jobs/' + id + '/start', { body: { scriptHash: job.scriptHash }, signal })
+            .catch(() => signal.throwIfAborted());
+        }
+        this.status = { stage: 'running' };
+        for (let attempt = 0; attempt < 3600; attempt++) {
+          const data = await this.poll(id, signal);
+          const current = state.parse(data);
+          if (current.id !== id) throw new Problem(unknownStatus);
+          if (['ready', 'approved'].includes(current.state)) return verifyResult(data);
+          if (current.state === 'awaiting_input') {
+            const question = z
+              .object({
+                conversation: z
+                  .array(z.object({ id: z.uuid(), question: z.string().max(1500) }))
+                  .min(1),
+              })
+              .parse(data)
+              .conversation.at(-1)!;
+            return { id, question };
+          }
+          if (current.state === 'uploaded') {
+            started = false;
+            throw new Problem('The job did not start. Refresh workflows.');
+          }
+          if (current.state !== 'running')
+            throw new Problem(
+              current.state === 'cancelled'
+                ? 'Run cancelled.'
+                : current.failure === 'LoginRequired'
+                  ? 'Sign in to ChatGPT on the server to use authoring. Saved workflows remain available.'
+                  : 'project' in start
+                    ? 'Report failed. Check the workbook, template and project.'
+                    : 'The server could not complete this task. Check the inputs and server account.',
+            );
+          await delay(attempt < 10 ? 500 : 1500, undefined, { signal });
+        }
+        throw new Problem(unknownStatus);
+      } catch (error) {
+        if (!started && ('prepare' in start || ('inputs' in start && start.inputs.length)))
+          await this.api
+            .call('/v2/uploads/cancel', { body: { requestKey } })
+            .catch(() => undefined);
+        if (signal.aborted) {
+          if (started && id) await this.cancel(id);
+          if ('parent' in start) throw new Problem(unknownStatus);
+          throw new Problem('Upload stopped.');
+        }
+        throw error;
+      }
+    });
+  }
+}

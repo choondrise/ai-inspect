@@ -1,0 +1,64 @@
+import { Download, Square } from 'lucide-react';
+import { Button } from '../shared/ui';
+import { FileTypeIcon } from '../features/workflows/FileTypeIcon';
+import type { Execution } from './workflow';
+import type { Task } from './useOperation';
+export function Feedback({ task }: { task: Task }) {
+  if (task.pending)
+    return (
+      <div className="desktop-buttons">
+        <span role="status">{task.progress}</span>
+        {['chat', 'execute', 'trial', 'download', 'prepare'].includes(task.kind ?? '') && (
+          <Button onClick={() => void window.inspect.stop({})}>
+            <Square size={14} />
+            Stop
+          </Button>
+        )}
+      </div>
+    );
+  return task.error ? (
+    <p role="alert">{task.error}</p>
+  ) : task.notice ? (
+    <p role="status">{task.notice}</p>
+  ) : null;
+}
+export function Results({
+  result,
+  task,
+  chat = false,
+}: {
+  result: Execution;
+  task: Task;
+  chat?: boolean;
+}) {
+  if (!result.outputs.length) return null;
+  const archive = chat && result.outputs.length > 3;
+  const { id } = result;
+  return (
+    <div className="live-results">
+      {!chat && result.outputs.length > 1 && (
+        <Button disabled={task.pending} onClick={() => task.run({ kind: 'download', id })}>
+          Save all
+        </Button>
+      )}
+      {(archive ? ['Examples.zip'] : result.outputs).map((name, index) => (
+        <div className="assistant-file" key={name}>
+          <FileTypeIcon filename={name} />
+          <div className="assistant-file-details">
+            {name}
+            {archive && <small>{result.outputs.length} files</small>}
+          </div>
+          <Button
+            className="assistant-file-download"
+            aria-label={'Download ' + name}
+            title={'Download ' + name}
+            disabled={task.pending}
+            onClick={() => task.run({ kind: 'download', id, index, archive })}
+          >
+            <Download size={16} />
+          </Button>
+        </div>
+      ))}
+    </div>
+  );
+}
