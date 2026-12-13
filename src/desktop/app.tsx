@@ -326,7 +326,7 @@ function DesktopApp() {
                         </small>
                       </div>
                       <Button
-                        disabled={busy || catalog.data?.busy}
+                        disabled={busy || pending || catalog.data?.busy}
                         aria-label={'Run ' + card.name}
                         onClick={() => select(card)}
                       >
@@ -334,39 +334,41 @@ function DesktopApp() {
                       </Button>
                     </article>
                   ))}
-                </div>
-                {saved.map((c) => (
-                  <article className="workflow saved-workflow" key={c.id}>
-                    <WorkflowIcon workflow={presentation(c)} />
-                    <div className="workflow-description">
-                      <div className="workflow-name">
-                        <h3>{c.name}</h3>
-                        <span className="tag">Published</span>
+                  {saved.map((c) => (
+                    <article className="workflow saved-workflow" key={c.id}>
+                      <WorkflowIcon workflow={presentation(c)} />
+                      <div className="workflow-description">
+                        <div className="workflow-name">
+                          <h3>{c.name}</h3>
+                          <span className="tag">Published</span>
+                        </div>
+                        <p>{c.description ?? c.conditions}</p>
+                        <small>
+                          {c.inputs.length} {c.inputs.length === 1 ? 'input' : 'inputs'} →{' '}
+                          {c.outputs.length} {c.outputs.length === 1 ? 'output' : 'outputs'} · v
+                          {c.version}
+                        </small>
                       </div>
-                      <p>{c.description ?? c.conditions}</p>
-                      <small>
-                        {c.inputs.length} input(s) → {c.outputs.length} output(s) · v{c.version}
-                      </small>
-                    </div>
-                    <Button
-                      aria-label={'Edit ' + c.name}
-                      disabled={pending || busy}
-                      onClick={() => edit(presentation(c))}
-                    >
-                      <Pencil size={16} />
-                    </Button>
-                    <Button
-                      disabled={busy || pending || catalog.data?.busy}
-                      aria-label={'Run ' + c.name}
-                      onClick={() => {
-                        task.reset();
-                        choose(c);
-                      }}
-                    >
-                      Run <ChevronRight size={16} />
-                    </Button>
-                  </article>
-                ))}
+                      <Button
+                        aria-label={'Edit ' + c.name}
+                        disabled={pending || busy}
+                        onClick={() => edit(presentation(c))}
+                      >
+                        <Pencil size={16} />
+                      </Button>
+                      <Button
+                        disabled={busy || pending || catalog.data?.busy}
+                        aria-label={'Run ' + c.name}
+                        onClick={() => {
+                          task.reset();
+                          choose(c);
+                        }}
+                      >
+                        Run <ChevronRight size={16} />
+                      </Button>
+                    </article>
+                  ))}
+                </div>
                 {!count &&
                   (busy ? (
                     <p role="status">Loading workflows…</p>

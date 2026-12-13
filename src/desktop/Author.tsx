@@ -58,7 +58,25 @@ export function Author({
   const { messages, answers, attachments } = draft;
   const last = answers[messages.length - 1];
   useLayoutEffect(() => {
-    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+    const transcript = list.current;
+    if (!transcript) return;
+    const bottom = () => {
+      transcript.scrollTop = transcript.scrollHeight;
+    };
+    bottom();
+    let following = true;
+    const onScroll = () => {
+      following = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 3;
+    };
+    const observer = new ResizeObserver(() => {
+      if (following) bottom();
+    });
+    observer.observe(transcript);
+    transcript.addEventListener('scroll', onScroll);
+    return () => {
+      observer.disconnect();
+      transcript.removeEventListener('scroll', onScroll);
+    };
   }, [messages.length, task.kind, card]);
   if (card)
     return (

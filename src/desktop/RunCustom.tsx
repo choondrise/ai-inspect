@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { X } from 'lucide-react';
+import { X, Download } from 'lucide-react';
 import { Button } from '../shared/ui';
 import { FileTypeIcon } from '../features/workflows/FileTypeIcon';
 import { Feedback, Results } from './Results';
@@ -122,7 +122,7 @@ export function RunCustom({
         else event.preventDefault();
       }}
     >
-      <div className="app-main">
+      <div className="app-main" key={result?.id ?? 'setup'}>
         <Button tone="quiet" disabled={task.pending} onClick={goBack}>
           ← {previous}
         </Button>
@@ -197,7 +197,7 @@ export function RunCustom({
           </>
         ) : (
           <>
-            <Results result={result} task={task} />
+            {!review && <Results result={result} task={task} />}
             {review && (
               <section>
                 <h3>Test inputs</h3>
@@ -210,6 +210,20 @@ export function RunCustom({
                   ))}
                 </div>
                 <h3>Automatic checks passed</h3>
+                <div className="desktop-buttons">
+                  <strong>
+                    {review.pairs.filter((p) => p.match).length} of {review.pairs.length} files
+                    match exactly
+                  </strong>
+                  {review.pairs.length > 1 && (
+                    <Button
+                      disabled={task.pending}
+                      onClick={() => task.run({ kind: 'download', id: result.id })}
+                    >
+                      Save all
+                    </Button>
+                  )}
+                </div>
                 <p>
                   File comparison uses exact bytes. Formatting and document timestamps can cause
                   differences.
@@ -225,7 +239,23 @@ export function RunCustom({
                       <FileTypeIcon filename={pair.reference} />
                       {files[card.inputs.length + i]?.name}
                     </span>
-                    <strong>{pair.match ? 'Exact match' : 'Different'}</strong>
+                    <strong className={pair.match ? '' : 'field-error'}>
+                      {pair.match ? 'Exact match' : 'Different'}
+                    </strong>
+                    <Button
+                      disabled={task.pending}
+                      aria-label={'Download ' + pair.output}
+                      title={'Download ' + pair.output}
+                      onClick={() =>
+                        task.run({
+                          kind: 'download',
+                          id: result.id,
+                          index: result.outputs.indexOf(pair.output),
+                        })
+                      }
+                    >
+                      <Download size={15} />
+                    </Button>
                   </div>
                 ))}
                 <label className="desktop-field">

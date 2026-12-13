@@ -150,6 +150,17 @@ export class Workflows {
         const job = await this.jobs.submit({ script, inputs: [...inputs, ...references] });
         if ('question' in job) throw new Problem('Unexpected clarification.');
         const checked = review.parse(await api.call('/jobs/' + job.id + '/review-workflow'));
+        if (
+          checked.pairs.length !== card.outputs.length ||
+          job.outputs.length !== card.outputs.length ||
+          checked.pairs.some(
+            (pair, i) =>
+              pair.output !== card.outputs[i] ||
+              pair.reference !== references[i]?.name ||
+              !job.outputs.some((output) => output.name === pair.output),
+          )
+        )
+          throw new Problem('Trial files changed. Run a new trial.');
         this.reviews.set(job.id, { candidate: card.id, reviewHash: checked.reviewHash });
         return { execution: { ...this.finish(job), review: checked } };
       }
