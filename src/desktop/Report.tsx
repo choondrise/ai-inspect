@@ -76,7 +76,7 @@ export function Report({
       if (r.output) setResult(r.output);
       if (r.saved) setSaved(true);
       if (r.folder) setFolder(r.folder);
-      if (r.files) replace(r.folder ? r.files : { ...files, ...r.files });
+      if (r.files) replace(r.folder || r.error ? r.files : { ...files, ...r.files });
     },
   });
   const busy = action.isPending;
@@ -91,7 +91,6 @@ export function Report({
   function change(next: Mode) {
     if (next === mode) return;
     replace({});
-
     setError('');
     onMode(next);
   }

@@ -14,7 +14,6 @@ export function WorkspaceSidebar({ busy, navigate, ...history }: Props) {
     <Sidebar>
       {(collapsed, expand) => (
         <>
-          {' '}
           <button
             type="button"
             aria-label="Workflows"

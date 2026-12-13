@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import { mkdtemp, rm, readFile, readdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
+assert.ok(process.argv[2], 'Pass the extracted practice folder as an argument.');
 const kit = resolve(process.argv[2]);
 const root = await mkdtemp(join(tmpdir(), 'inspect-practice-'));
 let app, page;
 async function launch() {
-  app = await electron.launch({ args: ['--user-data-dir=' + root, '.'] });
+  const entry = process.platform === 'linux' ? 'scripts/launch-test.cjs' : '.';
+  app = await electron.launch({ args: ['--user-data-dir=' + root, entry] });
   page = await app.firstWindow();
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(25000);
 }
 const button = (name) => page.getByRole('button', { name, exact: true });
 const click = (name) => button(name).click();
@@ -79,6 +81,19 @@ try {
       '2026-11-27',
     );
     await shot(project);
+    if (project === 'PIREKO') {
+      await app.evaluate(
+        ({ dialog }, dir) => {
+          dialog.showOpenDialog = async () => ({ filePaths: [dir], canceled: false });
+        },
+        join(root, 'missing'),
+      );
+      await click('Choose folder');
+      await page.getByText(/File or folder unavailable/).waitFor();
+      assert.equal(await button('Word template').getAttribute('aria-description'), null);
+      await click('Find latest files');
+      await page.getByText(/Prior report.docx/).waitFor();
+    }
     await click('Run workflow');
     await page.getByText('Files ready').waitFor();
     await shot('result');

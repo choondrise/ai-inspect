@@ -56,6 +56,10 @@ export class Desktop {
     try {
       return await this.handle(cmd);
     } catch (error) {
+      if (cmd.action === 'folder') {
+        this.choices.clear();
+        return { error: message(error), files: {} };
+      }
       return { error: message(error) };
     } finally {
       this.pending = false;
@@ -113,6 +117,7 @@ export class Desktop {
           ? (await dialog.showOpenDialog(this.win, { properties: ['openDirectory'] })).filePaths[0]
           : settings.folders[cmd.project];
         if (!path) return {};
+        const files = await this.choices.latest(path);
         if (cmd.choose) {
           const next = { ...settings, folders: { ...settings.folders, [cmd.project]: path } };
           writeSettings(next);
@@ -120,7 +125,7 @@ export class Desktop {
         }
         return {
           folder: basename(path) || 'Selected folder',
-          files: await this.choices.latest(path),
+          files,
         };
       }
       case 'run': {
