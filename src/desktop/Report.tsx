@@ -1,3 +1,4 @@
+import { StopReply } from '../shared/StopReply';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -256,12 +257,7 @@ export function Report({
             <span role="status">
               {stages[status.stage]}… {status.percent !== undefined ? status.percent + '%' : ''}
             </span>
-            <Button
-              disabled={status.stage === 'stopping'}
-              onClick={() => void window.inspect.stop({})}
-            >
-              Stop
-            </Button>
+            <StopReply onStop={() => void window.inspect.stop({})} />
           </>
         ) : !result ? (
           <Button type="submit" disabled={busy} tone="primary">

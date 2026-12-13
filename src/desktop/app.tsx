@@ -23,7 +23,6 @@ import {
   Sparkles,
   Pencil,
   ChevronRight,
-  FileText,
   RefreshCw,
   Search,
   Settings,
@@ -47,7 +46,20 @@ const client = new QueryClient({
     mutations: { retry: false, networkMode: 'always' },
   },
 });
-function presentation(c: SavedCard): Workflow {
+function presentation(c: SavedCard | Card): Workflow {
+  if ('project' in c)
+    return {
+      ...c,
+      id: c.project,
+      icon: c.icon ?? 'Document',
+      iconColor: c.iconColor ?? 'Blue',
+      source: 'Built-in',
+      version: c.version ?? '',
+      type: 'report',
+      inputs: '',
+      inputRoles: [],
+      outputs: [],
+    };
   return {
     id: c.id,
     name: c.name,
@@ -160,7 +172,7 @@ function DesktopApp() {
                 title={enabled ? 'Authoring' : 'Connect to a server with authoring support'}
                 disabled={!enabled || pending || busy}
                 aria-current={author ? 'page' : undefined}
-                onClick={() => open(draft)}
+                onClick={() => (hasContent(draft) ? open(draft) : fresh())}
               >
                 <Sparkles size={17} />
                 {!collapsed && 'Authoring'}
@@ -215,15 +227,16 @@ function DesktopApp() {
               setDrafts((current) => current.map((d) => (d.id === next.id ? next : d)))
             }
             fresh={fresh}
+            back={back}
             published={() => {
               const rest = drafts.slice(1);
-              setDrafts([blank(++serial.current), ...rest]);
+              setDrafts([blank(draft.id), ...rest]);
               search('');
-              back();
+              refresh();
             }}
           />
         ) : custom ? (
-          <RunCustom task={task} card={custom} back={back} published={back} />
+          <RunCustom task={task} card={custom} back={back} />
         ) : active ? (
           <Report
             card={active}
@@ -311,10 +324,8 @@ function DesktopApp() {
                 )}
                 <div className="catalog">
                   {cards.map((card) => (
-                    <article key={card.project} className="workflow">
-                      <span className="workflow-icon">
-                        <FileText />
-                      </span>
+                    <article key={card.project} className="workflow saved-workflow">
+                      <WorkflowIcon workflow={presentation(card)} />
                       <div className="workflow-description">
                         <div className="workflow-name">
                           <h3>{card.name}</h3>
@@ -325,6 +336,13 @@ function DesktopApp() {
                           Excel + Word → Word{card.version && <span> · v{card.version}</span>}
                         </small>
                       </div>
+                      <Button
+                        aria-label={'Edit ' + card.name}
+                        disabled={pending || busy}
+                        onClick={() => edit(presentation(card))}
+                      >
+                        <Pencil size={16} />
+                      </Button>
                       <Button
                         disabled={busy || pending || catalog.data?.busy}
                         aria-label={'Run ' + card.name}

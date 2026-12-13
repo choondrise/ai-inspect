@@ -55,6 +55,7 @@ else
         minHeight: 500,
         icon: join(__dirname, 'icon.png'),
         webPreferences: {
+          spellcheck: false,
           sandbox: true,
           contextIsolation: true,
           nodeIntegration: false,

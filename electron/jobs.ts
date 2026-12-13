@@ -28,7 +28,22 @@ const ready = z.object({
   workflowCandidate: z.unknown().optional(),
 });
 export type Result = z.infer<typeof ready>;
-export type Input = { file: LocalFile; name: string };
+type Example = { name: string; size: number; bytes: Buffer };
+export type Input = { file: LocalFile | Example; name: string };
+async function readInput(
+  file: Input['file'],
+  signal: AbortSignal,
+  chunkSize: number,
+  onChunk?: (data: Buffer, offset: number) => Promise<void>,
+) {
+  if (!('bytes' in file)) return readSelected(file, signal, chunkSize, onChunk);
+  if (onChunk)
+    for (let offset = 0; offset < file.size; offset += chunkSize) {
+      signal.throwIfAborted();
+      await onChunk(file.bytes.subarray(offset, offset + chunkSize), offset);
+    }
+  return digest(file.bytes);
+}
 type Start =
   | { script: string; inputs: Input[]; project?: Project }
   | { prepare: string }
@@ -83,7 +98,7 @@ export class Jobs {
         name,
         original: file.name,
         size: file.size,
-        sha256: await readSelected(file, signal, caps.chunkBytes),
+        sha256: await readInput(file, signal, caps.chunkBytes),
       });
     const body = { requestKey, script, inputs };
     if (!files.length)
@@ -98,7 +113,7 @@ export class Jobs {
     this.status = { stage: 'uploading', percent: 0 };
     for (const [index, { file }] of files.entries()) {
       const item = inputs[index]!;
-      const actual = await readSelected(file, signal, caps.chunkBytes, async (bytes, offset) => {
+      const actual = await readInput(file, signal, caps.chunkBytes, async (bytes, offset) => {
         z.object({ offset: z.literal(offset + bytes.length) }).parse(
           await this.api.call(base + '/files/' + item.name + '?offset=' + offset, {
             body: bytes,

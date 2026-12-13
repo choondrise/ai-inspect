@@ -18,8 +18,7 @@ import { z } from 'zod';
 import { Button } from '../../shared/ui';
 import { documentExtensions, FileTypeIcon, isSupportedFilename } from './FileTypeIcon';
 import type { Check as TrialCheck, OutputKind } from './model';
-import type { SaveRequest } from './SaveFile';
-import { createDemoArchive, createDemoFile, demoOutput } from './simulated-documents';
+import type { ReactNode } from 'react';
 import type { TrialConfiguration } from './TrialSetup';
 
 export type Attachment = { id: string; name: string };
@@ -64,45 +63,6 @@ function AttachmentList<Id extends string | number>({
   );
 }
 
-function AssistantFiles({
-  files,
-  saving,
-  onSave,
-}: {
-  files: ReplyFiles;
-  saving: boolean;
-  onSave: (request: SaveRequest) => void;
-}) {
-  const outputs = files.kinds.map((kind, index) => demoOutput(kind, files.date, index));
-  const archive = outputs.length > 3;
-  const downloads = archive
-    ? [{ name: `Assistant files - ${files.date}.zip`, create: () => createDemoArchive(outputs) }]
-    : outputs.map((output) => ({ name: output.name, create: () => createDemoFile(output) }));
-
-  return (
-    <ul className="assistant-files" aria-label="Files from the assistant">
-      {downloads.map((download) => (
-        <li className="assistant-file" key={download.name}>
-          <FileTypeIcon filename={download.name} />
-          <div className="assistant-file-details">
-            <span>{download.name}</span>
-            {archive && <small>{outputs.length} files</small>}
-          </div>
-          <Button
-            className="assistant-file-download"
-            aria-label={`Download ${download.name}`}
-            title={`Download ${download.name}`}
-            disabled={saving}
-            onClick={() => onSave(download)}
-          >
-            <ArrowDownToLine size={16} aria-hidden="true" />
-          </Button>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export function Chat({
   messages,
   attachments,
@@ -114,8 +74,11 @@ export function Chat({
   onStop,
   onAttach,
   onRemove,
-  onSave,
-  saving,
+  filesFor,
+  pick,
+  feedback,
+  upload,
+  busy = false,
 }: {
   messages: Message[];
   attachments: Attachment[];
@@ -125,10 +88,13 @@ export function Chat({
   onDraftChange: (text: string) => void;
   onSend: (text: string) => void;
   onStop: () => void;
-  onAttach: (names: string[]) => void;
+  onAttach?: (names: string[]) => void;
   onRemove: (id: string) => void;
-  onSave: (request: SaveRequest) => void;
-  saving: boolean;
+  filesFor: (message: Message, index: number) => ReactNode;
+  pick?: () => void;
+  feedback?: ReactNode;
+  upload?: number | undefined;
+  busy?: boolean;
 }) {
   const attachmentId = useId();
   const attachmentInput = useRef<HTMLInputElement>(null);
@@ -153,7 +119,7 @@ export function Chat({
   }, [messages, turn]);
 
   function send({ message }: Prompt) {
-    if (trialRunning) return;
+    if (trialRunning || busy || turn === 'running') return;
     onSend(message);
     reset({ message: '' });
   }
@@ -198,9 +164,7 @@ export function Chat({
                   <strong>{message.role}</strong>
                   <p>{message.text}</p>
                 </div>
-                {message.role === 'Assistant' && message.files && (
-                  <AssistantFiles files={message.files} saving={saving} onSave={onSave} />
-                )}
+                {message.role === 'Assistant' && filesFor(message, index)}
               </div>
             </div>
           ))}
@@ -228,6 +192,7 @@ export function Chat({
       {messages.length === 0 && (
         <Button
           className="example-prompt"
+          disabled={busy}
           tone="quiet"
           onClick={() => {
             const example =
@@ -239,6 +204,7 @@ export function Chat({
           Use an example prompt
         </Button>
       )}
+      {feedback}
       <form
         className="composer"
         onSubmit={(event) => {
@@ -259,7 +225,8 @@ export function Chat({
             className="button-icon"
             aria-label="Attach files"
             title="Attach files"
-            onClick={() => attachmentInput.current?.click()}
+            disabled={busy}
+            onClick={pick ?? (() => attachmentInput.current?.click())}
           >
             <Paperclip size={16} aria-hidden="true" />
           </Button>
@@ -274,7 +241,7 @@ export function Chat({
               const names = Array.from(event.target.files ?? [], (file) => file.name).filter(
                 isSupportedFilename,
               );
-              onAttach(names);
+              onAttach?.(names);
               event.target.value = '';
             }}
           />
@@ -290,6 +257,12 @@ export function Chat({
               aria-describedby={errors.message ? `${attachmentId}-error` : undefined}
               placeholder="Describe or refine the workflow…"
               rows={1}
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="off"
+              disabled={busy}
+              maxLength={pick ? 12000 : undefined}
+              onInput={() => setPointerFocus(true)}
               data-pointer-focus={pointerFocus || undefined}
               onPointerDown={(event) => {
                 if (event.button === 0) setPointerFocus(true);
@@ -319,12 +292,15 @@ export function Chat({
               type="submit"
               aria-label="Send"
               title={trialRunning ? 'Wait for the trial to finish before sending' : 'Send'}
-              disabled={trialRunning}
+              disabled={trialRunning || busy}
             >
               <Send size={16} aria-hidden="true" />
             </Button>
           )}
         </div>
+        {upload !== undefined && (
+          <progress className="upload-line" aria-label="Uploading files" value={upload} max={100} />
+        )}
       </form>
     </section>
   );
@@ -333,6 +309,7 @@ export function Chat({
 export function Trial({
   checks,
   configuration,
+  reviewHint = 'Simulated checks · Review the files before publishing.',
   published,
   onPublish,
   onDownload,
@@ -342,6 +319,7 @@ export function Trial({
 }: {
   checks: TrialCheck[];
   configuration: TrialConfiguration;
+  reviewHint?: string;
   published: boolean;
   onPublish: (override: boolean) => void;
   onDownload: () => void;
@@ -359,7 +337,7 @@ export function Trial({
           <strong>
             {passed} of {checks.length} checks passed
           </strong>
-          <p className="hint">Simulated checks · Review the files before publishing.</p>
+          <p className="hint">{reviewHint}</p>
         </div>
         <Button onClick={onDownload} disabled={saving}>
           <ArrowDownToLine size={16} />{' '}

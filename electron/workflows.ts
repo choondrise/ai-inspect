@@ -23,7 +23,7 @@ export class Workflows {
   private docs: Documents;
   private results = new Map<string, Result>();
   private turns = new Map<string, Turn>();
-  private candidates = new Map<string, SavedCard>();
+  private candidates = new Map<string, { card: SavedCard; source: string }>();
   private reviews = new Map<string, { candidate: string; reviewHash: string }>();
   constructor(
     win: BrowserWindow,
@@ -129,17 +129,18 @@ export class Workflows {
           conditions: parsed.conditions,
           outputs: parsed.plan.outputs,
         };
-        this.candidates.set(job.id, card);
+        this.candidates.set(job.id, { card, source: op.id });
         return { execution: { ...this.finish(job), candidate: card } };
       }
       case 'trial': {
-        const card = this.candidates.get(op.id);
-        if (!card) throw new Problem('Set up trial first.');
+        const candidate = this.candidates.get(op.id);
+        if (!candidate) throw new Problem('Set up trial first.');
+        const { card, source } = candidate;
         const inputs = this.docs.inputs(op.files, card.inputs);
-        const references = this.docs.inputs(
+        const references = await this.docs.references(
           op.references,
-          card.outputs.map((name) => ({ name })),
-          'reference',
+          card.outputs,
+          this.result(source),
         );
         const script = JSON.stringify({
           kind: 'saved-workflow-trial-v1',

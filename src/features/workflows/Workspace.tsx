@@ -1,3 +1,5 @@
+import { StopReply } from '../../shared/StopReply';
+import { AssistantFiles } from './DemoAssistantFiles';
 import { AuthoringProgress } from './AuthoringProgress';
 import {
   ArrowDownToLine,
@@ -8,7 +10,6 @@ import {
   FlaskConical,
   LoaderCircle,
   Plus,
-  Square,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -365,7 +366,7 @@ export function Workspace({
         <LoaderCircle className="spinner" size={27} aria-hidden="true" />
         <h3 role="status">Preparing workflow and checks…</h3>
         <p>You can keep using the app while the assistant prepares the trial.</p>
-        <Button onClick={cancelPreparation}>Cancel preparation</Button>
+        <StopReply onStop={cancelPreparation} />
       </div>
     ) : trial.stage === 'setup' ? (
       <TrialSetup
@@ -394,7 +395,7 @@ export function Workspace({
           </p>
         </div>
         <div className="form-actions">
-          <Button onClick={returnToTrialSetup}>Cancel trial</Button>
+          <StopReply onStop={returnToTrialSetup} />
         </div>
       </section>
     ) : (
@@ -591,14 +592,12 @@ export function Workspace({
                       <LoaderCircle className="spinner" size={27} />
                       <h3>Processing files</h3>
                       <p>The demo runner is preparing the result.</p>
-                      <Button
-                        onClick={() => {
+                      <StopReply
+                        onStop={() => {
                           window.clearTimeout(runTimer.current);
                           setRun('stopped');
                         }}
-                      >
-                        <Square size={15} /> Cancel run
-                      </Button>
+                      />
                     </div>
                   )}
                   {(run === 'failed' || run === 'stopped' || run === 'idle') && (
@@ -714,10 +713,16 @@ export function Workspace({
                     onRemove={(fileId) =>
                       change({ attachments: attachments.filter((item) => item.id !== fileId) })
                     }
-                    onSave={(request) => {
-                      void save(request);
-                    }}
-                    saving={saving}
+                    filesFor={(message) =>
+                      message.role === 'Assistant' &&
+                      message.files && (
+                        <AssistantFiles
+                          files={message.files}
+                          saving={saving}
+                          onSave={(request) => void save(request)}
+                        />
+                      )
+                    }
                   />
                   {layouts.author === 'side' && (
                     <aside className="author-trial-panel" aria-label="Trial panel">

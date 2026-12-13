@@ -7,9 +7,11 @@ export function useOperation() {
     gcTime: 0,
   });
   const polling = useQuery({
-    queryKey: ['operation-status'],
+    queryKey: ['operation-status', task.submittedAt],
+    gcTime: 0,
     queryFn: () => window.inspect.status({}),
-    refetchInterval: 400,
+    refetchInterval: (query) =>
+      ['checking', 'uploading'].includes(query.state.data?.status?.stage ?? '') ? 100 : 400,
     enabled: task.isPending,
   });
   const stage = polling.data?.status;
@@ -42,12 +44,15 @@ export function useOperation() {
     reset: task.reset,
     error: task.data?.error ?? (task.isError ? 'Connection failed.' : undefined),
     notice: task.data?.notice,
+    upload: kind === 'chat' && stage?.stage === 'uploading' ? stage.percent : undefined,
     progress:
-      stage?.stage === 'stopping'
-        ? 'Stopping…'
-        : stage?.percent !== undefined
-          ? stage.stage + ' ' + stage.percent + '%'
-          : label,
+      kind === 'chat' && stage?.stage === 'uploading'
+        ? ''
+        : stage?.stage === 'stopping'
+          ? 'Stopping…'
+          : stage?.percent !== undefined
+            ? stage.stage + ' ' + stage.percent + '%'
+            : label,
   };
 }
 export type Task = ReturnType<typeof useOperation>;

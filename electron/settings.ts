@@ -3,8 +3,10 @@ import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { Problem, credentials } from './network';
+import { details } from '../src/desktop/workflow';
 const privateSettings = z.strictObject({
   connection: credentials,
+  display: z.strictObject({ PIREKO: details.optional(), WE_KR: details.optional() }).optional(),
   customFolders: z.record(z.uuid(), z.string()).optional(),
   folders: z.strictObject({ PIREKO: z.string().optional(), WE_KR: z.string().optional() }),
 });

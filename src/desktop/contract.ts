@@ -16,7 +16,8 @@ export const card = z.strictObject({
   version: z.string().trim().min(1).max(32).optional(),
   description: z.string().min(1).max(2000),
 });
-export type Card = z.infer<typeof card>;
+export type Card = z.infer<typeof card> &
+  Partial<Pick<import('../features/workflows/model').WorkflowDetails, 'icon' | 'iconColor'>>;
 export const commands = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('catalog') }),
   z.strictObject({ action: z.literal('workflow'), operation }),

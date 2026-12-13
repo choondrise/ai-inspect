@@ -96,6 +96,15 @@ export class Desktop {
     switch (cmd.action) {
       case 'workflow': {
         const op = cmd.operation;
+        if (op.kind === 'edit' && (op.id === 'PIREKO' || op.id === 'WE_KR')) {
+          const next = {
+            ...this.settings,
+            display: { ...this.settings.display, [op.id]: op.details },
+          };
+          await writeSettings(next);
+          this.settings = next;
+          return { notice: 'Changes saved on this device.' };
+        }
         if (op.kind !== 'suggest') return this.workflows!.handle(op);
         const stored = this.settings.customFolders?.[op.id];
         const path =
@@ -122,7 +131,14 @@ export class Desktop {
           const path = this.settings.folders[project];
           if (path) folders[project] = basename(path) || 'Selected folder';
         }
-        return { ...response, folders };
+        return {
+          ...response,
+          folders,
+          catalog: response.catalog.map((card) => ({
+            ...card,
+            ...this.settings?.display?.[card.project],
+          })),
+        };
       }
       case 'file': {
         const name = cmd.role === 'workbook' ? 'Excel workbook' : 'Word template';

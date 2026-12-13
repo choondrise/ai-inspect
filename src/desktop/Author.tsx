@@ -1,102 +1,38 @@
-import { StopReply } from '../shared/StopReply';
-import { AuthoringProgress } from '../features/workflows/AuthoringProgress';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { Sparkles, UserRound, Send, Paperclip, X } from 'lucide-react';
+import { useState } from 'react';
+import { ArrowLeft, Plus, FlaskConical, ArrowRight } from 'lucide-react';
 import { Button } from '../shared/ui';
-import { FileTypeIcon } from '../features/workflows/FileTypeIcon';
+import { Chat } from '../features/workflows/Authoring';
+import { AuthoringProgress } from '../features/workflows/AuthoringProgress';
 import { newDraft, type Draft } from '../features/workflows/drafts';
-import { message, type Execution, type SavedCard } from './workflow';
+import { type Execution, type SavedCard } from './workflow';
 import { Feedback, Results } from './Results';
 import type { Task } from './useOperation';
-import { RunCustom } from './RunCustom';
+import { LiveTrial } from './LiveTrial';
+
 export type Conversation = Draft & { answers: Record<number, Execution> };
 export const blank = (id: number): Conversation => ({ ...newDraft(id), answers: {} });
-function Chips({ files, remove }: { files: Draft['attachments']; remove?: (id: string) => void }) {
-  return (
-    <div className="attachments">
-      {files.map((f) => (
-        <span className="file-chip" key={f.id}>
-          <FileTypeIcon filename={f.name} />
-          {f.name}
-          {remove && (
-            <button type="button" aria-label={'Remove ' + f.name} onClick={() => remove(f.id)}>
-              <X size={14} />
-            </button>
-          )}
-        </span>
-      ))}
-    </div>
-  );
-}
 export function Author({
   draft,
   update,
   fresh,
   task,
   published,
+  back,
 }: {
   draft: Conversation;
   update: (d: Conversation) => void;
   fresh: () => void;
   task: Task;
   published: () => void;
+  back: () => void;
 }) {
-  const [card, setup] = useState<SavedCard>();
-  const {
-    register,
-    handleSubmit,
-    reset,
-    control,
-    formState: { errors },
-  } = useForm<{ text: string }>({
-    resolver: zodResolver(message),
-    defaultValues: { text: draft.draftMessage },
-  });
-  const text = useWatch({ control, name: 'text' });
-  const list = useRef<HTMLDivElement>(null);
+  const [prepared, setup] = useState<{ card: SavedCard; source: Execution }>();
   const { messages, answers, attachments } = draft;
   const last = answers[messages.length - 1];
-  useLayoutEffect(() => {
-    const transcript = list.current;
-    if (!transcript) return;
-    const bottom = () => {
-      transcript.scrollTop = transcript.scrollHeight;
-    };
-    bottom();
-    let following = true;
-    const onScroll = () => {
-      following = transcript.scrollHeight - transcript.scrollTop - transcript.clientHeight < 3;
-    };
-    const observer = new ResizeObserver(() => {
-      if (following) bottom();
-    });
-    observer.observe(transcript);
-    transcript.addEventListener('scroll', onScroll);
-    return () => {
-      observer.disconnect();
-      transcript.removeEventListener('scroll', onScroll);
-    };
-  }, [messages.length, task.kind, card]);
-  if (card)
-    return (
-      <RunCustom
-        trial
-        card={card}
-        task={task}
-        back={() => {
-          task.reset();
-          setup(undefined);
-        }}
-        published={published}
-      />
-    );
-  function send({ text }: { text: string }) {
+  function send(text: string) {
     const sent = [...messages, { role: 'You' as const, text, attachments }];
     const next = { ...draft, messages: sent, attachments: [], draftMessage: '' };
     update(next);
-    reset({ text: '' });
     task.run(
       {
         kind: 'chat',
@@ -112,155 +48,83 @@ export function Author({
           messages: [...sent, { role: 'Assistant', text: answer.summary }],
         });
       },
-      () => {
-        update(draft);
-        reset({ text });
-      },
+      () => update({ ...draft, chatSession: draft.chatSession + 1 }),
     );
   }
-  const field = register('text');
+  if (prepared || (last && task.kind === 'prepare'))
+    return (
+      <LiveTrial
+        task={task}
+        card={prepared?.card}
+        source={prepared?.source ?? last!}
+        catalog={back}
+        back={() => {
+          task.reset();
+          setup(undefined);
+        }}
+        published={published}
+      />
+    );
   return (
     <main className="app-main app-main-chat">
+      <Button className="back" tone="quiet" disabled={task.pending} onClick={back}>
+        <ArrowLeft size={16} /> Workflows
+      </Button>
+      <AuthoringProgress current="Authoring" />
       <div className="app-heading author-heading">
         <div>
           <h2>Workflow authoring</h2>
-          <p>Describe the changes and attach example documents.</p>
+          <p>{draft.title || 'Describe the document rules, then test them on examples.'}</p>
         </div>
         <div className="chat-actions">
           <Button disabled={task.pending} onClick={fresh}>
-            New chat
+            <Plus size={16} /> New chat
           </Button>
           <Button
             tone="primary"
             disabled={
-              task.pending || !last?.outputs.length || !!text.trim() || !!attachments.length
+              task.pending ||
+              !last?.outputs.length ||
+              !!draft.draftMessage.trim() ||
+              !!attachments.length
             }
             onClick={() =>
               last &&
-              task.run({ kind: 'prepare', id: last.id }, (r) => setup(r.execution?.candidate))
+              task.run({ kind: 'prepare', id: last.id }, (r) => {
+                if (r.execution?.candidate) setup({ card: r.execution.candidate, source: last });
+              })
             }
           >
-            Set up trial
+            <FlaskConical size={17} /> Set up trial <ArrowRight size={16} />
           </Button>
         </div>
       </div>
-      <AuthoringProgress current="Authoring" />
-      <div
-        className="message-list live-messages"
-        ref={list}
-        role="log"
-        aria-label="Conversation"
-        tabIndex={0}
-      >
-        {!messages.length && (
-          <p className="hint">
-            Start with a workflow goal. You can ask questions before choosing files.
-          </p>
-        )}
-        {messages.map((m, i) => (
-          <div
-            className={m.role === 'You' ? 'message message-user' : 'message message-assistant'}
-            key={i}
-          >
-            <span className="message-icon">
-              {m.role === 'You' ? <UserRound size={16} /> : <Sparkles size={16} />}
-            </span>
-            <div className="message-body">
-              {m.role === 'You' && m.attachments?.length ? <Chips files={m.attachments} /> : null}
-              <div className="message-bubble">
-                <strong>{m.role}</strong>
-                <p>{m.text}</p>
-              </div>
-              {answers[i] && <Results chat task={task} result={answers[i]} />}
-            </div>
-          </div>
-        ))}
-        {task.kind === 'chat' && (
-          <div className="message message-assistant" role="status" aria-label="Generating reply">
-            <Sparkles size={16} />
-            <div className="typing-indicator">
-              <span />
-              <span />
-              <span />
-            </div>
-          </div>
-        )}
-      </div>
-      <Feedback task={task} />
-      <form
-        className="composer"
-        onSubmit={(event) => {
-          if (task.pending) {
-            event.preventDefault();
-            return;
+      <div className="author-layout">
+        <Chat
+          key={draft.chatSession}
+          initialPrompt={draft.draftMessage}
+          messages={messages}
+          attachments={attachments}
+          busy={task.pending}
+          turn={task.kind === 'chat' ? 'running' : 'idle'}
+          trialRunning={false}
+          onDraftChange={(draftMessage) => update({ ...draft, draftMessage })}
+          onSend={send}
+          onStop={() => void window.inspect.stop({})}
+          pick={() =>
+            task.run({ kind: 'pick', multiple: true }, (r) =>
+              update({ ...draft, attachments: [...attachments, ...(r.picked ?? [])] }),
+            )
           }
-          void handleSubmit(send)(event);
-        }}
-      >
-        {attachments.length > 0 && (
-          <Chips
-            files={attachments}
-            remove={(id) =>
-              !task.pending &&
-              update({ ...draft, attachments: attachments.filter((f) => f.id !== id) })
-            }
-          />
-        )}
-        {errors.text && <span role="alert">Enter a message.</span>}
-        <div className="composer-row">
-          <Button
-            className="button-icon"
-            aria-label="Attach files"
-            title="Attach files"
-            disabled={task.pending}
-            onClick={() =>
-              task.run({ kind: 'pick', multiple: true }, (r) =>
-                update({ ...draft, attachments: [...attachments, ...(r.picked ?? [])] }),
-              )
-            }
-          >
-            <Paperclip size={17} />
-          </Button>
-          <div className="composer-input">
-            <div className="composer-measure" aria-hidden="true">
-              {text + ' '}
-            </div>
-            <textarea
-              rows={1}
-              placeholder="Describe or refine the workflow…"
-              aria-label="Message"
-              {...field}
-              maxLength={12000}
-              disabled={task.pending}
-              aria-invalid={!!errors.text}
-              onChange={(event) => {
-                void field.onChange(event);
-                update({ ...draft, draftMessage: event.target.value });
-              }}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  event.preventDefault();
-                  event.currentTarget.form?.requestSubmit();
-                }
-              }}
-            />
-          </div>
-          {task.kind === 'chat' ? (
-            <StopReply onStop={() => void window.inspect.stop({})} />
-          ) : (
-            <Button
-              tone="primary"
-              className="button-icon"
-              type="submit"
-              disabled={task.pending}
-              aria-label="Send"
-              title="Send"
-            >
-              <Send size={17} />
-            </Button>
-          )}
-        </div>
-      </form>
+          onRemove={(id) =>
+            !task.pending &&
+            update({ ...draft, attachments: attachments.filter((f) => f.id !== id) })
+          }
+          filesFor={(_, i) => answers[i] && <Results chat task={task} result={answers[i]} />}
+          feedback={task.kind === 'pick' ? null : <Feedback task={task} />}
+          upload={task.upload}
+        />
+      </div>
     </main>
   );
 }

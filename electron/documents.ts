@@ -6,7 +6,7 @@ import { zipSync } from 'fflate';
 import { suggestFiles, display, saveVerified, type LocalFile } from './files';
 import { digest, Problem } from './network';
 import type { Reports } from './report';
-import type { Result } from './jobs';
+import type { Input, Result } from './jobs';
 import type { Reply } from '../src/desktop/contract';
 const formats = ['xlsx', 'xls', 'xlsm', 'doc', 'docx', 'pdf', 'txt', 'jpg', 'jpeg', 'png'];
 export class Documents {
@@ -68,6 +68,43 @@ export class Documents {
             ? slot.name
             : prefix + '_' + String(i + 1).padStart(2, '0') + suffix,
       };
+    });
+  }
+  async references(ids: (string | null)[], outputs: string[], job: Result): Promise<Input[]> {
+    if (ids.length !== outputs.length) throw new Problem('Match each output to a reference.');
+    if (ids.every((id) => id !== null))
+      return this.inputs(
+        ids,
+        outputs.map((name) => ({ name })),
+        'reference',
+      );
+    if (job.outputs.reduce((sum, o) => sum + o.size, 0) > 24 * 1024 * 1024)
+      throw new Problem('Examples exceed the workflow size limit.');
+    return this.jobs.operation('downloading', async (signal) => {
+      const references: Input[] = [];
+      for (const [i, id] of ids.entries()) {
+        const name = outputs[i]!;
+        const internal =
+          'reference_' + (i + 1).toString().padStart(2, '0') + extname(name).toLowerCase();
+        if (id !== null) {
+          const selected = this.inputs([id], [{ name }], 'reference')[0]!;
+          references.push({ ...selected, name: internal });
+          continue;
+        }
+        const index = job.outputs.findIndex((o) => o.name === name);
+        const item = job.outputs[index];
+        if (!item) throw new Problem('Choose a reference for ' + name + '.');
+        const parts: Buffer[] = [];
+        await this.jobs.receive(job, index, signal, (chunk) => {
+          parts.push(chunk);
+          return Promise.resolve();
+        });
+        const bytes = Buffer.concat(parts);
+        if (bytes.length !== item.size || digest(bytes) !== item.sha256)
+          throw new Problem('Example verification failed.');
+        references.push({ name: internal, file: { name, size: item.size, bytes } });
+      }
+      return references;
     });
   }
   async download(job: Result, index?: number, archive = false): Promise<Reply> {

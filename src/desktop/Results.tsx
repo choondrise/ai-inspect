@@ -1,4 +1,5 @@
-import { Download, Square } from 'lucide-react';
+import { StopReply } from '../shared/StopReply';
+import { ArrowDownToLine } from 'lucide-react';
 import { Button } from '../shared/ui';
 import { FileTypeIcon } from '../features/workflows/FileTypeIcon';
 import type { Execution } from './workflow';
@@ -11,10 +12,7 @@ export function Feedback({ task }: { task: Task }) {
       <div className="desktop-buttons">
         <span role="status">{task.progress}</span>
         {['execute', 'trial', 'download', 'prepare'].includes(task.kind ?? '') && (
-          <Button onClick={() => void window.inspect.stop({})}>
-            <Square size={14} />
-            Stop
-          </Button>
+          <StopReply onStop={() => void window.inspect.stop({})} />
         )}
       </div>
     );
@@ -37,7 +35,7 @@ export function Results({
   const archive = chat && result.outputs.length > 3;
   const { id } = result;
   return (
-    <div className="live-results">
+    <div className={chat ? 'assistant-files' : 'live-results'}>
       {!chat && result.outputs.length > 1 && (
         <Button disabled={task.pending} onClick={() => task.run({ kind: 'download', id })}>
           Save all
@@ -47,7 +45,7 @@ export function Results({
         <div className="assistant-file" key={name}>
           <FileTypeIcon filename={name} />
           <div className="assistant-file-details">
-            {name}
+            <span>{name}</span>
             {archive && <small>{result.outputs.length} files</small>}
           </div>
           <Button
@@ -57,7 +55,7 @@ export function Results({
             disabled={task.pending}
             onClick={() => task.run({ kind: 'download', id, index, archive })}
           >
-            <Download size={16} />
+            <ArrowDownToLine size={16} />
           </Button>
         </div>
       ))}

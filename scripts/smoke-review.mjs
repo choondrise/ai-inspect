@@ -447,6 +447,10 @@ async function empty(page, { inputs, expected }) {
     await message.evaluate((element) => getComputedStyle(element).outlineStyle),
     'solid',
   );
+  assert.equal(await message.evaluate((el) => el.spellcheck), false);
+  await message.fill('Test');
+  assert.equal(await message.evaluate((el) => getComputedStyle(el).outlineStyle), 'none');
+  await message.fill('');
   const initialField = await message.boundingBox();
   const initialSend = await send.boundingBox();
   const initialAttachment = await attachFiles.boundingBox();
@@ -535,7 +539,7 @@ async function issue(page, { inputs, expected }) {
   await button('Review inputs').click();
   assert.equal(await field('Report date').inputValue(), inputs.reportDate);
   await submitReport(page, inputs.reportDate);
-  await button('Cancel run').click();
+  await button('Stop').click();
   await page.clock.runFor(950);
   await heading(expected.cancelled);
   await button('Review inputs').click();
@@ -617,7 +621,7 @@ async function issue(page, { inputs, expected }) {
   await progress.getByRole('heading', { name: 'Generating outputs…' }).waitFor();
   assert.equal(await trialResults.count(), 0);
   assert.equal(await button('Approve and publish workflow').count(), 0);
-  await button('Cancel trial').click();
+  await button('Stop').click();
   await page.clock.runFor(2800);
   assert.equal(await trialResults.count(), 0);
   assert.equal(await selectedInputs.getByRole('listitem').count(), 2);
@@ -1124,7 +1128,7 @@ async function overrideTrial(page, { inputs, expected }) {
   await button('Author').click();
   const nav = page.getByRole('navigation', { name: 'AI Inspect workspace' });
   await button('Set up trial').click();
-  await button('Cancel preparation').click();
+  await button('Stop').click();
   await checkProgress(page, 'Authoring');
   await page.clock.runFor(2300);
   assert.equal(await page.getByRole('form', { name: 'Trial setup' }).count(), 0);

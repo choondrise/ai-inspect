@@ -19,7 +19,7 @@ export function AppWindow({
 }) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   return (
-    <div className={className}>
+    <div className={className} spellCheck={false}>
       <DialogHost value={host}>{children}</DialogHost>
       <div ref={setHost} />
     </div>

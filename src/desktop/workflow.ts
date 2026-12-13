@@ -42,6 +42,9 @@ export const publishForm = z.strictObject({
   name: z.string().trim().min(1).max(80),
   override: z.string().trim().max(1000),
 });
+export const details = workflowDetails
+  .extend({ description: z.string().trim().min(1).max(2000) })
+  .strict();
 export const operation = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('suggest'),
@@ -52,8 +55,8 @@ export const operation = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('pick'), multiple: z.boolean() }),
   z.strictObject({
     kind: z.literal('edit'),
-    id: z.uuid(),
-    details: workflowDetails.extend({ description: z.string().trim().min(1).max(2000) }).strict(),
+    id: z.union([z.uuid(), z.enum(['PIREKO', 'WE_KR'])]),
+    details,
   }),
   z.strictObject({
     kind: z.literal('execute'),
@@ -74,7 +77,12 @@ export const operation = z.discriminatedUnion('kind', [
     parent: z.uuid().optional(),
   }),
   z.strictObject({ kind: z.literal('prepare'), id: z.uuid() }),
-  z.strictObject({ kind: z.literal('trial'), id: z.uuid(), files: ids, references: ids }),
+  z.strictObject({
+    kind: z.literal('trial'),
+    id: z.uuid(),
+    files: ids,
+    references: z.array(z.uuid().nullable()).max(64),
+  }),
   z.strictObject({ kind: z.literal('publish'), id: z.uuid(), ...publishForm.shape }),
 ]);
 export type Operation = z.infer<typeof operation>;

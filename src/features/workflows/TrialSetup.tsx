@@ -10,11 +10,11 @@ import type { Check } from './model';
 
 const missingReferences =
   'Match every output to an uploaded reference or an approved assistant example.';
-const trialFile = z.object({ id: z.number(), name: z.string() });
+const trialFile = z.object({ id: z.union([z.number(), z.uuid()]), name: z.string() });
 const trialReference = z.object({
   output: z.string(),
   name: z.string(),
-  fileId: z.number().optional(),
+  fileId: z.union([z.number(), z.uuid()]).optional(),
 });
 const trialSchema = z.object({
   testFiles: z.array(trialFile).min(1, 'Choose at least one test file.'),
@@ -38,7 +38,7 @@ function TrialFileList({
 }: {
   files: TrialFile[];
   label: string;
-  onRemove: (id: number) => void;
+  onRemove: (id: TrialFile['id']) => void;
 }) {
   if (!files.length) return null;
   return (
@@ -62,6 +62,9 @@ function TrialFileList({
 
 export function TrialSetup({
   initial,
+  pick,
+  roles,
+  examples,
   onChange,
   checks,
   outputNames,
@@ -72,6 +75,10 @@ export function TrialSetup({
   onReturn,
 }: {
   checks: Check[];
+  pick?: (add: (files: TrialFile[]) => void) => void;
+  roles?: readonly { name: string; original?: string | undefined }[];
+  examples?: readonly string[];
+
   onChange: (configuration: TrialConfiguration) => void;
   initial?: TrialConfiguration | undefined;
   outputNames: readonly string[];
@@ -88,9 +95,15 @@ export function TrialSetup({
   const nextId = useRef(
     Math.max(
       0,
-      ...[...(initial?.testFiles ?? []), ...(initial?.referenceFiles ?? [])].map((file) => file.id),
+      ...[...(initial?.testFiles ?? []), ...(initial?.referenceFiles ?? [])].map((file) =>
+        typeof file.id === 'number' ? file.id : 0,
+      ),
     ),
   );
+  const extension = (name: string) => name.split('.').at(-1)?.toLowerCase();
+  const compatible = (name: string, output: string) =>
+    !roles || extension(name) === extension(output);
+  const available = (output: string) => !examples || examples.includes(output);
   const {
     control,
     getValues,
@@ -100,6 +113,13 @@ export function TrialSetup({
   } = useForm<TrialConfiguration>({
     resolver: zodResolver(
       trialSchema.extend({
+        testFiles: trialSchema.shape.testFiles.refine(
+          (files) =>
+            !roles ||
+            (files.length === roles.length &&
+              roles.every((role, i) => compatible(files[i]!.name, role.name))),
+          'Choose one file per input in the listed order and format.',
+        ),
         references: trialSchema.shape.references.refine(
           (matches) =>
             outputNames.every((output) => matches.some((match) => match.output === output)),
@@ -123,6 +143,9 @@ export function TrialSetup({
     const added = Array.from(selected ?? [], (file) => file.name)
       .filter(isSupportedFilename)
       .map((name) => ({ id: ++nextId.current, name }));
+    append(field, added);
+  }
+  function append(field: 'testFiles' | 'referenceFiles', added: TrialFile[]) {
     if (!added.length) return;
     const files = [...getValues(field), ...added];
     setValue(field, files, { shouldValidate: isSubmitted });
@@ -136,7 +159,7 @@ export function TrialSetup({
       const file =
         candidates.length === 1
           ? candidates[0]
-          : outputNames.length === 1 && files.length === 1
+          : outputNames.length === 1 && files.length === 1 && compatible(files[0]!.name, output)
             ? files[0]
             : undefined;
       if (file) {
@@ -148,7 +171,7 @@ export function TrialSetup({
     onChange(getValues());
   }
 
-  function removeFile(field: 'testFiles' | 'referenceFiles', id: number) {
+  function removeFile(field: 'testFiles' | 'referenceFiles', id: TrialFile['id']) {
     setValue(
       field,
       getValues(field).filter((file) => file.id !== id),
@@ -196,11 +219,18 @@ export function TrialSetup({
       <section className="form-section">
         <h3>Test inputs</h3>
         <p className="hint">Add files in as many batches as you need.</p>
+        {roles && (
+          <p className="hint">
+            Input order: {roles.map((slot) => slot.original ?? slot.name).join(' → ')}
+          </p>
+        )}
         <div className="trial-actions">
           <Button
             aria-invalid={Boolean(errors.testFiles)}
             aria-describedby={errors.testFiles ? `${identity}-test-error` : undefined}
-            onClick={() => testInput.current?.click()}
+            onClick={() =>
+              pick ? pick((files) => append('testFiles', files)) : testInput.current?.click()
+            }
           >
             <Paperclip size={16} /> Add test files
           </Button>
@@ -234,7 +264,13 @@ export function TrialSetup({
           Match one reference to each output. Unique matching filenames pair automatically.
         </p>
         <div className="trial-actions">
-          <Button onClick={() => expectedInput.current?.click()}>
+          <Button
+            onClick={() =>
+              pick
+                ? pick((files) => append('referenceFiles', files))
+                : expectedInput.current?.click()
+            }
+          >
             <Paperclip size={16} /> Add expected files
           </Button>
           <input
@@ -253,13 +289,15 @@ export function TrialSetup({
             <ArrowDownToLine size={16} /> Save assistant examples
           </Button>
           <Button
-            disabled={references.length === outputNames.length}
+            disabled={
+              !outputNames.some((output) => available(output) && !referencesByOutput.has(output))
+            }
             onClick={() => {
               setValue(
                 'references',
-                outputNames.map(
-                  (output) => referencesByOutput.get(output) ?? { output, name: output },
-                ),
+                outputNames
+                  .filter((output) => available(output) || referencesByOutput.has(output))
+                  .map((output) => referencesByOutput.get(output) ?? { output, name: output }),
                 { shouldValidate: isSubmitted },
               );
               onChange(getValues());
@@ -309,12 +347,15 @@ export function TrialSetup({
                   onChange={(event) => chooseReference(output, event.target.value)}
                 >
                   <option value="">Choose a reference</option>
-                  <option value="assistant">Use assistant example</option>
+                  {available(output) && <option value="assistant">Use assistant example</option>}
                   {referenceFiles.map((file) => (
                     <option
                       key={file.id}
                       value={file.id}
-                      disabled={assignedFiles.has(file.id) && assignedFiles.get(file.id) !== output}
+                      disabled={
+                        !compatible(file.name, output) ||
+                        (assignedFiles.has(file.id) && assignedFiles.get(file.id) !== output)
+                      }
                     >
                       {file.name}
                     </option>
@@ -345,7 +386,11 @@ export function TrialSetup({
           ))}
         </ul>
       </section>
-      <p className="hint">This demo simulates the comparison.</p>
+      <p className="hint">
+        {pick
+          ? 'Comparison checks exact file bytes. Formatting and timestamps can cause differences.'
+          : 'This demo simulates the comparison.'}
+      </p>
       <div className="form-actions trial-footer">
         <Button onClick={onReturn}>Back to authoring</Button>
         <Button tone="primary" type="submit">

@@ -1754,3 +1754,28 @@ tbody tr:hover {
     outline-offset: calc(-1 * var(--s1));
   }
 }
+.composer {
+  position: relative;
+}
+.upload-line {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 100%;
+  width: 100%;
+  height: var(--s1);
+  border: 0;
+  appearance: none;
+  background: var(--selected);
+}
+.upload-line::-webkit-progress-bar {
+  background: var(--selected);
+}
+.upload-line::-webkit-progress-value {
+  background: var(--accent);
+  transition: width 150ms linear;
+}
+@media (prefers-reduced-motion: reduce) {
+  .upload-line::-webkit-progress-value {
+    transition: none;
+  }
+}
