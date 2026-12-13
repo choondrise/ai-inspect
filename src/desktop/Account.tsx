@@ -29,7 +29,7 @@ export function Account({
       request(session, action),
     onSuccess(reply, { action }) {
       const next = reply.account;
-      if (next?.state !== 'waiting')
+      if (settings && next?.state !== 'waiting')
         onAccess(
           next?.state === 'ready'
             ? 'ready'
@@ -46,7 +46,7 @@ export function Account({
       else set(next ?? { state: 'failed' });
     },
     onError: () => {
-      onAccess('failed');
+      if (settings) onAccess('failed');
       set({ state: 'failed' });
     },
   });
@@ -68,14 +68,15 @@ export function Account({
       mutate({ session, action: 'cancel' });
       return;
     }
+    if (!settings && account?.state === 'ready') onAccess('ready');
     show('');
     set(undefined);
   }
   const state = account?.state;
   return (
     <>
-      <Button disabled={disabled} onClick={() => check('check')}>
-        {settings ? t('Check account') : t('ChatGPT account')}
+      <Button disabled={disabled} onClick={() => check(settings ? 'check' : 'start')}>
+        {settings ? t('Check account') : t('Sign in to ChatGPT')}
       </Button>
       {session && (
         <AppDialog label={id} onClose={close}>
@@ -121,7 +122,9 @@ export function Account({
               ) : (
                 state &&
                 !waiting &&
-                state !== 'ready' && <Button onClick={() => check('check')}>{t('Retry')}</Button>
+                state !== 'ready' && (
+                  <Button onClick={() => check(settings ? 'check' : 'start')}>{t('Retry')}</Button>
+                )
               )}
             </div>
           </section>

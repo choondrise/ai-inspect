@@ -1,13 +1,11 @@
 import { _electron as electron } from 'playwright';
 import assert from 'node:assert/strict';
 import axe from 'axe-core';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-const root = await mkdtemp(join(tmpdir(), 'inspect-smoke-'));
-let app;
-try {
-  app = await electron.launch({
+import { realpath, stat } from 'node:fs/promises';
+import { withWelcomeProfile } from './welcome.mjs';
+
+const root = await withWelcomeProfile(async (args, profile) => {
+  const app = await electron.launch({
     // Xvfb has no hardware compositor or window manager. Keep frame-based input checks active.
     args: [
       ...(process.platform === 'linux'
@@ -18,11 +16,21 @@ try {
           ]
         : []),
       '--lang=en-US',
-      '--user-data-dir=' + root,
-      '.',
+      ...args,
     ],
     timeout: 15000,
   });
+  try {
+    const actual = await app.evaluate(({ app }) => app.getPath('userData'));
+    assert.equal(await realpath(actual), await realpath(profile));
+    await checkWindow(app);
+  } finally {
+    await app.close();
+  }
+});
+await assert.rejects(stat(root), { code: 'ENOENT' });
+
+async function checkWindow(app) {
   const page = await app.firstWindow({ timeout: 10000 });
   page.setDefaultTimeout(5000);
   await page.getByText('Welcome to AI Inspect').waitFor();
@@ -127,7 +135,4 @@ try {
   await page.getByText('Welcome to AI Inspect').waitFor();
   assert.equal(app.windows().length, 1);
   console.log('Desktop launch, restricted bridge, navigation, onboarding and settings passed.');
-} finally {
-  await app?.close();
-  await rm(root, { recursive: true, force: true });
 }

@@ -42,6 +42,7 @@ export function useOperation(observe: (reply: Reply) => void) {
   }
   return {
     run,
+    loginRequired: task.data?.account?.state === 'signedOut',
     failedRun: task.data?.failedRun,
     pending: task.isPending,
     kind,

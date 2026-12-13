@@ -19,6 +19,7 @@
     "policy": "node scripts/policy.mjs",
     "desktop:build": "npm run typecheck && node scripts/build-desktop.mjs",
     "desktop": "npm run desktop:build && electron .",
+    "desktop:welcome": "npm run desktop:build && node scripts/welcome.mjs",
     "desktop:practice": "node scripts/smoke-practice.mjs",
     "desktop:smoke": "node scripts/smoke-desktop.mjs",
     "windows:test-build": "npm run desktop:build && node scripts/package-windows.mjs"

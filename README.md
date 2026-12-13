@@ -2,6 +2,8 @@
 
 AI Inspect includes an [Electron development build](docs/desktop.md) for inspection reports, saved workflows, authoring and reviewed publication. The independent offline design review uses simulated operations.
 
+Run `npm run desktop:welcome` to [test first launch](docs/desktop.md#first-launch-and-settings) with a disposable profile. Your regular desktop settings stay separate.
+
 ## Design review
 
 Open `AI Inspect - Design Review.html` directly from disk. The review shell contains Designs, Business rules, and Questions. The embedded desktop screens use fictional files and simulated state. The exported Word example is a synthetic document generated in the browser.

@@ -1,6 +1,5 @@
 import {
   ArrowLeft,
-  CheckCircle2,
   CircleUserRound,
   Languages,
   Server,
@@ -211,18 +210,5 @@ export function Preferences({
         {connected && <ShieldCheck aria-hidden="true" />}
       </section>
     </main>
-  );
-}
-
-export function AccountPrompt({ dismiss }: { dismiss: () => void }) {
-  const { t } = useLanguage();
-  return (
-    <div className="account-prompt">
-      <CheckCircle2 size={18} />
-      <p>{t('Your workflows are ready. Open ChatGPT account to set up authoring.')}</p>
-      <Button tone="quiet" onClick={dismiss}>
-        {t('Dismiss')}
-      </Button>
-    </div>
   );
 }

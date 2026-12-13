@@ -246,8 +246,7 @@
   justify-items: start;
 }
 .preference-row,
-.setup-steps > div,
-.account-prompt {
+.setup-steps > div {
   display: flex;
   align-items: center;
   gap: var(--s3);
@@ -258,24 +257,16 @@
 .setup-steps > div {
   align-items: start;
 }
-:is(.preference-row, .setup-steps > div, .account-prompt) > svg {
+:is(.preference-row, .setup-steps > div) > svg {
   flex: none;
   color: var(--accent);
   width: var(--s5);
 }
-.preference-row > div:first-of-type,
-.account-prompt > p {
+.preference-row > div:first-of-type {
   flex: 1 1 12rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 .preferences section > p {
   margin-top: var(--s3);
-}
-.account-prompt {
-  background: var(--subtle);
-  padding: var(--s2) var(--s4);
-  border-radius: var(--radius);
-  font-size: var(--small);
-  margin-bottom: var(--s4);
 }

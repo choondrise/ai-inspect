@@ -1,5 +1,5 @@
 import { useLanguage } from '../shared/language';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowLeft, Plus, FlaskConical, ArrowRight } from 'lucide-react';
 import { Button } from '../shared/ui';
 import { Chat } from '../features/workflows/Authoring';
@@ -15,6 +15,7 @@ export type Conversation = Draft & { repair?: Repair; answers: Record<number, Ex
 export const blank = (id: number): Conversation => ({ ...newDraft(id), answers: {} });
 export function Author({
   draft,
+  signIn,
   update,
   fresh,
   task,
@@ -22,6 +23,7 @@ export function Author({
   back,
 }: {
   draft: Conversation;
+  signIn: ReactNode;
   update: (d: Conversation) => void;
   fresh: () => void;
   task: Task;
@@ -146,7 +148,14 @@ export function Author({
             update({ ...draft, attachments: attachments.filter((f) => f.id !== id) })
           }
           filesFor={(_, i) => answers[i] && <Results chat task={task} result={answers[i]} />}
-          feedback={task.kind === 'pick' ? null : <Feedback task={task} />}
+          feedback={
+            task.kind === 'pick' ? null : (
+              <>
+                <Feedback task={task} />
+                {signIn}
+              </>
+            )
+          }
           upload={task.upload}
         />
       </div>

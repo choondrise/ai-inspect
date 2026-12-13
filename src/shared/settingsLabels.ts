@@ -27,10 +27,7 @@ export const SETTINGS_LABELS = {
   'All desktop features supported.': 'Podržane su sve značajke aplikacije.',
   'Some features need a server update. Contact your administrator.':
     'Za neke značajke potrebno je ažuriranje poslužitelja. Obratite se administratoru.',
-  'Your workflows are ready. Open ChatGPT account to set up authoring.':
-    'Postupci su spremni. Otvorite ChatGPT račun za postavljanje izrade postupaka.',
   'Check account': 'Provjeri račun',
-  Dismiss: 'U redu',
   'The server is undergoing maintenance. Try again later.':
     'Održavanje poslužitelja je u tijeku. Pokušajte kasnije.',
 } as const;

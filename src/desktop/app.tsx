@@ -7,9 +7,9 @@ import { WorkflowEditor, WorkflowIcon } from '../features/workflows/WorkflowEdit
 import type { Workflow } from '../features/workflows/model';
 import type { SavedCard } from './workflow';
 import { Author, blank, type Conversation } from './Author';
-import { Preferences, Setup, AccountPrompt } from './Preferences';
+import { Preferences, Setup } from './Preferences';
 import { useConnection } from './useConnection';
-import { Account } from './Account';
+import { Account, type AccountAccess } from './Account';
 import { RunCustom } from './RunCustom';
 import { useOperation } from './useOperation';
 import { Feedback } from './Results';
@@ -120,6 +120,10 @@ function DesktopApp() {
   );
   const count = cards.length + saved.length;
   const enabled = catalog.data?.authoring && !error;
+  function accountChanged(next: AccountAccess) {
+    catalog.onAccess(next);
+    if (next === 'ready' && task.loginRequired) task.reset();
+  }
   function back() {
     select(undefined);
     choose(undefined);
@@ -198,7 +202,7 @@ function DesktopApp() {
             {...catalog.setup}
             checked={catalog.checked}
             access={catalog.access}
-            onAccess={catalog.onAccess}
+            onAccess={accountChanged}
             back={() => showSettings(false)}
           />
         )}
@@ -207,6 +211,14 @@ function DesktopApp() {
             <Author
               key={draft.id}
               task={task}
+              signIn={
+                catalog.data?.accountSupported && catalog.access === 'signedOut' ? (
+                  <Account
+                    disabled={busy || task.pending || !!catalog.data.busy}
+                    onAccess={accountChanged}
+                  />
+                ) : null
+              }
               draft={draft}
               update={(next) =>
                 setDrafts((current) => current.map((d) => (d.id === next.id ? next : d)))
@@ -269,14 +281,7 @@ function DesktopApp() {
             <main className="app-main">
               <div className="app-heading">
                 <h2>{t('Workflows')}</h2>
-                {catalog.data.accountSupported && (
-                  <Account
-                    onAccess={catalog.onAccess}
-                    disabled={busy || pending || !!catalog.data.busy}
-                  />
-                )}
               </div>
-              {catalog.prompt && <AccountPrompt dismiss={catalog.dismiss} />}
               <div className="catalog-tools">
                 <label className="search">
                   <Search size={17} />

@@ -7,7 +7,6 @@ import type { Reply } from './contract';
 export function useConnection(onInstalled: () => void) {
   const client = useQueryClient();
   const [access, setAccess] = useState<AccountAccess>('unknown');
-  const [prompt, showPrompt] = useState(false);
   const catalog = useQuery({
     queryKey: ['catalog'],
     queryFn: () => window.inspect.catalog({}),
@@ -19,7 +18,6 @@ export function useConnection(onInstalled: () => void) {
       if (!reply.catalog) return;
       client.setQueryData(['catalog'], reply);
       setAccess('unknown');
-      showPrompt(!!reply.accountSupported && !!reply.authoring);
       onInstalled();
     },
   });
@@ -44,17 +42,11 @@ export function useConnection(onInstalled: () => void) {
         current ? { ...current, connection } : current,
       );
   }
-  function onAccess(next: AccountAccess) {
-    setAccess(next);
-    if (next === 'ready') showPrompt(false);
-  }
   return {
     observe,
     data,
     access,
-    prompt,
-    dismiss: () => showPrompt(false),
-    onAccess,
+    onAccess: setAccess,
     busy,
     error,
     label,
