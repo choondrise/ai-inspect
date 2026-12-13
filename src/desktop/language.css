@@ -1,0 +1,21 @@
+.language-flag {
+  --flag-red: #d71935;
+  --flag-blue: #113d95;
+  inline-size: var(--s5);
+  aspect-ratio: 3 / 2;
+  border-radius: calc(var(--s1) / 2);
+  flex: none;
+}
+.language-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.language-picker .button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--accent-dark);
+  border-color: var(--accent);
+}
+.language-picker .button[aria-pressed='false'] svg:last-child {
+  visibility: hidden;
+}

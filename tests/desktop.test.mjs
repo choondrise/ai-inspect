@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { commands } from '../src/desktop/contract.ts';
 import { Choices, inspectFile, readSelected, saveVerified } from '../electron/files.ts';
-import { credentials, digest, limits } from '../electron/network.ts';
+import { credentials, digest, limits, readCatalog } from '../electron/network.ts';
 import { Reports } from '../electron/report.ts';
 async function temp(t) {
   const dir = await mkdtemp(join(tmpdir(), 'inspect-tests-'));
@@ -178,4 +178,121 @@ test('custom folders suggest by type in role order and reject ambiguous assignme
   await assert.rejects(suggestFiles(dir, [{ name: 'a.png' }]), /No matching/);
   await utimes(join(dir, 'old.txt'), 10, 10);
   await assert.rejects(suggestFiles(dir, slots), /share the newest/);
+});
+
+function catalogFixture(state = {}, versions = {}, workflows = []) {
+  const calls = [];
+  const load = () =>
+    readCatalog({
+      async call(path) {
+        calls.push(path);
+        if (path === '/health') return { status: 'ok', activeJob: null, ...state };
+        if (path === '/capabilities') return { ...caps, ...versions };
+        assert.equal(path, '/workflows?view=desktop');
+        return workflows;
+      },
+    });
+  return { calls, load };
+}
+
+test('connection information includes a safe revision and no arbitrary server data', async () => {
+  const fixture = catalogFixture({ revision: 'ab'.repeat(20), token: 'private' });
+  assert.deepEqual(await fixture.load(), {
+    connection: 'online',
+    revision: 'ab'.repeat(6),
+    catalog: caps.inspectionWorkflows,
+    busy: false,
+    accountSupported: false,
+    repairSupported: false,
+    metadataSupported: false,
+    authoring: false,
+    custom: [],
+  });
+  assert.deepEqual(fixture.calls, ['/health', '/capabilities']);
+  for (const revision of [undefined, 'development', 'bad response', 'ab'.repeat(32)]) {
+    const reply = await catalogFixture({ revision }).load();
+    assert.equal(reply.revision, undefined);
+  }
+  for (const endpoint of [
+    'https://name:password@host',
+    'https://host/path',
+    'https://host?secret=1',
+    'https://host#tag',
+  ]) {
+    assert.equal(credentials.shape.endpoint.safeParse(endpoint).success, false);
+  }
+});
+
+test('server states and incompatible contracts stop before unsupported requests', async () => {
+  for (const state of [{ signingIn: true }, { activeJob: randomUUID() }]) {
+    const reply = await catalogFixture(state).load();
+    assert.equal(reply.connection, 'busy');
+    assert.equal(reply.busy, true);
+  }
+  for (const [state, expected] of [
+    [{ maintenance: true }, 'maintenance'],
+    [{ maintenance: 'yes' }, 'incompatible'],
+    [{ status: 'anything' }, 'incompatible'],
+  ]) {
+    const fixture = catalogFixture(state);
+    await assert.rejects(fixture.load(), { connection: expected });
+    assert.deepEqual(fixture.calls, ['/health']);
+  }
+  const fixture = catalogFixture(
+    { revision: '0123456' },
+    { uploadVersion: 1, savedWorkflowVersion: 1 },
+  );
+  await assert.rejects(fixture.load(), { connection: 'incompatible', revision: '0123456' });
+  assert.deepEqual(fixture.calls, ['/health', '/capabilities']);
+  await assert.rejects(catalogFixture({}, { savedWorkflowVersion: 1 }, [{}]).load(), {
+    connection: 'incompatible',
+  });
+});
+
+test('catalog negotiates supported features independently and respects saved-only installations', async () => {
+  const features = {
+    accountVersion: 1,
+    trialVersion: 1,
+    aiWorkflowVersion: 1,
+    savedWorkflowVersion: 1,
+    repairVersion: 1,
+    workflowMetadataVersion: 1,
+  };
+  const supported = catalogFixture({}, features);
+  const reply = await supported.load();
+  assert.ok(
+    reply.authoring && reply.accountSupported && reply.repairSupported && reply.metadataSupported,
+  );
+  assert.deepEqual(supported.calls, ['/health', '/capabilities', '/workflows?view=desktop']);
+  for (const key of ['trialVersion', 'aiWorkflowVersion', 'savedWorkflowVersion']) {
+    const fixture = catalogFixture({}, { ...features, [key]: 2 });
+    const old = await fixture.load();
+    assert.equal(old.authoring, false);
+    assert.equal(old.repairSupported, false);
+    assert.equal(old.accountSupported, true);
+    assert.equal(fixture.calls.includes('/workflows?view=desktop'), key !== 'savedWorkflowVersion');
+  }
+  const partial = await catalogFixture(
+    {},
+    { ...features, accountVersion: 0, repairVersion: 2, workflowMetadataVersion: 2 },
+  ).load();
+  assert.ok(partial.authoring);
+  assert.equal(partial.accountSupported, false);
+  assert.equal(partial.repairSupported, false);
+  assert.equal(partial.metadataSupported, false);
+});
+
+test('maintenance during a report stops before checking or reserving any upload', async (t) => {
+  const calls = [];
+  const reports = new Reports({
+    call: async (path) => {
+      calls.push(path);
+      return { status: 'ok', activeJob: null, maintenance: true };
+    },
+  });
+  await assert.rejects(reports.run('WE_KR', '2026-11-27', await files(t)), {
+    connection: 'maintenance',
+  });
+  assert.deepEqual(calls, ['/health']);
+  assert.equal(reports.status.stage, 'idle');
 });

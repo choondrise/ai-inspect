@@ -13,24 +13,32 @@ try {
   });
   const page = await app.firstWindow({ timeout: 10000 });
   page.setDefaultTimeout(5000);
-  await page.getByText('Connection unavailable').waitFor();
+  await page.getByText('Welcome to AI Inspect').waitFor();
   const sidebar = page.getByRole('navigation', { name: 'AI Inspect workspace' });
-  await sidebar.getByText('Server unavailable').waitFor();
+  await sidebar.getByText('Not configured').waitFor();
   assert.equal(await page.locator('.desktop > header').count(), 0);
   assert.match(await page.locator('.app-footer').innerText(), /AI Inspect · v\d+/);
+  const settings = sidebar.getByRole('button', { name: 'Settings' });
+  const bottomGap = () =>
+    settings.evaluate(
+      (el) => el.closest('nav').getBoundingClientRect().bottom - el.getBoundingClientRect().bottom,
+    );
+  assert.ok((await bottomGap()) < 150);
   const splitter = sidebar.getByRole('separator');
   await splitter.press('End');
   assert.equal(await splitter.getAttribute('aria-valuenow'), '19');
   await splitter.press('Enter');
+  assert.ok((await bottomGap()) < 150);
   await sidebar.getByRole('button', { name: 'Expand sidebar' }).click();
   assert.equal(await splitter.getAttribute('aria-valuenow'), '19');
   await splitter.press('Home');
-  await sidebar.getByRole('button', { name: 'Hrvatski' }).press('Enter');
+  assert.equal(await sidebar.locator('.language-flag').count(), 0);
+  await page.getByRole('button', { name: 'Hrvatski' }).press('Enter');
   await page.waitForFunction(() => document.documentElement.lang === 'hr');
   const hrvatski = page.getByRole('navigation', { name: 'Radni prostor AI Inspect' });
   await hrvatski.getByRole('button', { name: 'Postupci' }).waitFor();
-  await hrvatski.getByText('Poslužitelj nedostupan').waitFor();
-  await page.getByRole('heading', { name: 'Veza nije dostupna' }).waitFor();
+  await hrvatski.getByText('Nije postavljeno').waitFor();
+  await page.getByRole('heading', { name: 'Dobro došli u AI Inspect' }).waitFor();
   await page
     .getByText('Odaberite instalacijsku datoteku koju ste dobili od administratora.')
     .waitFor();
@@ -40,9 +48,9 @@ try {
       return { canceled: true, filePaths: [] };
     };
   });
-  const configure = hrvatski.getByRole('button', { name: 'Postavi vezu' });
+  const configure = page.getByRole('button', { name: 'Postavi vezu' });
   await configure.click();
-  await hrvatski.getByText('Poslužitelj nedostupan').waitFor();
+  await hrvatski.getByText('Nije postavljeno').waitFor();
   await page
     .getByText('Odaberite instalacijsku datoteku koju ste dobili od administratora.')
     .waitFor();
@@ -63,9 +71,9 @@ try {
     page.evaluate(() => window.inspect.language({ locale: 'fr' })),
     /Invalid desktop request/,
   );
-  await hrvatski.getByRole('button', { name: 'English' }).click();
+  await page.getByRole('button', { name: 'English' }).click();
   await page.waitForFunction(() => document.documentElement.lang === 'en');
-  await sidebar.getByText('Server unavailable').waitFor();
+  await sidebar.getByText('Not configured').waitFor();
   assert.equal(page.url(), 'app://inspect/index.html');
   assert.deepEqual(
     await page.evaluate(() => [
@@ -85,8 +93,19 @@ try {
     ),
     true,
   );
-  await page.getByRole('button', { name: 'Retry' }).click();
-  await page.getByText('Connection unavailable').waitFor();
+  await sidebar.getByRole('button', { name: 'Settings' }).click();
+  const languages = page.getByRole('group', { name: 'Language' });
+  assert.equal(await languages.locator('svg.language-flag').count(), 2);
+  assert.equal(
+    await languages.getByRole('button', { name: 'English' }).getAttribute('aria-pressed'),
+    'true',
+  );
+  await languages.getByRole('button', { name: 'Hrvatski' }).click();
+  await page.getByRole('heading', { name: 'Postavke' }).waitFor();
+  await page.getByRole('group', { name: 'Jezik' }).getByRole('button', { name: 'English' }).click();
+  await page.getByText('Connect your server first.').waitFor();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByText('Welcome to AI Inspect').waitFor();
   assert.equal(app.windows().length, 1);
   console.log('Desktop launch, restricted bridge, navigation policy and offline retry passed.');
 } finally {

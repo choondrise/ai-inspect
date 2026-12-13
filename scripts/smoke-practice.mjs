@@ -24,7 +24,8 @@ const shot = async (name) => {
 };
 try {
   await launch();
-  await page.getByText('Connection unavailable').waitFor();
+  await page.getByText('Welcome to AI Inspect').waitFor();
+  await shot('welcome');
   await app.evaluate(
     ({ dialog }, file) => {
       dialog.showOpenDialog = async () => ({ filePaths: [file], canceled: false });
@@ -34,6 +35,12 @@ try {
   await button('Configure connection').last().click();
   await page.getByText('Server connected').waitFor();
   await shot('catalog');
+  await click('Settings');
+  await shot('settings');
+  await page.getByText('This server does not support account setup.').waitFor();
+  await page.getByText('Some features need a server update. Contact your administrator.').waitFor();
+  await click('Check connection');
+  await click('Back');
   await page.getByRole('searchbox').fill('zz-no-match');
   await click('Refresh workflows');
   await page.getByText('No matching workflows').waitFor();
@@ -80,7 +87,9 @@ try {
       await page.getByLabel('Report date').getAttribute('aria-description'),
       '2026-11-27',
     );
+    await click('Settings');
     await click('Hrvatski');
+    await click('Natrag');
     await page.getByRole('heading', { name: 'Practice - ' + project }).waitFor();
     assert.equal(await page.getByLabel('Datum izvještaja').inputValue(), '2026-11-27');
     assert.equal(
@@ -88,7 +97,9 @@ try {
       'Prior report.docx',
     );
     await page.getByText(/27\.\s*11\.\s*2026\./).waitFor();
+    await click('Postavke');
     await click('English');
+    await click('Back');
     assert.equal(await page.getByLabel('Report date').inputValue(), '2026-11-27');
     await shot(project);
     if (project === 'PIREKO') {

@@ -4,11 +4,23 @@ The desktop and offline review have independent entry points. Run `npm ci --igno
 
 ## Language
 
-The desktop starts in Croatian for a Croatian system language and in English otherwise. Select **Hrvatski** or **English** in the sidebar to switch for the session, including while editing a draft. The offline review stays in English. Switching keeps the same project keys, file selections, editable values and ISO report date. A Croatian date appears below the native date control, whose appearance follows the platform. Application-provided dialog titles and file filters follow the session language. Operating system buttons can retain the system language.
+The desktop starts in Croatian for a Croatian system language and in English otherwise. Select **Hrvatski** or **English** on the welcome screen or in **Settings** to switch for the session, including while editing a draft. The offline review stays in English. Switching keeps the same project keys, file selections, editable values and ISO report date. A Croatian date appears below the native date control, whose appearance follows the platform. Application-provided dialog titles and file filters follow the session language. Operating system buttons can retain the system language.
 
 Server-provided workflow names, descriptions, checks, filenames, draft content and chat replies stay as received. The authoring account and language of generated documents are independent of this preference.
 
 The renderer chooses translated labels from a bundled catalog. The language IPC command accepts only `en` or `hr` from the trusted main frame under the existing strict command schema. This prevents a caller from supplying arbitrary dialog text or altering the file filters, credentials or operation state. It updates only this window's in-memory dialog language. Test a rejected locale, native dialog titles and live switching in `npm run desktop:smoke`. Check the calendar date and selected templates before and after switching in `npm run desktop:practice`. On Windows also confirm native dialog text with the real pickers.
+
+## First launch and Settings
+
+A new profile opens the welcome screen. Choose **Configure connection** to import the installation file. Once the catalog loads, ChatGPT setup is optional. The prompt can be dismissed. Run existing workflows without signing in. Use **Settings** at the bottom of the sidebar above the status indicator for the server origin, last check time, account, language, application version and available server revision. Back returns to the previous screen without discarding in-progress input. The title bar and resizable sidebar follow the existing desktop layout.
+
+The status dot and text show the last observed connection state. A check can report no configuration, connecting, online, busy, offline, maintenance or an incompatible service. **Check connection** and **Refresh workflows** request the catalog again. Navigation, opening Settings and language changes make no server request. Refresh after an administrator adds workflows or finishes maintenance. Server changes are also loaded at launch, after installation, editing, publication and restoration. Folder labels update locally. Runs still check readiness before uploading files.
+
+Compatibility uses the authenticated API features. An unsupported core contract or unavailable inspection worker blocks the catalog and offers a retry. Missing optional features leave supported workflows available. Ask the administrator to update the server if a required feature is unavailable. The revision is informational. A missing or malformed revision is omitted.
+
+Choose **Check account** in Settings to verify access or reconnect. The app starts with unknown account status until explicitly checked. A sign-in failure during authoring can also mark the account as signed out. A login challenge stays in the account dialog only. Settings never displays the token, certificate, local installation file path or ChatGPT identity. Importing another valid connection resets local customizations, folders and session drafts. Cancelling or failing to validate a replacement keeps the current installation.
+
+**Verification.** Run desktop smoke with a clean profile and use the English and Croatian flag buttons by keyboard. Confirm selected state, dialog language and focus. In the isolated cross-repository journey check that switching between Authoring, Settings and Workflows sends zero requests. Check maintenance and retry, signed-in and signed-out feedback, and retained input on return. The practice journey checks limited capability support.
 
 ## Manual provisioning
 

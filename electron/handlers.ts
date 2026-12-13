@@ -5,11 +5,31 @@ import { basename, join } from 'node:path';
 import { readFile, lstat } from 'node:fs/promises';
 import { z } from 'zod';
 import { Choices, extension, inspectFile } from './files';
-import { Api, Problem, credentials } from './network';
+import { Api, ConnectionProblem, OfflineProblem, Problem, credentials } from './network';
 import { Reports } from './report';
+import { LoginRequired } from './jobs';
 import { readSettings, writeSettings, type Settings } from './settings';
 import type { Command, Reply } from '../src/desktop/contract';
 
+function networkError(error: unknown) {
+  if (error instanceof OfflineProblem) return true;
+  if (!(error instanceof Error && 'code' in error)) return false;
+  const code = String(error.code);
+  return (
+    code.includes('CERT') ||
+    code.includes('TLS') ||
+    [
+      'ECONNRESET',
+      'ECONNREFUSED',
+      'ENOTFOUND',
+      'ETIMEDOUT',
+      'EAI_AGAIN',
+      'ENETUNREACH',
+      'EHOSTUNREACH',
+      'EPIPE',
+    ].includes(code)
+  );
+}
 function message(error: unknown) {
   if (error instanceof Problem) return error.message;
   if (error instanceof z.ZodError)
@@ -68,6 +88,23 @@ export class Desktop {
         this.choices.clear();
         return { error: message(error), files: {} };
       }
+      if (error instanceof LoginRequired) return { error: error.message, account: error.account };
+      const issue = error instanceof ConnectionProblem ? error : undefined;
+      if (
+        cmd.action === 'catalog' ||
+        cmd.action === 'configure' ||
+        issue ||
+        ((cmd.action === 'workflow' || cmd.action === 'run') && networkError(error))
+      ) {
+        const endpoint =
+          cmd.action !== 'configure' ? this.settings?.connection.endpoint : undefined;
+        return {
+          error: message(error),
+          connection: issue?.connection ?? 'offline',
+          ...(issue?.revision && { revision: issue.revision }),
+          ...(endpoint && { endpoint }),
+        };
+      }
       return { error: message(error) };
     } finally {
       this.pending = false;
@@ -97,7 +134,10 @@ export class Desktop {
       if (saved) this.connect(saved);
     }
     if (!this.api || !this.reports || !this.settings)
-      throw new Problem('Select the installation file provided by your administrator.');
+      return {
+        connection: 'unconfigured',
+        error: 'Select the installation file provided by your administrator.',
+      };
     switch (cmd.action) {
       case 'workflow': {
         const op = cmd.operation;

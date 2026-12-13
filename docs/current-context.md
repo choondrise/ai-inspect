@@ -8,6 +8,10 @@ The existing client VPS has an authenticated document API, a private runner, a s
 
 The first desktop workflow uses Run workflow to submit the displayed Excel workbook, Word template, and editable report date. The report generator must read template metadata from the document, accept arbitrary input basenames and any valid report date, and preserve images for manual review. Scheduling is deferred.
 
+## Desktop connection and navigation
+
+The [first-launch and Settings flow](desktop.md#first-launch-and-settings) is specific to Electron. Use session-only language selection with named flag icons, retain the native window frame, show last-known connection state and require explicit account checks. Returning to the workflow list uses the cached catalog. Recheck on relevant changes and before processing. Never start a connection test merely to navigate.
+
 ## Golden verification
 
 The ten [golden cases](../tests/golden/review-cases.json) exercise the Example, Empty, and Issue views of the built HTML. The baseline exposed two prototype defects: a new workflow selection relabelled the previous result, and an empty authoring session could open a publishable trial. The fixes keep the result tied to its run and require a completed authoring response and trial for new drafts.

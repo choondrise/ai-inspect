@@ -49,6 +49,10 @@ export const accountState = z.strictObject({
     .optional(),
 });
 export type Reply = {
+  connection?: 'unconfigured' | 'online' | 'busy' | 'maintenance' | 'incompatible' | 'offline';
+  endpoint?: string;
+  revision?: string;
+  metadataSupported?: boolean;
   account?: z.infer<typeof accountState>;
   accountSupported?: boolean;
   repairSupported?: boolean;

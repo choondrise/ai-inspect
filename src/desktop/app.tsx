@@ -1,4 +1,4 @@
-import { LanguageProvider, LanguageSwitch } from './LanguageProvider';
+import { LanguageProvider } from './LanguageProvider';
 import { useLanguage } from '../shared/language';
 import { AppWindow } from '../features/workflows/AppDialog';
 import { DraftHistory } from '../features/workflows/DraftHistory';
@@ -7,17 +7,13 @@ import { WorkflowEditor, WorkflowIcon } from '../features/workflows/WorkflowEdit
 import type { Workflow } from '../features/workflows/model';
 import type { SavedCard } from './workflow';
 import { Author, blank, type Conversation } from './Author';
+import { Preferences, Setup, AccountPrompt } from './Preferences';
+import { useConnection } from './useConnection';
 import { Account } from './Account';
 import { RunCustom } from './RunCustom';
 import { useOperation } from './useOperation';
 import { Feedback } from './Results';
-import {
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-  useMutation,
-  useIsMutating,
-} from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useIsMutating } from '@tanstack/react-query';
 import { StrictMode, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
@@ -29,12 +25,11 @@ import {
   RefreshCw,
   Search,
   Settings,
-  Unplug,
 } from 'lucide-react';
 import { Button } from '../shared/ui';
 import { Sidebar } from '../shared/Sidebar';
 import { Report } from './Report';
-import type { Card, Project } from './contract';
+import type { Card, Project, Reply } from './contract';
 import '../app/styles.css';
 import './desktop.css';
 
@@ -78,8 +73,8 @@ function presentation(c: SavedCard | Card): Workflow {
   };
 }
 function DesktopApp() {
-  const { t, countLabel, message } = useLanguage();
-  const task = useOperation();
+  const { t, countLabel } = useLanguage();
+  const [settings, showSettings] = useState(false);
   const [author, showAuthor] = useState(false);
   const [custom, choose] = useState<SavedCard>();
   const [editing, edit] = useState<Workflow>();
@@ -91,6 +86,7 @@ function DesktopApp() {
     select(undefined);
     choose(undefined);
     task.reset();
+    showSettings(false);
     showAuthor(true);
     setDrafts([next, ...drafts.filter((d) => d.id !== next.id && hasContent(d))]);
   }
@@ -102,24 +98,14 @@ function DesktopApp() {
   const [query, search] = useState('');
   const [methods, remember] = useState<Partial<Record<Project, 'files' | 'folder'>>>({});
   const pending = useIsMutating() > 0;
-  const catalog = useQuery({ queryKey: ['catalog'], queryFn: () => window.inspect.catalog({}) });
-  const configure = useMutation({
-    mutationFn: () => window.inspect.configure({}),
-    onSuccess: (reply) => {
-      if (reply.catalog) {
-        client.setQueryData(['catalog'], reply);
-        setDrafts([blank(++serial.current)]);
-        task.reset();
-        remember({});
-        search('');
-      }
-    },
+  const catalog = useConnection(() => {
+    back();
+    setDrafts([blank(++serial.current)]);
+    remember({});
+    search('');
   });
-  const error =
-    configure.data?.error ??
-    catalog.data?.error ??
-    (catalog.isError || configure.isError ? 'Connection failed.' : undefined);
-  const busy = catalog.isFetching || configure.isPending;
+  const task = useOperation(catalog.observe);
+  const { busy, error, label: connection, refresh } = catalog;
   const cards =
     catalog.data?.catalog?.filter((c) =>
       [c.name, c.description, c.source ?? t('Server')]
@@ -134,24 +120,12 @@ function DesktopApp() {
   );
   const count = cards.length + saved.length;
   const enabled = catalog.data?.authoring && !error;
-  function refresh() {
-    configure.reset();
-    void catalog.refetch();
-  }
-
-  const connection = busy
-    ? t('Connecting…')
-    : error
-      ? t('Server unavailable')
-      : catalog.data?.busy
-        ? t('Server busy')
-        : t('Server connected');
   function back() {
     select(undefined);
     choose(undefined);
     showAuthor(false);
     task.reset();
-    refresh();
+    showSettings(false);
   }
   return (
     <AppWindow className="desktop">
@@ -161,7 +135,7 @@ function DesktopApp() {
             <>
               <button
                 type="button"
-                aria-current={!author ? 'page' : undefined}
+                aria-current={!author && !settings ? 'page' : undefined}
                 aria-label={t('Workflows')}
                 title={collapsed ? t('Workflows') : undefined}
                 disabled={pending || busy}
@@ -175,7 +149,7 @@ function DesktopApp() {
                 aria-label={t('Authoring')}
                 title={enabled ? t('Authoring') : t('Connect to a server with authoring support')}
                 disabled={!enabled || pending || busy}
-                aria-current={author ? 'page' : undefined}
+                aria-current={author && !settings ? 'page' : undefined}
                 onClick={() => (hasContent(draft) ? open(draft) : fresh())}
               >
                 <Sparkles size={17} />
@@ -186,7 +160,7 @@ function DesktopApp() {
                   <DraftHistory
                     collapsed={collapsed}
                     onExpand={expand}
-                    active={author}
+                    active={author && !settings}
                     drafts={drafts}
                     onSelect={(item) => open(drafts.find((d) => d.id === item.id)!)}
                     onRename={(id, title) =>
@@ -200,236 +174,248 @@ function DesktopApp() {
                   />
                 </div>
               )}
-              {!active && !author && !custom && (
-                <button
-                  type="button"
-                  title={t('Configure connection')}
-                  aria-label={t('Configure connection')}
-                  disabled={busy || pending}
-                  onClick={() => configure.mutate()}
-                >
-                  <Settings size={17} />
-                  {!collapsed && t('Connection')}
-                </button>
-              )}
-              <LanguageSwitch collapsed={collapsed} />
+              <button
+                type="button"
+                className="settings-nav"
+                aria-label={t('Settings')}
+                title={collapsed ? t('Settings') : undefined}
+                aria-current={settings ? 'page' : undefined}
+                disabled={busy || pending}
+                onClick={() => showSettings(true)}
+              >
+                <Settings size={17} />
+                {!collapsed && t('Settings')}
+              </button>
               <div className="app-nav-footer" role="status" title={connection}>
-                <span
-                  className="status-dot"
-                  data-state={busy || catalog.data?.busy ? 'busy' : error ? 'offline' : 'online'}
-                />
+                <span className="status-dot" data-state={catalog.tone} />
                 <span className={collapsed ? 'sr-only' : undefined}>{connection}</span>
               </div>
             </>
           )}
         </Sidebar>
-        {author ? (
-          <Author
-            key={draft.id}
-            task={task}
-            draft={draft}
-            update={(next) =>
-              setDrafts((current) => current.map((d) => (d.id === next.id ? next : d)))
-            }
-            fresh={fresh}
-            back={back}
-            published={() => {
-              const rest = drafts.slice(1);
-              setDrafts([blank(draft.id), ...rest]);
-              search('');
-              refresh();
-            }}
+        {settings && (
+          <Preferences
+            {...catalog.setup}
+            checked={catalog.checked}
+            access={catalog.access}
+            onAccess={catalog.onAccess}
+            back={() => showSettings(false)}
           />
-        ) : custom ? (
-          <RunCustom
-            supported={!!catalog.data?.repairSupported}
-            onFix={(failed, files) =>
-              open({
-                ...blank(++serial.current),
-                title: t('Fix with AI') + ' · ' + custom.name,
-                repair: { failed, files, card: custom },
-              })
-            }
-            task={task}
-            card={custom}
-            back={back}
-          />
-        ) : active ? (
-          <Report
-            card={active}
-            savedFolder={catalog.data?.folders?.[active.project] ?? ''}
-            mode={methods[active.project] ?? 'files'}
-            onMode={(mode) => remember({ ...methods, [active.project]: mode })}
-            back={back}
-          />
-        ) : (
-          <main className="app-main">
-            <div className="app-heading">
-              <h2>{t('Workflows')}</h2>
-              {!error && catalog.data?.accountSupported && (
-                <Account disabled={busy || pending || !!catalog.data.busy} />
-              )}
-            </div>
-            {error ? (
-              <div className="empty">
-                <Unplug />
-                <h3>{t('Connection unavailable')}</h3>
-                <p role="alert">{message(error)}</p>
-                <p>
-                  {t(
-                    'Choose the installation file first. Then open ChatGPT account to enable AI authoring.',
-                  )}
-                </p>
-                <div className="desktop-buttons">
-                  <Button disabled={busy} onClick={() => configure.mutate()}>
-                    {t('Configure connection')}
-                  </Button>
-                  <Button tone="primary" disabled={busy} onClick={refresh}>
-                    {t('Retry')}
-                  </Button>
-                </div>
-              </div>
+        )}
+        <div className="workspace-content" hidden={settings}>
+          {author ? (
+            <Author
+              key={draft.id}
+              task={task}
+              draft={draft}
+              update={(next) =>
+                setDrafts((current) => current.map((d) => (d.id === next.id ? next : d)))
+              }
+              fresh={fresh}
+              back={back}
+              published={() => {
+                const rest = drafts.slice(1);
+                setDrafts([blank(draft.id), ...rest]);
+                search('');
+                refresh();
+              }}
+            />
+          ) : custom ? (
+            <RunCustom
+              restored={() => {
+                back();
+                refresh();
+              }}
+              supported={!!catalog.data?.repairSupported}
+              onFix={(failed, files) =>
+                open({
+                  ...blank(++serial.current),
+                  title: t('Fix with AI') + ' · ' + custom.name,
+                  repair: { failed, files, card: custom },
+                })
+              }
+              task={task}
+              card={custom}
+              back={back}
+            />
+          ) : active ? (
+            <Report
+              card={active}
+              observe={catalog.observe}
+              onFolder={(name) =>
+                client.setQueryData<Reply>(
+                  ['catalog'],
+                  (current) =>
+                    current
+                      ? { ...current, folders: { ...current.folders, [active.project]: name } }
+                      : current,
+                  { updatedAt: catalog.checked },
+                )
+              }
+              savedFolder={catalog.data?.folders?.[active.project] ?? ''}
+              mode={methods[active.project] ?? 'files'}
+              onMode={(mode) => remember({ ...methods, [active.project]: mode })}
+              back={back}
+            />
+          ) : !catalog.data?.catalog || error ? (
+            !catalog.data && busy ? (
+              <main className="app-main" role="status">
+                {t('Connecting…')}
+              </main>
             ) : (
-              <>
-                <div className="catalog-tools">
-                  <label className="search">
-                    <Search size={17} />
-                    <input
-                      aria-label={t('Search workflows')}
-                      type="search"
-                      placeholder={t('Search workflows')}
-                      value={query}
-                      onChange={(e) => search(e.target.value)}
-                    />
-                  </label>
-                  <div className="catalog-actions">
-                    <span className="hint">{countLabel(count, 'workflow')}</span>
-                    <Button
-                      disabled={busy}
-                      aria-label={t('Refresh workflows')}
-                      title={t('Refresh workflows')}
-                      className="button-icon"
-                      onClick={refresh}
-                    >
-                      <RefreshCw size={17} className={busy ? 'spinner' : ''} />
-                    </Button>
-                    {enabled && (
-                      <Button tone="primary" disabled={pending || busy} onClick={fresh}>
-                        {t('New workflow')}
-                      </Button>
-                    )}
-                  </div>
-                </div>
-                {catalog.data?.busy && (
-                  <p role="status">{t('Another workflow is running. Refresh when it finishes.')}</p>
-                )}
-                <Feedback task={task} />
-                {editing && (
-                  <WorkflowEditor
-                    workflow={editing}
-                    onClose={() => edit(undefined)}
-                    onSave={(w) =>
-                      task.run(
-                        {
-                          kind: 'edit',
-                          id: w.id,
-                          details: {
-                            name: w.name,
-                            description: w.description,
-                            icon: w.icon!,
-                            iconColor: w.iconColor!,
-                          },
-                        },
-                        refresh,
-                      )
-                    }
+              <Setup {...catalog.setup} />
+            )
+          ) : (
+            <main className="app-main">
+              <div className="app-heading">
+                <h2>{t('Workflows')}</h2>
+                {catalog.data.accountSupported && (
+                  <Account
+                    onAccess={catalog.onAccess}
+                    disabled={busy || pending || !!catalog.data.busy}
                   />
                 )}
-                <div className="catalog">
-                  {cards.map((card) => (
-                    <article key={card.project} className="workflow saved-workflow">
-                      <WorkflowIcon workflow={presentation(card)} />
-                      <div className="workflow-description">
-                        <div className="workflow-name">
-                          <h3>{card.name}</h3>
-                          <span className="tag">{card.source ?? t('Server')}</span>
-                        </div>
-                        <p>{card.description}</p>
-                        <small>
-                          Excel + Word → Word{card.version && <span> · v{card.version}</span>}
-                        </small>
-                      </div>
-                      <Button
-                        aria-label={t('Edit') + ' ' + card.name}
-                        disabled={pending || busy}
-                        onClick={() => edit(presentation(card))}
-                      >
-                        <Pencil size={16} />
-                      </Button>
-                      <Button
-                        disabled={busy || pending || catalog.data?.busy}
-                        aria-label={t('Run') + ' ' + card.name}
-                        onClick={() => select(card)}
-                      >
-                        {t('Run')} <ChevronRight size={16} />
-                      </Button>
-                    </article>
-                  ))}
-                  {saved.map((c) => (
-                    <article className="workflow saved-workflow" key={c.id}>
-                      <WorkflowIcon workflow={presentation(c)} />
-                      <div className="workflow-description">
-                        <div className="workflow-name">
-                          <h3>{c.name}</h3>
-                          <span className="tag">{t('Published')}</span>
-                        </div>
-                        <p>{c.description ?? c.conditions}</p>
-                        <small>
-                          {countLabel(c.inputs.length, 'input')} →{' '}
-                          {countLabel(c.outputs.length, 'output')} · v{c.version}
-                        </small>
-                      </div>
-                      <Button
-                        aria-label={t('Edit') + ' ' + c.name}
-                        disabled={pending || busy}
-                        onClick={() => edit(presentation(c))}
-                      >
-                        <Pencil size={16} />
-                      </Button>
-                      <Button
-                        disabled={busy || pending || catalog.data?.busy}
-                        aria-label={t('Run') + ' ' + c.name}
-                        onClick={() => {
-                          task.reset();
-                          choose(c);
-                        }}
-                      >
-                        {t('Run')} <ChevronRight size={16} />
-                      </Button>
-                    </article>
-                  ))}
+              </div>
+              {catalog.prompt && <AccountPrompt dismiss={catalog.dismiss} />}
+              <div className="catalog-tools">
+                <label className="search">
+                  <Search size={17} />
+                  <input
+                    aria-label={t('Search workflows')}
+                    type="search"
+                    placeholder={t('Search workflows')}
+                    value={query}
+                    onChange={(e) => search(e.target.value)}
+                  />
+                </label>
+                <div className="catalog-actions">
+                  <span className="hint">{countLabel(count, 'workflow')}</span>
+                  <Button
+                    disabled={busy}
+                    aria-label={t('Refresh workflows')}
+                    title={t('Refresh workflows')}
+                    className="button-icon"
+                    onClick={refresh}
+                  >
+                    <RefreshCw size={17} className={busy ? 'spinner' : ''} />
+                  </Button>
+                  {enabled && (
+                    <Button tone="primary" disabled={pending || busy} onClick={fresh}>
+                      {t('New workflow')}
+                    </Button>
+                  )}
                 </div>
-                {!count &&
-                  (busy ? (
-                    <p role="status">{t('Loading workflows…')}</p>
-                  ) : (
-                    <div className="empty" role="status">
-                      <FolderOpen size={24} />
-                      <h3>
-                        {query.trim() ? t('No matching workflows') : t('No workflows available.')}
-                      </h3>
-                      {query.trim() && (
-                        <>
-                          <p>{t('Try a different search.')}</p>
-                          <Button onClick={() => search('')}>{t('Clear search')}</Button>
-                        </>
-                      )}
+              </div>
+              {catalog.data?.busy && (
+                <p role="status">{t('Another workflow is running. Refresh when it finishes.')}</p>
+              )}
+              <Feedback task={task} />
+              {editing && (
+                <WorkflowEditor
+                  workflow={editing}
+                  onClose={() => edit(undefined)}
+                  onSave={(w) =>
+                    task.run(
+                      {
+                        kind: 'edit',
+                        id: w.id,
+                        details: {
+                          name: w.name,
+                          description: w.description,
+                          icon: w.icon!,
+                          iconColor: w.iconColor!,
+                        },
+                      },
+                      refresh,
+                    )
+                  }
+                />
+              )}
+              <div className="catalog">
+                {cards.map((card) => (
+                  <article key={card.project} className="workflow saved-workflow">
+                    <WorkflowIcon workflow={presentation(card)} />
+                    <div className="workflow-description">
+                      <div className="workflow-name">
+                        <h3>{card.name}</h3>
+                        <span className="tag">{card.source ?? t('Server')}</span>
+                      </div>
+                      <p>{card.description}</p>
+                      <small>
+                        Excel + Word → Word{card.version && <span> · v{card.version}</span>}
+                      </small>
                     </div>
-                  ))}
-              </>
-            )}
-          </main>
-        )}
+                    <Button
+                      aria-label={t('Edit') + ' ' + card.name}
+                      disabled={pending || busy}
+                      onClick={() => edit(presentation(card))}
+                    >
+                      <Pencil size={16} />
+                    </Button>
+                    <Button
+                      disabled={busy || pending || catalog.data?.busy}
+                      aria-label={t('Run') + ' ' + card.name}
+                      onClick={() => select(card)}
+                    >
+                      {t('Run')} <ChevronRight size={16} />
+                    </Button>
+                  </article>
+                ))}
+                {saved.map((c) => (
+                  <article className="workflow saved-workflow" key={c.id}>
+                    <WorkflowIcon workflow={presentation(c)} />
+                    <div className="workflow-description">
+                      <div className="workflow-name">
+                        <h3>{c.name}</h3>
+                        <span className="tag">{t('Published')}</span>
+                      </div>
+                      <p>{c.description ?? c.conditions}</p>
+                      <small>
+                        {countLabel(c.inputs.length, 'input')} →{' '}
+                        {countLabel(c.outputs.length, 'output')} · v{c.version}
+                      </small>
+                    </div>
+                    <Button
+                      aria-label={t('Edit') + ' ' + c.name}
+                      title={catalog.data?.metadataSupported ? undefined : t('Update required')}
+                      disabled={pending || busy || !catalog.data?.metadataSupported}
+                      onClick={() => edit(presentation(c))}
+                    >
+                      <Pencil size={16} />
+                    </Button>
+                    <Button
+                      disabled={busy || pending || catalog.data?.busy}
+                      aria-label={t('Run') + ' ' + c.name}
+                      onClick={() => {
+                        task.reset();
+                        choose(c);
+                      }}
+                    >
+                      {t('Run')} <ChevronRight size={16} />
+                    </Button>
+                  </article>
+                ))}
+              </div>
+              {!count &&
+                (busy ? (
+                  <p role="status">{t('Loading workflows…')}</p>
+                ) : (
+                  <div className="empty" role="status">
+                    <FolderOpen size={24} />
+                    <h3>
+                      {query.trim() ? t('No matching workflows') : t('No workflows available.')}
+                    </h3>
+                    {query.trim() && (
+                      <>
+                        <p>{t('Try a different search.')}</p>
+                        <Button onClick={() => search('')}>{t('Clear search')}</Button>
+                      </>
+                    )}
+                  </div>
+                ))}
+            </main>
+          )}
+        </div>
       </div>
       <footer className="app-footer">
         <span>AI Inspect · v{__APP_VERSION__}</span>

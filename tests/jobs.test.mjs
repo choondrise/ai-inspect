@@ -123,7 +123,10 @@ test('signed out authoring gives a specific error without starting another job',
   const { jobs } = runner((path) =>
     path.endsWith('/start') ? {} : { id, state: 'failed', failure: 'LoginRequired' },
   );
-  await assert.rejects(jobs.submit(turn), /Sign in to ChatGPT/);
+  await assert.rejects(jobs.submit(turn), {
+    message: /Sign in to ChatGPT/,
+    account: { state: 'signedOut' },
+  });
   assert.equal(jobs.status.stage, 'idle');
 });
 test('stopped, corrupt and expired downloads leave no files and allow download-only retry', async (t) => {

@@ -9,7 +9,16 @@ type Action = 'start' | 'poll' | 'cancel' | 'check';
 function request(session: string, action: Action) {
   return window.inspect.workflow({ operation: { kind: 'account', session, action } });
 }
-export function Account({ disabled }: { disabled: boolean }) {
+export type AccountAccess = 'unknown' | 'ready' | 'failed' | 'signedOut';
+export function Account({
+  disabled,
+  onAccess,
+  settings = false,
+}: {
+  disabled: boolean;
+  onAccess: (next: AccountAccess) => void;
+  settings?: boolean;
+}) {
   const { t } = useLanguage();
   const id = useId();
   const [session, show] = useState('');
@@ -20,6 +29,14 @@ export function Account({ disabled }: { disabled: boolean }) {
       request(session, action),
     onSuccess(reply, { action }) {
       const next = reply.account;
+      if (next?.state !== 'waiting')
+        onAccess(
+          next?.state === 'ready'
+            ? 'ready'
+            : next?.state === 'signedOut' || next?.state === 'cancelled'
+              ? 'signedOut'
+              : 'failed',
+        );
       if (action === 'cancel' && next?.state === 'cancelled') {
         show('');
         set(undefined);
@@ -28,7 +45,10 @@ export function Account({ disabled }: { disabled: boolean }) {
       if (next?.state === 'waiting') set((old) => ({ ...old, ...next }));
       else set(next ?? { state: 'failed' });
     },
-    onError: () => set({ state: 'failed' }),
+    onError: () => {
+      onAccess('failed');
+      set({ state: 'failed' });
+    },
   });
   const waiting = account?.state === 'waiting';
   useEffect(() => {
@@ -55,7 +75,7 @@ export function Account({ disabled }: { disabled: boolean }) {
   return (
     <>
       <Button disabled={disabled} onClick={() => check('check')}>
-        {t('ChatGPT account')}
+        {settings ? t('Check account') : t('ChatGPT account')}
       </Button>
       {session && (
         <AppDialog label={id} onClose={close}>
@@ -84,7 +104,9 @@ export function Account({ disabled }: { disabled: boolean }) {
                 t('Sign-in expired. Try again.')
               ) : state === 'unavailable' ? (
                 t('Could not verify access to the required model. Contact the installer.')
-              ) : state === 'signedOut' ? null : (
+              ) : state === 'signedOut' ? (
+                t('Signed out')
+              ) : (
                 t('Could not verify sign-in. Check the connection and try again.')
               )}
             </div>

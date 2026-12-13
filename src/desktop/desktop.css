@@ -30,6 +30,17 @@
 .desktop .app-nav svg {
   flex-shrink: 0;
 }
+@container (min-width: 44.01rem) {
+  .desktop .settings-nav {
+    margin-top: auto;
+  }
+  .desktop .app-nav-footer {
+    margin-top: 0;
+  }
+  .desktop .app-nav > :not(.draft-list) {
+    flex-shrink: 0;
+  }
+}
 .desktop .app-nav-footer {
   padding-inline: 0;
   justify-content: center;
@@ -179,4 +190,92 @@
 .desktop .author-heading p.repair-help {
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.workspace-content:not([hidden]) {
+  display: contents;
+}
+.desktop .setup-page {
+  display: grid;
+  align-items: safe center;
+  justify-items: center;
+}
+.setup-panel {
+  width: min(100%, 32rem);
+  display: grid;
+  justify-items: start;
+  gap: var(--s4);
+}
+.preference-icon {
+  display: grid;
+  place-items: center;
+  width: var(--control);
+  height: var(--control);
+  background: var(--selected);
+  color: var(--accent);
+  border-radius: var(--radius);
+}
+.desktop :is(.setup-panel, .preferences) h1 {
+  font-size: var(--heading);
+  margin: 0;
+}
+.desktop :is(.setup-panel, .preferences) h2 {
+  font-size: var(--base);
+  margin: 0 0 var(--s1);
+}
+.desktop :is(.setup-panel, .preferences) :is(p, small):not([role='alert']) {
+  color: var(--muted);
+  font-size: var(--small);
+  line-height: 1.55;
+}
+.preferences > section,
+.setup-steps {
+  width: 100%;
+  border: 1px solid var(--line);
+  padding: var(--s5);
+  border-radius: var(--radius);
+}
+.setup-steps,
+.desktop .app-main.preferences {
+  display: grid;
+  align-content: start;
+  gap: var(--s4);
+}
+.desktop .app-main.preferences {
+  max-width: 58rem;
+  justify-items: start;
+}
+.preference-row,
+.setup-steps > div,
+.account-prompt {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.preference-row {
+  flex-wrap: wrap;
+}
+.setup-steps > div {
+  align-items: start;
+}
+:is(.preference-row, .setup-steps > div, .account-prompt) > svg {
+  flex: none;
+  color: var(--accent);
+  width: var(--s5);
+}
+.preference-row > div:first-of-type,
+.account-prompt > p {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.preferences section > p {
+  margin-top: var(--s3);
+}
+.account-prompt {
+  background: var(--subtle);
+  padding: var(--s2) var(--s4);
+  border-radius: var(--radius);
+  font-size: var(--small);
+  margin-bottom: var(--s4);
 }

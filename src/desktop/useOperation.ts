@@ -2,9 +2,10 @@ import { useLanguage } from '../shared/language';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { Operation } from './workflow';
 import type { Reply } from './contract';
-export function useOperation() {
+export function useOperation(observe: (reply: Reply) => void) {
   const { t } = useLanguage();
   const task = useMutation({
+    onSuccess: observe,
     mutationFn: (operation: Operation) => window.inspect.workflow({ operation }),
     gcTime: 0,
   });

@@ -1,7 +1,9 @@
+import { SETTINGS_LABELS } from './settingsLabels';
 import { FEATURE_LABELS } from './featureLabels';
 
 export const LABELS = {
   ...FEATURE_LABELS,
+  ...SETTINGS_LABELS,
   'Could not update the language of system dialogs.':
     'Promjena jezika dijaloških okvira nije uspjela.',
   checking: 'provjera',

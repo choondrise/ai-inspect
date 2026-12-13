@@ -17,6 +17,7 @@ export function RunCustom({
   card,
   task,
   back,
+  restored,
   supported,
   onFix,
 }: {
@@ -25,6 +26,7 @@ export function RunCustom({
   card: SavedCard;
   task: Task;
   back: () => void;
+  restored: () => void;
 }) {
   const { t, message } = useLanguage();
   const [confirm, ask] = useState(false);
@@ -127,7 +129,7 @@ export function RunCustom({
                   tone="primary"
                   onClick={() => {
                     ask(false);
-                    task.run({ kind: 'rollback', id: card.id, version: card.version }, back);
+                    task.run({ kind: 'rollback', id: card.id, version: card.version }, restored);
                   }}
                 >
                   {t('Restore previous version')}

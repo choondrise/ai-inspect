@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
-import { Api, Problem, digest, limits, health } from './network';
+import { Api, Problem, digest, ConnectionProblem, requireLimits, requireServer } from './network';
 import { readSelected, type LocalFile } from './files';
 import { filename } from '../src/desktop/workflow';
 import type { Project, Status } from '../src/desktop/contract';
@@ -44,6 +44,13 @@ async function readInput(
     }
   return digest(file.bytes);
 }
+export class LoginRequired extends Problem {
+  readonly account = { state: 'signedOut' } as const;
+
+  constructor() {
+    super('Sign in to ChatGPT on the server to use authoring. Saved workflows remain available.');
+  }
+}
 export class FailedRun extends Problem {
   constructor(readonly id: string) {
     super('Workflow failed. Check the files or start a repair.');
@@ -67,10 +74,6 @@ const failures = new Map([
   ['IsolationCheckUnavailable', isolationFailure],
   ['WorkerOom', 'The isolated worker ran out of memory.'],
 
-  [
-    'LoginRequired',
-    'Sign in to ChatGPT on the server to use authoring. Saved workflows remain available.',
-  ],
   [
     'RequiredModelUnavailable',
     'The required Codex model is unavailable for this account. Check server access.',
@@ -136,7 +139,7 @@ export class Jobs {
     signal: AbortSignal,
   ) {
     const { script, inputs: files } = start;
-    const caps = limits.parse(await this.api.call('/capabilities', { signal }));
+    const caps = requireLimits(await this.api.call('/capabilities', { signal }));
     if (start.project && !caps.inspectionWorkflows.some((card) => card.project === start.project))
       throw new Problem('Refresh workflows. This project is unavailable.');
     const total = files.reduce((sum, x) => sum + x.file.size, 0);
@@ -215,8 +218,9 @@ export class Jobs {
   }
   async submit(start: Start) {
     return this.operation('checking', async (signal) => {
-      const server = health.parse(await this.api.call('/health', { signal }));
-      if (server.activeJob || server.signingIn) throw new Problem('Another workflow is running.');
+      const server = requireServer(await this.api.call('/health', { signal }));
+      if (server.activeJob || server.signingIn)
+        throw new ConnectionProblem('busy', server.revision);
       const requestKey = randomUUID();
       let id: string | undefined,
         started = false;
@@ -287,6 +291,8 @@ export class Jobs {
             started = false;
             throw new Problem('The job did not start. Refresh workflows.');
           }
+          if (current.state === 'failed' && current.failure === 'LoginRequired')
+            throw new LoginRequired();
           if (current.state === 'failed' && current.failure === 'SavedWorkflowFailed')
             throw new FailedRun(id);
           if (current.state !== 'running')

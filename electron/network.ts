@@ -3,8 +3,22 @@ import { checkServerIdentity } from 'node:tls';
 import { X509Certificate, createHash } from 'node:crypto';
 import { z } from 'zod';
 import { savedCard } from '../src/desktop/workflow';
-import { card } from '../src/desktop/contract';
+import { card, type Reply } from '../src/desktop/contract';
 export class Problem extends Error {}
+export class OfflineProblem extends Problem {}
+const connectionErrors = {
+  maintenance: 'The server is undergoing maintenance. Try again later.',
+  incompatible: 'The server needs an update or its report worker is unavailable.',
+  busy: 'Another workflow is running.',
+};
+export class ConnectionProblem extends Problem {
+  constructor(
+    readonly connection: keyof typeof connectionErrors,
+    readonly revision?: string,
+  ) {
+    super(connectionErrors[connection]);
+  }
+}
 export const credentials = z.strictObject({
   endpoint: z.url({ protocol: /^https$/ }).refine((value) => new URL(value).origin === value),
   certificate: z.string().max(16384).startsWith('-----BEGIN CERTIFICATE-----'),
@@ -13,10 +27,12 @@ export const credentials = z.strictObject({
 export type Credentials = z.infer<typeof credentials>;
 export const digest = (data: Buffer | string) => createHash('sha256').update(data).digest('hex');
 export const limits = z.object({
-  accountVersion: z.number().optional(),
-  repairVersion: z.number().optional(),
-  trialVersion: z.number().optional(),
-  savedWorkflowVersion: z.number().optional(),
+  accountVersion: z.int().nonnegative().optional(),
+  repairVersion: z.int().nonnegative().optional(),
+  trialVersion: z.int().nonnegative().optional(),
+  aiWorkflowVersion: z.int().nonnegative().optional(),
+  savedWorkflowVersion: z.int().nonnegative().optional(),
+  workflowMetadataVersion: z.int().nonnegative().optional(),
   uploadVersion: z.literal(2),
   inspectionReportVersion: z.literal(1),
   inspectionWorkflows: z
@@ -30,6 +46,14 @@ export const health = z.object({
   status: z.literal('ok'),
   activeJob: z.uuid().nullable(),
   signingIn: z.boolean().optional(),
+  maintenance: z.boolean().optional(),
+  // Older servers omit this field or report a development build. Never display arbitrary text.
+  revision: z
+    .string()
+    .regex(/^[a-f0-9]{7,40}$/)
+    .transform((id) => id.slice(0, 12))
+    .optional()
+    .catch(undefined),
 });
 type Options = {
   put?: boolean;
@@ -63,7 +87,7 @@ export class Api {
           checkServerIdentity: (host, peer) =>
             peer.fingerprint256 === this.pin
               ? checkServerIdentity(host, peer)
-              : new Problem('Server certificate changed. Contact the installer.'),
+              : new OfflineProblem('Server certificate changed. Contact the installer.'),
           headers: {
             Authorization: 'Bearer ' + this.config.token,
             ...(bytes
@@ -79,16 +103,17 @@ export class Api {
       );
       req.on('error', reject);
       req.setTimeout(30000, () =>
-        req.destroy(new Problem('Server timeout. Check the connection.')),
+        req.destroy(new OfflineProblem('Server timeout. Check the connection.')),
       );
       req.end(bytes);
     });
     const code = response.statusCode ?? 500;
     if (code < 200 || code >= 300) {
       response.destroy();
+      if (code === 401)
+        throw new OfflineProblem('Authentication required. Check the installation settings.');
       throw new Problem(
         new Map([
-          [401, 'Authentication required. Check the installation settings.'],
           [409, 'Server busy or request changed. Refresh workflows.'],
           [410, 'This result has expired.'],
           [413, 'These files exceed the server limit.'],
@@ -110,23 +135,42 @@ export class Api {
     return JSON.parse(Buffer.concat(chunks).toString()) as unknown;
   }
   async catalog() {
-    const state = health.parse(await this.call('/health'));
-    const caps = limits.safeParse(await this.call('/capabilities'));
-    if (!caps.success)
-      throw new Problem('The server needs an update or its report worker is unavailable.');
-    const authoring = caps.data.trialVersion === 1;
-    const custom = authoring
-      ? z
-          .array(savedCard)
-          .parse(await this.call('/workflows?view=desktop', { max: 8 * 1024 * 1024 }))
-      : [];
-    return {
-      catalog: caps.data.inspectionWorkflows,
-      busy: state.activeJob !== null || !!state.signingIn,
-      accountSupported: caps.data.accountVersion === 1,
-      repairSupported: caps.data.repairVersion === 1,
-      authoring,
-      custom,
-    };
+    return { ...(await readCatalog(this)), endpoint: this.config.endpoint };
   }
+}
+
+export function requireServer(value: unknown) {
+  const state = health.safeParse(value);
+  if (!state.success) throw new ConnectionProblem('incompatible');
+  const { maintenance, revision } = state.data;
+  if (maintenance) throw new ConnectionProblem('maintenance', revision);
+  return state.data;
+}
+export function requireLimits(value: unknown, revision?: string) {
+  const caps = limits.safeParse(value);
+  if (!caps.success) throw new ConnectionProblem('incompatible', revision);
+  return caps.data;
+}
+
+export async function readCatalog(api: Pick<Api, 'call'>) {
+  const { activeJob, signingIn, revision } = requireServer(await api.call('/health'));
+  const features = requireLimits(await api.call('/capabilities'), revision);
+  const saved = features.savedWorkflowVersion === 1;
+  const authoring = saved && features.trialVersion === 1 && features.aiWorkflowVersion === 1;
+  const custom = z
+    .array(savedCard)
+    .safeParse(saved ? await api.call('/workflows?view=desktop', { max: 8 * 1024 * 1024 }) : []);
+  if (!custom.success) throw new ConnectionProblem('incompatible', revision);
+  const busy = activeJob !== null || !!signingIn;
+  return {
+    connection: busy ? 'busy' : 'online',
+    ...(revision && { revision }),
+    catalog: features.inspectionWorkflows,
+    busy,
+    accountSupported: features.accountVersion === 1,
+    repairSupported: authoring && features.repairVersion === 1,
+    metadataSupported: saved && features.workflowMetadataVersion === 1,
+    authoring,
+    custom: custom.data,
+  } satisfies Reply;
 }

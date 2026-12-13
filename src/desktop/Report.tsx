@@ -38,12 +38,16 @@ function today() {
 export function Report({
   card,
   savedFolder,
+  onFolder,
+  observe,
   mode,
   onMode,
   back,
 }: {
   card: Card;
   savedFolder: string;
+  observe: (reply: Reply) => void;
+  onFolder: (name: string) => void;
   mode: Mode;
   onMode: (mode: Mode) => void;
   back: () => void;
@@ -76,10 +80,14 @@ export function Report({
     onMutate: () => setError(''),
     onError: () => setError('Operation failed.'),
     onSuccess: (r) => {
+      observe(r);
       if (r.error) setError(r.error);
       if (r.output) setResult(r.output);
       if (r.saved) setSaved(true);
-      if (r.folder) setFolder(r.folder);
+      if (r.folder) {
+        setFolder(r.folder);
+        onFolder(r.folder);
+      }
       if (r.files) replace(r.folder || r.error ? r.files : { ...files, ...r.files });
     },
   });
