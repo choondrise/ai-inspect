@@ -1,26 +1,58 @@
 .desktop {
   height: 100dvh;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  container-type: inline-size;
   background: var(--white);
 }
-.desktop header,
-.desktop footer,
-.desktop-buttons {
+.desktop-buttons,
+.report-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--s3);
 }
-.desktop header {
-  background: var(--subtle);
-  padding: var(--s2) var(--s6);
-  border-bottom: 1px solid var(--line);
-  min-height: var(--control);
+.desktop-buttons {
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }
-.desktop header span {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: var(--small);
+.desktop-buttons p {
+  flex-basis: 100%;
+}
+.desktop .app-nav button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.desktop .app-nav svg {
+  flex-shrink: 0;
+}
+.desktop .app-nav-footer {
+  padding-inline: 0;
+  justify-content: center;
+}
+.desktop .status-dot[data-state='online'] {
+  background: #65dbac;
+}
+.desktop .status-dot[data-state='offline'] {
+  background: #ff9898;
+}
+.desktop .status-dot[data-state='busy'] {
+  background: #ffd085;
+}
+.desktop .search:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.desktop .search input:focus-visible {
+  outline: none;
+}
+.desktop .result-tools {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin-bottom: var(--s3);
+}
+.desktop .file-result div {
+  min-width: 0;
 }
 .desktop .empty .desktop-buttons {
   justify-content: center;
@@ -30,11 +62,13 @@
   margin-inline: auto;
 }
 .desktop-report {
+  min-width: 0;
+  min-height: 0;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
 }
 .desktop-report .app-heading {
-  margin-top: var(--s4);
+  margin-block: var(--s2) var(--s4);
 }
 .desktop-report fieldset {
   margin: 0;
@@ -43,12 +77,13 @@
   min-width: 0;
 }
 .desktop-report section {
+  grid-template-columns: minmax(0, 1fr);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: var(--s4);
   margin-bottom: var(--s4);
   display: grid;
-  gap: var(--s4);
+  gap: var(--s3);
   justify-items: start;
 }
 .desktop-field {
@@ -66,7 +101,7 @@
 }
 .desktop-field input {
   padding: var(--s2);
-  width: 14rem;
+  width: min(100%, 14rem);
   min-height: var(--control);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-sm);
@@ -77,11 +112,24 @@
 .desktop [aria-invalid='true'] {
   border: 2px solid var(--error);
 }
-.desktop footer {
+.report-actions {
   border-top: 1px solid var(--line);
-  padding: var(--s4) var(--s6);
+  padding: var(--s3) var(--s6);
   justify-content: flex-end;
 }
-.desktop footer p {
+.report-actions p {
   margin-right: auto;
+}
+
+.desktop-report .app-main {
+  padding-block: var(--s3);
+}
+.desktop-report section:last-child {
+  margin-bottom: 0;
+}
+.desktop .workflow-name,
+.desktop .tag,
+.desktop .result-tools {
+  overflow-wrap: anywhere;
+  max-width: 100%;
 }

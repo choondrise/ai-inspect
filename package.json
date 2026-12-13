@@ -11,7 +11,7 @@
     "smoke": "node scripts/smoke-review.mjs",
     "format:check": "prettier --check src scripts tests docs README.md AGENTS.md package.json *.mjs .dependency-cruiser.cjs electron",
     "boundaries": "depcruise --config .dependency-cruiser.cjs src",
-    "test": "node --import tsx --experimental-test-isolation=none --experimental-test-coverage --test-coverage-include='src/features/workflows/*' --test-coverage-lines=70 --test tests/*.test.mjs",
+    "test": "node --import tsx --experimental-test-isolation=none --experimental-test-coverage --test-coverage-include=src/features/workflows/* --test-coverage-lines=70 --test tests/*.test.mjs",
     "fast": "npm run format:check && npm run typecheck && npm run lint && npm run boundaries && npm test",
     "journeys": "node scripts/journeys.mjs",
     "slow": "npm run build && npm run smoke && npm run journeys",
@@ -19,6 +19,7 @@
     "policy": "node scripts/policy.mjs",
     "desktop:build": "npm run typecheck && node scripts/build-desktop.mjs",
     "desktop": "npm run desktop:build && electron .",
+    "desktop:practice": "node scripts/smoke-practice.mjs",
     "desktop:smoke": "node scripts/smoke-desktop.mjs",
     "windows:test-build": "npm run desktop:build && node scripts/package-windows.mjs"
   },

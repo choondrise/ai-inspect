@@ -1,5 +1,5 @@
 import { build } from 'esbuild';
-import { writeFile, copyFile, mkdir } from 'node:fs/promises';
+import { readFile, writeFile, copyFile, mkdir } from 'node:fs/promises';
 const dir = 'dist/desktop';
 await mkdir(dir, { recursive: true });
 await build({
@@ -16,6 +16,9 @@ const result = await build({
   entryPoints: ['src/desktop/app.tsx'],
   bundle: true,
   platform: 'browser',
+  define: {
+    __APP_VERSION__: JSON.stringify(JSON.parse(await readFile('package.json', 'utf8')).version),
+  },
   format: 'esm',
   target: 'es2022',
   jsx: 'automatic',

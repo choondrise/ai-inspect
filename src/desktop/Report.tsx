@@ -1,8 +1,16 @@
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, ArrowRight, Download, FolderOpen } from 'lucide-react';
+import {
+  CalendarDays,
+  Check,
+  Files,
+  ArrowLeft,
+  ArrowRight,
+  Download,
+  FolderOpen,
+} from 'lucide-react';
 import { Button, Segmented } from '../shared/ui';
 import { FileTypeIcon } from '../features/workflows/FileTypeIcon';
 import { runForm, type Card, type Selections, type Reply, type Role } from './contract';
@@ -26,22 +34,25 @@ function today() {
 }
 export function Report({
   card,
+  savedFolder,
   mode,
   onMode,
   back,
 }: {
   card: Card;
+  savedFolder: string;
   mode: Mode;
   onMode: (mode: Mode) => void;
   back: () => void;
 }) {
   const { project } = card;
   const [files, setFiles] = useState<Selections>({});
-  const [folder, setFolder] = useState('');
+  const [folder, setFolder] = useState(savedFolder);
   const [result, setResult] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const {
+    control,
     register,
     handleSubmit,
     setValue,
@@ -50,6 +61,7 @@ export function Report({
     resolver: zodResolver(runForm),
     defaultValues: { workbook: '', previous: '', date: today() },
   });
+  const reportDate = useWatch({ control, name: 'date' });
   function replace(selected: Selections) {
     setFiles(selected);
     for (const role of ['workbook', 'previous'] as const)
@@ -79,7 +91,7 @@ export function Report({
   function change(next: Mode) {
     if (next === mode) return;
     replace({});
-    setFolder('');
+
     setError('');
     onMode(next);
   }
@@ -99,12 +111,24 @@ export function Report({
       }}
     >
       <div className="app-main">
-        <Button tone="quiet" disabled={busy} onClick={back}>
-          <ArrowLeft size={16} /> Workflows
+        <Button
+          tone="quiet"
+          disabled={busy}
+          onClick={
+            result
+              ? () => {
+                  setResult('');
+                  setSaved(false);
+                  setError('');
+                }
+              : back
+          }
+        >
+          <ArrowLeft size={16} /> {result ? 'Run setup' : 'Back to workflows'}
         </Button>
         <div className="app-heading">
           <div>
-            <h2>{card.name}</h2>
+            <h2>{result ? 'Report result' : card.name}</h2>
             <p>
               {result
                 ? 'Open the saved document in Word and review it before use.'
@@ -113,18 +137,32 @@ export function Report({
           </div>
         </div>
         {result ? (
-          <article className="workflow">
-            <FileTypeIcon filename={result} large />
-            <strong>{result}</strong>
-            <Button disabled={busy} onClick={() => action.mutate(() => window.inspect.save({}))}>
-              <Download size={16} />
-              Save
-            </Button>
-          </article>
+          <>
+            <div className="result-tools">
+              <span className="tag">
+                <Check size={14} /> Files ready
+              </span>
+              <strong>{card.name}</strong>
+            </div>
+            <article className="file-result">
+              <FileTypeIcon filename={result} large />
+              <div>
+                <h3>{result}</h3>
+                <p>Word file</p>
+              </div>
+              <Button disabled={busy} onClick={() => action.mutate(() => window.inspect.save({}))}>
+                <Download size={16} />
+                Save
+              </Button>
+            </article>
+          </>
         ) : (
           <fieldset disabled={busy}>
             <section>
-              <h3>Input files</h3>
+              <div className="section-title">
+                <Files size={18} />
+                <h3>Input files</h3>
+              </div>
               <Segmented
                 label="Input method"
                 options={[
@@ -160,6 +198,10 @@ export function Report({
                     Choose folder
                   </Button>
                   <span>{folder}</span>
+                  <p className="hint">
+                    Find latest files suggests the most recently modified workbook and Word
+                    template. You can replace either file.
+                  </p>
                 </div>
               )}
               {(['workbook', 'previous'] as const).map((role) => {
@@ -169,6 +211,7 @@ export function Report({
                     <strong>{labels[role]}</strong>
                     <Button
                       aria-label={labels[role]}
+                      aria-description={file?.name}
                       aria-invalid={!!errors[role]}
                       onClick={() => choose(role)}
                     >
@@ -181,22 +224,32 @@ export function Report({
                         ? file.name + ' · ' + new Date(file.modified).toLocaleString()
                         : 'Select a file'}
                     </Button>
+
                     {errors[role] && <span role="alert">Choose the {labels[role]}.</span>}
                   </div>
                 );
               })}
             </section>
             <section>
+              <div className="section-title">
+                <CalendarDays size={18} />
+                <h3>Run details</h3>
+              </div>
               <label className="desktop-field">
                 <strong>Report date</strong>
-                <input type="date" aria-invalid={!!errors.date} {...register('date')} />
+                <input
+                  type="date"
+                  aria-description={reportDate}
+                  aria-invalid={!!errors.date}
+                  {...register('date')}
+                />
               </label>
               {errors.date && <span role="alert">Choose a valid date.</span>}
             </section>
           </fieldset>
         )}
       </div>
-      <footer>
+      <div className="report-actions">
         {error && <p role="alert">{error}</p>}
         {saved && !error && <span role="status">Document saved.</span>}
         {status && status.stage !== 'idle' ? (
@@ -220,7 +273,7 @@ export function Report({
             Back to workflows
           </Button>
         )}
-      </footer>
+      </div>
     </form>
   );
 }

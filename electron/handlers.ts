@@ -1,5 +1,5 @@
-import { dialog, type BrowserWindow } from 'electron';
-import { basename } from 'node:path';
+import { app, dialog, type BrowserWindow } from 'electron';
+import { basename, join } from 'node:path';
 import { readFile, lstat } from 'node:fs/promises';
 import { z } from 'zod';
 import { Choices, extension, inspectFile } from './files';
@@ -87,8 +87,15 @@ export class Desktop {
     if (!this.api || !this.reports || !this.settings)
       throw new Problem('Select the installation file provided by your administrator.');
     switch (cmd.action) {
-      case 'catalog':
-        return this.api.catalog();
+      case 'catalog': {
+        const response = await this.api.catalog();
+        const folders: NonNullable<Reply['folders']> = {};
+        for (const { project } of response.catalog) {
+          const path = this.settings.folders[project];
+          if (path) folders[project] = basename(path) || 'Selected folder';
+        }
+        return { ...response, folders };
+      }
       case 'file': {
         const name = cmd.role === 'workbook' ? 'Excel workbook' : 'Word template';
         const path = (
@@ -128,7 +135,7 @@ export class Desktop {
         if (!this.reports.filename) throw new Problem('No result ready.');
         const chosen = await dialog.showSaveDialog(this.win, {
           title: 'Save report as a new document',
-          defaultPath: this.reports.filename,
+          defaultPath: join(app.getPath('documents'), basename(this.reports.filename)),
           filters: [{ name: 'Word document', extensions: ['docx'] }],
         });
         if (!chosen.filePath) return {};

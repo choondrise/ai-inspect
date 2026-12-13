@@ -11,6 +11,8 @@ export const runForm = z.strictObject({
 export const card = z.strictObject({
   project,
   name: z.string().min(1).max(80),
+  source: z.string().trim().min(1).max(80).optional(),
+  version: z.string().trim().min(1).max(32).optional(),
   description: z.string().min(1).max(2000),
 });
 export type Card = z.infer<typeof card>;
@@ -37,6 +39,7 @@ export type Reply = {
   busy?: boolean;
   files?: Selections;
   folder?: string;
+  folders?: Partial<Record<Project, string>>;
   status?: Status;
   output?: string;
   saved?: boolean;
