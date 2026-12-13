@@ -29,6 +29,9 @@ export function Author({
   const [prepared, setup] = useState<{ card: SavedCard; source: Execution }>();
   const { messages, answers, attachments } = draft;
   const last = answers[messages.length - 1];
+  const examples = Object.values(answers)
+    .reverse()
+    .find((a) => a.outputs.length && !a.candidate);
   function send(text: string) {
     const sent = [...messages, { role: 'You' as const, text, attachments }];
     const next = { ...draft, messages: sent, attachments: [], draftMessage: '' };
@@ -42,6 +45,7 @@ export function Author({
       },
       (r) => {
         const answer = r.execution!;
+        if (answer.candidate && examples) setup({ card: answer.candidate, source: examples });
         update({
           ...next,
           answers: { ...answers, [sent.length]: answer },
@@ -90,9 +94,19 @@ export function Author({
             }
             onClick={() =>
               last &&
-              task.run({ kind: 'prepare', id: last.id }, (r) => {
-                if (r.execution?.candidate) setup({ card: r.execution.candidate, source: last });
-              })
+              (last.candidate
+                ? setup({ card: last.candidate, source: examples ?? last })
+                : task.run({ kind: 'prepare', id: last.id }, (r) => {
+                    const reply = r.execution;
+                    if (reply?.question)
+                      update({
+                        ...draft,
+                        answers: { ...answers, [messages.length]: reply },
+                        messages: [...messages, { role: 'Assistant', text: reply.summary }],
+                      });
+                    if (r.execution?.candidate)
+                      setup({ card: r.execution.candidate, source: last });
+                  }))
             }
           >
             <FlaskConical size={17} /> Set up trial <ArrowRight size={16} />

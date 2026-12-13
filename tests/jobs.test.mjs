@@ -157,3 +157,23 @@ test('stopped, corrupt and expired downloads leave no files and allow download-o
     false,
   );
 });
+test('bounded server errors distinguish repeated failures and resources without displaying raw messages', async () => {
+  for (const [failure, expected] of [
+    ['RepeatedCandidate', /same failing solution/],
+    ['HostMemoryReserve', /memory/],
+    ['CommandTimeout', /time limit/],
+    ['RequiredModelUnavailable', /model/],
+    ['unknown', /could not complete/],
+  ]) {
+    const { jobs, calls } = runner((path) =>
+      path.endsWith('/start')
+        ? {}
+        : { id, state: 'failed', failure, failureMessage: 'do not expose this' },
+    );
+    await assert.rejects(
+      jobs.submit(turn),
+      (error) => expected.test(error.message) && !error.message.includes('expose'),
+    );
+    assert.equal(calls.filter((p) => p.endsWith('/start')).length, 1);
+  }
+});

@@ -18,7 +18,13 @@ const candidate = z.object({
   conditions: definition.shape.conditions,
   plan: z.object({ outputs: definition.shape.outputs }),
 });
-type Turn = { files: string[]; context: string; question?: string };
+type Turn = {
+  files: string[];
+  context: string;
+  question?: string;
+  preparing?: string;
+  prepared?: boolean;
+};
 export class Workflows {
   private docs: Documents;
   private results = new Map<string, Result>();
@@ -44,6 +50,20 @@ export class Workflows {
       summary: job.validation?.summary ?? 'Files ready',
     };
   }
+  private prepared(job: Result, source: string): Execution {
+    const parsed = candidate.parse(job.workflowCandidate);
+    const card = {
+      id: job.id,
+      version: 1,
+      name: 'Trial setup',
+      definitionHash: digest(JSON.stringify(job.workflowCandidate)),
+      inputs: parsed.inputs,
+      conditions: parsed.conditions,
+      outputs: parsed.plan.outputs,
+    };
+    this.candidates.set(job.id, { card, source });
+    return { ...this.finish(job), candidate: card };
+  }
   private async chat(op: Extract<Operation, { kind: 'chat' }>) {
     const prior = op.parent ? this.turns.get(op.parent) : undefined;
     if (op.parent && !prior) throw new Problem('Start a new chat.');
@@ -55,7 +75,7 @@ export class Workflows {
     const job = await this.jobs.submit(
       parent && prior?.question && !op.files.length
         ? { reply: parent, questionId: prior.question, answer: op.text }
-        : parent && prior?.files.length && !prior.question && !op.files.length
+        : parent && prior?.files.length && !prior.prepared && !prior.question && !op.files.length
           ? { parent, parentResultHash: this.result(parent).resultHash, message: op.text }
           : {
               inputs: this.docs.inputs(files),
@@ -65,16 +85,22 @@ export class Workflows {
               }),
             },
     );
+    const source = op.files.length ? undefined : prior?.preparing;
     if ('question' in job) {
       this.turns.set(job.id, {
         files,
         context: context + '\nAssistant: ' + job.question.question,
         question: job.question.id,
+        ...(source ? { preparing: source } : {}),
       });
       return { id: job.id, outputs: [], summary: job.question.question, question: job.question.id };
     }
-    const execution = this.finish(job);
-    this.turns.set(job.id, { files, context: context + '\nAssistant: ' + execution.summary });
+    const execution = source ? this.prepared(job, source) : this.finish(job);
+    this.turns.set(job.id, {
+      files,
+      prepared: !!source,
+      context: context + '\nAssistant: ' + execution.summary,
+    });
     return execution;
   }
   async suggest(id: string, hash: string, path: string) {
@@ -117,20 +143,24 @@ export class Workflows {
         if (!this.turns.has(op.id) || !this.result(op.id).outputs.length)
           throw new Problem('Generate examples first.');
         const job = await this.jobs.submit({ prepare: op.id });
-        if ('question' in job)
-          throw new Problem('Refine the instructions in chat before trying again.');
-        const parsed = candidate.parse(job.workflowCandidate);
-        const card = {
-          id: job.id,
-          version: 1,
-          name: 'Trial setup',
-          definitionHash: digest(JSON.stringify(job.workflowCandidate)),
-          inputs: parsed.inputs,
-          conditions: parsed.conditions,
-          outputs: parsed.plan.outputs,
-        };
-        this.candidates.set(job.id, { card, source: op.id });
-        return { execution: { ...this.finish(job), candidate: card } };
+        if ('question' in job) {
+          const prior = this.turns.get(op.id)!;
+          this.turns.set(job.id, {
+            ...prior,
+            preparing: op.id,
+            question: job.question.id,
+            context: prior.context + '\nAssistant: ' + job.question.question,
+          });
+          return {
+            execution: {
+              id: job.id,
+              outputs: [],
+              summary: job.question.question,
+              question: job.question.id,
+            },
+          };
+        }
+        return { execution: this.prepared(job, op.id) };
       }
       case 'trial': {
         const candidate = this.candidates.get(op.id);

@@ -49,6 +49,39 @@ type Start =
   | { prepare: string }
   | { reply: string; questionId: string; answer: string }
   | { parent: string; parentResultHash: string; message: string };
+const failures = new Map([
+  [
+    'LoginRequired',
+    'Sign in to ChatGPT on the server to use authoring. Saved workflows remain available.',
+  ],
+  [
+    'RequiredModelUnavailable',
+    'The required Codex model is unavailable for this account. Check server access.',
+  ],
+  ['ModelCatalogUnavailable', 'The server could not verify Codex access. Try again later.'],
+  ['ModelCatalogChanged', 'Codex access changed. Check the connected account before retrying.'],
+  [
+    'RepeatedCandidate',
+    'Preparation stopped because the same failing solution was proposed twice. Refine the workflow in chat.',
+  ],
+  [
+    'WorkflowPreparationFailed',
+    'The draft failed its checks after three attempts. Review the inputs and refine the workflow in chat.',
+  ],
+  ['HostMemoryReserve', 'The server needs more available memory. Try again later.'],
+  ['HostReserveLost', 'Processing stopped to protect the server’s memory reserve.'],
+  ['CommandTimeout', 'The document operation exceeded its time limit.'],
+  ['MemoryError', 'The document operation exceeded its memory limit.'],
+  ['PermissionError', 'The operation requested access outside its allowed scope.'],
+  [
+    'ServiceRestartedNoAutomaticRetry',
+    'The server restarted. The task was interrupted and was not resubmitted.',
+  ],
+  [
+    'SavedWorkflowFailed',
+    'A workflow check failed. Review the input files and workflow requirements.',
+  ],
+]);
 const unknownStatus =
   'Server status unknown. Refresh workflows and check the job before running again.';
 export function verifyResult(data: unknown) {
@@ -234,11 +267,10 @@ export class Jobs {
             throw new Problem(
               current.state === 'cancelled'
                 ? 'Run cancelled.'
-                : current.failure === 'LoginRequired'
-                  ? 'Sign in to ChatGPT on the server to use authoring. Saved workflows remain available.'
-                  : 'project' in start
-                    ? 'Report failed. Check the workbook, template and project.'
-                    : 'The server could not complete this task. Check the inputs and server account.',
+                : (failures.get(current.failure ?? '') ??
+                    ('project' in start
+                      ? 'Report failed. Check the workbook, template and project.'
+                      : 'The server could not complete this task. Check the inputs and server account.')),
             );
           await delay(attempt < 10 ? 500 : 1500, undefined, { signal });
         }
