@@ -163,6 +163,10 @@ test('bounded server errors distinguish repeated failures and resources without 
     ['HostMemoryReserve', /memory/],
     ['CommandTimeout', /time limit/],
     ['RequiredModelUnavailable', /model/],
+    ['BuiltinBypassProbeFailed', /isolation/],
+    ['CanaryChanged', /isolation/],
+    ['IsolationCheckUnavailable', /isolation/],
+    ['WorkerOom', /memory/],
     ['unknown', /could not complete/],
   ]) {
     const { jobs, calls } = runner((path) =>

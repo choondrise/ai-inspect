@@ -49,7 +49,14 @@ type Start =
   | { prepare: string }
   | { reply: string; questionId: string; answer: string }
   | { parent: string; parentResultHash: string; message: string };
+const isolationFailure =
+  'The server could not confirm document isolation. Processing stopped. Contact the server operator.';
 const failures = new Map([
+  ['BuiltinBypassProbeFailed', isolationFailure],
+  ['CanaryChanged', isolationFailure],
+  ['IsolationCheckUnavailable', isolationFailure],
+  ['WorkerOom', 'The isolated worker ran out of memory.'],
+
   [
     'LoginRequired',
     'Sign in to ChatGPT on the server to use authoring. Saved workflows remain available.',
