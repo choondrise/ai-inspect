@@ -132,6 +132,16 @@ export async function tourJourney(browser, scan) {
         const bounds = await app.evaluate((root, selector) => {
           const target = root.querySelector(selector);
           const rect = target.getBoundingClientRect();
+          const footer = target.closest('.trial-footer');
+          if (footer) {
+            const panel = footer.closest('.app-main-trial');
+            if (
+              Math.abs(
+                footer.getBoundingClientRect().bottom - panel.getBoundingClientRect().bottom,
+              ) > 2
+            )
+              return false;
+          }
           const buttons = Array.from(
             target.matches('button')
               ? [target]

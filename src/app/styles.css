@@ -1388,7 +1388,25 @@ input[aria-invalid='true'],
   margin-top: var(--s2);
   font-size: var(--base);
 }
+.app-main-trial,
+.trial-content,
+.app-main-trial .trial-layout {
+  display: flex;
+  flex-direction: column;
+}
+.app-main-trial > .back {
+  align-self: flex-start;
+}
+.app-main-trial > *,
+.app-main-trial .trial-layout > * {
+  flex-shrink: 0;
+}
+.trial-content,
+.app-main-trial .trial-layout {
+  flex: 1 0 auto;
+}
 .trial-footer {
+  margin-block-start: auto;
   position: sticky;
   inset-block-end: 0;
   background: var(--white);

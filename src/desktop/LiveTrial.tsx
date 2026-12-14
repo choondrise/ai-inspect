@@ -157,7 +157,7 @@ export function LiveTrial({
       ) : (
         <>
           {task.kind !== 'pick' && <Feedback task={task} />}
-          <div inert={task.pending}>
+          <div className="trial-content" inert={task.pending}>
             {result && review && configuration ? (
               <Trial
                 configuration={configuration}
