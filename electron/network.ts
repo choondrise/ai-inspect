@@ -40,6 +40,8 @@ export const limits = z.object({
     .max(2)
     .refine((items) => new Set(items.map((x) => x.project)).size === items.length),
   availableInputBytes: z.int().nonnegative(),
+  availableReportInputBytes: z.int().nonnegative().optional(),
+  maxInputBytes: z.int().positive().optional(),
   chunkBytes: z.int().min(1).max(4194304),
 });
 export const health = z.object({

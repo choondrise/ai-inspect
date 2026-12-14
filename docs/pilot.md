@@ -34,7 +34,7 @@ The owner installs the Windows client personally and configures one dedicated se
 - Support clarification turns, attachments, stopping, file-free replies and downloadable examples. The assistant may define additional run fields including text, numbers, dates, choices and booleans. Validate field definitions and submitted values against the workflow contract.
 - Prepare the script, outputs and checks only on Set up trial. Isolate generated code. Trial comparisons and published runs must be deterministic and independent of AI availability. Keep existing reference pairing, single-example publication and explicit critical mismatch override. One example cannot prove generalization.
 - On publication retain the approved test inputs, paired expected outputs and checks with the workflow version for regression tests. Retain the approved examples separately from temporary run files. Keep them on the client's server and out of Git. Do not retain the whole conversation as a test fixture.
-- Expire temporary generated results after 24 hours. Closing the app discards unfinished chats and unsaved edits. Do not offer recovery at next launch. Explicit Save changes updates presentation metadata. Publish persists approved automation and examples. Verify server cleanup separately from clearing the UI.
+- Expire routine results after 24 hours and unpublished trials after 48 hours. Follow the [storage policy](desktop.md#storage-and-downloads). Closing the app discards unfinished chats and unsaved edits. Do not offer recovery at next launch. Explicit Save changes updates presentation metadata. Publish persists approved automation and examples. Verify server cleanup separately from clearing the UI.
 
 ## Server integration findings
 

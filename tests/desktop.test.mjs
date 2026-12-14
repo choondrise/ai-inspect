@@ -79,6 +79,8 @@ test('catalog rejects unsupported and ambiguous contracts', () => {
   for (const patch of [
     { uploadVersion: 1 },
     { chunkBytes: 0 },
+    { availableReportInputBytes: -1 },
+    { maxInputBytes: 0 },
     { inspectionWorkflows: Array(2).fill(caps.inspectionWorkflows[0]) },
   ]) {
     assert.equal(limits.safeParse({ ...caps, ...patch }).success, false);
@@ -295,4 +297,36 @@ test('maintenance during a report stops before checking or reserving any upload'
   });
   assert.deepEqual(calls, ['/health']);
   assert.equal(reports.status.stage, 'idle');
+});
+
+test('capacity pressure allows a single reservation for cleanup, never an unreserved upload', async (t) => {
+  const inputs = await files(t);
+  for (const [extra, expected, reservations] of [
+    [{ availableInputBytes: 0 }, /Insufficient server capacity/, 0],
+    [{ availableReportInputBytes: 0 }, /Insufficient server capacity/, 0],
+    [{ availableReportInputBytes: 0, maxInputBytes: 1 }, /exceed the server limit/, 0],
+    [
+      { availableInputBytes: 0, availableReportInputBytes: 0, maxInputBytes: 100 },
+      /working space/,
+      1,
+    ],
+  ]) {
+    const seen = [];
+    const reports = new Reports({
+      call: async (path) => {
+        seen.push(path);
+        if (path === '/health') return { status: 'ok', activeJob: null };
+        if (path === '/capabilities') return { ...caps, ...extra };
+        if (path === '/v2/uploads/cancel') return {};
+        if (path === '/v2/uploads') throw new Error('The server is out of working space.');
+        throw new Error('Unexpected request');
+      },
+    });
+    await assert.rejects(reports.run('WE_KR', '2026-11-27', inputs), expected);
+    assert.equal(seen.filter((path) => path === '/v2/uploads').length, reservations);
+    assert.equal(
+      seen.some((path) => path.includes('/files/') || path.endsWith('/start')),
+      false,
+    );
+  }
 });

@@ -143,7 +143,16 @@ export class Jobs {
     if (start.project && !caps.inspectionWorkflows.some((card) => card.project === start.project))
       throw new Problem('Refresh workflows. This project is unavailable.');
     const total = files.reduce((sum, x) => sum + x.file.size, 0);
-    if (total > caps.availableInputBytes)
+    const available = start.project
+      ? (caps.availableReportInputBytes ?? caps.availableInputBytes)
+      : caps.availableInputBytes;
+    // New brokers may reclaim expired files while reserving the manifest.
+    // No document bytes are uploaded until that reservation succeeds.
+    const canReclaim =
+      caps.availableReportInputBytes !== undefined && caps.maxInputBytes !== undefined;
+    if (caps.maxInputBytes !== undefined && total > caps.maxInputBytes)
+      throw new Problem('These files exceed the server limit.');
+    if (total > available && !canReclaim)
       throw new Problem('Insufficient server capacity for the selected files.');
     const inputs = [];
     for (const { file, name } of files)
