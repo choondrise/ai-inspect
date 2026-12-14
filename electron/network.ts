@@ -29,6 +29,7 @@ export const digest = (data: Buffer | string) => createHash('sha256').update(dat
 export const limits = z.object({
   accountVersion: z.int().nonnegative().optional(),
   repairVersion: z.int().nonnegative().optional(),
+  comparisonVersion: z.int().nonnegative().optional(),
   trialVersion: z.int().nonnegative().optional(),
   aiWorkflowVersion: z.int().nonnegative().optional(),
   savedWorkflowVersion: z.int().nonnegative().optional(),
@@ -170,6 +171,7 @@ export async function readCatalog(api: Pick<Api, 'call'>) {
     catalog: features.inspectionWorkflows,
     busy,
     accountSupported: features.accountVersion === 1,
+    comparisonSupported: authoring && features.comparisonVersion === 1,
     repairSupported: authoring && features.repairVersion === 1,
     metadataSupported: saved && features.workflowMetadataVersion === 1,
     authoring,

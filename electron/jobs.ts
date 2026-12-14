@@ -58,7 +58,7 @@ export class FailedRun extends Problem {
 }
 type Start =
   | { repair: string; message: string }
-  | { script: string; inputs: Input[]; project?: Project }
+  | { script: string; inputs: Input[]; project?: Project; requiresComparison?: boolean }
   | { prepare: string; inputIndexes?: number[] | undefined }
   | { reply: string; questionId: string; answer: string }
   | { parent: string; parentResultHash: string; message: string };
@@ -140,6 +140,8 @@ export class Jobs {
   ) {
     const { script, inputs: files } = start;
     const caps = requireLimits(await this.api.call('/capabilities', { signal }));
+    if (start.requiresComparison && caps.comparisonVersion !== 1)
+      throw new Problem('Comparison unavailable. Refresh workflows.');
     if (start.project && !caps.inspectionWorkflows.some((card) => card.project === start.project))
       throw new Problem('Refresh workflows. This project is unavailable.');
     const total = files.reduce((sum, x) => sum + x.file.size, 0);

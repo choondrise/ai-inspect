@@ -206,6 +206,7 @@ test('connection information includes a safe revision and no arbitrary server da
     busy: false,
     accountSupported: false,
     repairSupported: false,
+    comparisonSupported: false,
     metadataSupported: false,
     authoring: false,
     custom: [],
@@ -329,4 +330,23 @@ test('capacity pressure allows a single reservation for cleanup, never an unrese
       false,
     );
   }
+});
+
+test('comparison controls require an authoring server with the supported comparison version', async () => {
+  const caps = {
+    trialVersion: 1,
+    savedWorkflowVersion: 1,
+    aiWorkflowVersion: 1,
+    comparisonVersion: 1,
+  };
+  assert.equal((await catalogFixture({}, caps).load()).comparisonSupported, true);
+  for (const patch of [
+    { comparisonVersion: undefined },
+    { comparisonVersion: 2 },
+    { trialVersion: 0 },
+  ])
+    assert.equal(
+      (await catalogFixture({}, { ...caps, ...patch }).load()).comparisonSupported,
+      false,
+    );
 });

@@ -1,4 +1,5 @@
 import type { BrowserWindow } from 'electron';
+import { confirmsRules, sameRules, selectedRules } from '../src/desktop/comparison';
 import { z } from 'zod';
 import {
   definition,
@@ -15,6 +16,7 @@ import { FailedRun, type Result } from './jobs';
 import { Documents } from './documents';
 
 const candidate = z.object({
+  comparison: definition.shape.comparison,
   inputs: definition.shape.inputs,
   conditions: definition.shape.conditions,
   plan: z.object({ outputs: definition.shape.outputs }),
@@ -60,6 +62,7 @@ export class Workflows {
       version: 1,
       name: 'Trial setup',
       definitionHash: digest(JSON.stringify(job.workflowCandidate)),
+      comparison: parsed.comparison,
       inputs: parsed.inputs,
       conditions: parsed.conditions,
       outputs: parsed.plan.outputs,
@@ -199,6 +202,12 @@ export class Workflows {
         const candidate = this.candidates.get(op.id);
         if (!candidate) throw new Problem('Set up trial first.');
         const { card, source } = candidate;
+        const rules = selectedRules(card.outputs, op.comparison);
+        if (
+          !sameRules(rules, op.comparison ?? []) ||
+          (rules.length && this.turns.get(source)?.repair)
+        )
+          throw new Problem('Comparison unavailable. Refresh workflows.');
         const inputs = this.docs.inputs(op.files, card.inputs);
         const references = await this.docs.references(
           op.references,
@@ -208,10 +217,15 @@ export class Workflows {
         const script = JSON.stringify({
           kind: 'saved-workflow-trial-v1',
           candidate: card.id,
+          ...(rules.length ? { comparison: rules } : {}),
           definitionHash: card.definitionHash,
           references: references.map((r) => r.name),
         });
-        const job = await this.jobs.submit({ script, inputs: [...inputs, ...references] });
+        const job = await this.jobs.submit({
+          script,
+          inputs: [...inputs, ...references],
+          requiresComparison: !!rules.length,
+        });
         if ('question' in job) throw new Problem('Unexpected clarification.');
         const checked = review.parse(await api.call('/jobs/' + job.id + '/review-workflow'));
         if (
@@ -219,6 +233,7 @@ export class Workflows {
           job.outputs.length !== card.outputs.length ||
           checked.pairs.some(
             (pair, i) =>
+              !confirmsRules(pair, rules) ||
               pair.output !== card.outputs[i] ||
               pair.reference !== references[i]?.name ||
               !job.outputs.some((output) => output.name === pair.output),

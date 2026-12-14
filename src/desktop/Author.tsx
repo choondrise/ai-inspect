@@ -12,6 +12,7 @@ import type { Repair } from './contract';
 export type Conversation = Draft & { repair?: Repair; answers: Record<number, Execution> };
 export const blank = (id: number): Conversation => ({ ...newDraft(id), answers: {} });
 export function Author({
+  comparisonSupported,
   draft,
   signIn,
   update,
@@ -20,6 +21,7 @@ export function Author({
   published,
   back,
 }: {
+  comparisonSupported: boolean;
   draft: Conversation;
   signIn: ReactNode;
   update: (d: Conversation) => void;
@@ -78,6 +80,7 @@ export function Author({
   if (prepared || (last && task.kind === 'prepare'))
     return (
       <LiveTrial
+        comparisonSupported={comparisonSupported}
         repair={draft.repair}
         task={task}
         card={prepared?.card}

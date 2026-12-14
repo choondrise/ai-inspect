@@ -1,3 +1,4 @@
+import { comparison, evidence } from './comparison';
 import { z } from 'zod';
 import { workflowDetails } from '../features/workflows/model';
 export const filename = z
@@ -9,6 +10,7 @@ const slot = z.object({ name: filename, original: z.string().max(255).optional()
 export const definition = z.object({
   inputs: z.array(slot).min(1).max(128),
   outputs: z.array(filename).min(1).max(64),
+  comparison: comparison.optional(),
   conditions: z.string().max(6000),
 });
 export const savedCard = definition.extend({
@@ -24,7 +26,7 @@ export type SavedCard = z.infer<typeof savedCard>;
 export const review = z.object({
   reviewHash: z.hash('sha256'),
   pairs: z
-    .array(z.object({ output: filename, reference: filename, match: z.boolean() }))
+    .array(evidence.extend({ output: filename, reference: filename }))
     .min(1)
     .max(64),
 });
@@ -97,6 +99,7 @@ export const operation = z.discriminatedUnion('kind', [
     kind: z.literal('trial'),
     id: z.uuid(),
     files: ids,
+    comparison: comparison.optional(),
     references: z.array(z.uuid().nullable()).max(64),
   }),
   z.strictObject({ kind: z.literal('publish'), id: z.uuid(), ...publishForm.shape }),

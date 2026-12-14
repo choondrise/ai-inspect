@@ -230,3 +230,15 @@ test('failed jobs only surface the known repair diagnostic and job handle', asyn
     (error) => error.id === id && !error.message.includes('private'),
   );
 });
+
+test('a server downgrade blocks content comparison before reservation', async () => {
+  const { jobs, calls } = runner(() => {
+    throw Error('unexpected upload');
+  });
+  await assert.rejects(
+    jobs.submit({ ...turn, requiresComparison: true }),
+    /Comparison unavailable/,
+  );
+  assert.equal(calls.includes('/jobs'), false);
+  assert.equal(calls.includes('/v2/uploads'), false);
+});

@@ -55,6 +55,7 @@ export type Reply = {
   metadataSupported?: boolean;
   account?: z.infer<typeof accountState>;
   accountSupported?: boolean;
+  comparisonSupported?: boolean;
   repairSupported?: boolean;
   failedRun?: string;
   error?: string;

@@ -1,7 +1,9 @@
+import { COMPARISON_LABELS } from './comparisonLabels';
 import { SETTINGS_LABELS } from './settingsLabels';
 import { FEATURE_LABELS } from './featureLabels';
 
 export const LABELS = {
+  ...COMPARISON_LABELS,
   ...FEATURE_LABELS,
   'Workflow inputs': 'Ulazne datoteke tijeka rada',
   'Select only the files needed on every run. Uncheck finished examples and add them as references in trial setup.':

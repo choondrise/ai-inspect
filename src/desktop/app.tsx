@@ -150,6 +150,7 @@ function DesktopApp() {
         <div className="workspace-content" hidden={settings}>
           {author ? (
             <Author
+              comparisonSupported={!!catalog.data?.comparisonSupported}
               key={draft.id}
               task={task}
               signIn={

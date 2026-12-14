@@ -133,6 +133,8 @@ const messages = new Map<string, string>(
       'Osvježite popis postupaka. Ovaj projekt nije dostupan.',
     'Insufficient server capacity for the selected files.':
       'Poslužitelj nema dovoljno kapaciteta za odabrane datoteke.',
+    'Comparison unavailable. Refresh workflows.':
+      'Usporedba nije dostupna. Osvježite popis postupaka.',
     'File contents changed. Reselect inputs.':
       'Sadržaj datoteke se promijenio. Ponovno odaberite ulazne datoteke.',
     'Run cancelled.': 'Pokretanje je otkazano.',

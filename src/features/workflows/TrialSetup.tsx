@@ -2,7 +2,7 @@ import { exampleMatches } from './exampleMatches';
 import { useLanguage } from '../../shared/language';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowDownToLine, FlaskConical, Paperclip, X } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -68,6 +68,7 @@ function TrialFileList({
 }
 
 export function TrialSetup({
+  comparisonControls,
   fixedHint,
   initial,
   pick,
@@ -82,6 +83,7 @@ export function TrialSetup({
   onRun,
   onReturn,
 }: {
+  comparisonControls?: ReactNode;
   checks: Check[];
   pick?: (add: (files: TrialFile[]) => void) => void;
   roles?: readonly { name: string; original?: string | undefined }[];
@@ -405,15 +407,17 @@ export function TrialSetup({
           ))}
         </ul>
       </section>
-      <p className="hint">
-        {pick
-          ? t(
-              'Comparison checks exact file bytes. Formatting and timestamps can cause differences.',
-            )
-          : locale === 'hr'
-            ? 'Usporedba je u ovom prikazu simulirana.'
-            : 'This demo simulates the comparison.'}
-      </p>
+      {comparisonControls ?? (
+        <p className="hint">
+          {pick
+            ? t(
+                'Comparison checks exact file bytes. Formatting and timestamps can cause differences.',
+              )
+            : locale === 'hr'
+              ? 'Usporedba je u ovom prikazu simulirana.'
+              : 'This demo simulates the comparison.'}
+        </p>
+      )}
       <div className="form-actions trial-footer">
         <div className="form-actions">
           <Button onClick={onReturn}>{t('Back to authoring')}</Button>

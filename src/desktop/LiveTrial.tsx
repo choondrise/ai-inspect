@@ -1,3 +1,6 @@
+import { TrialComparison } from './TrialComparison';
+import { availableRules, selectedRules, type Rule } from './comparison';
+import { comparisonDetail } from './comparisonText';
 import { useLanguage } from '../shared/language';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -59,6 +62,7 @@ function PublishName({
   );
 }
 export function LiveTrial({
+  comparisonSupported,
   repair,
   task,
   card,
@@ -67,6 +71,7 @@ export function LiveTrial({
   published,
   catalog,
 }: {
+  comparisonSupported: boolean;
   repair?: import('./contract').Repair | undefined;
   task: Task;
   card: SavedCard | undefined;
@@ -75,7 +80,13 @@ export function LiveTrial({
   published: () => void;
   catalog: () => void;
 }) {
-  const { t } = useLanguage();
+  const lang = useLanguage();
+  const { t } = lang;
+  const [chosen, select] = useState<Rule[]>();
+  const eligible = comparisonSupported && !repair && card ? card.outputs : [];
+  const available = availableRules(eligible);
+  const proposal = selectedRules(eligible, card?.comparison);
+  const rules = selectedRules(eligible, chosen ?? proposal);
   const [configuration, configure] = useState<TrialConfiguration | undefined>(() =>
     repair ? { testFiles: repair.files, referenceFiles: [], references: [] } : undefined,
   );
@@ -101,6 +112,7 @@ export function LiveTrial({
     task.run(
       {
         kind: 'trial',
+        ...(rules.length ? { comparison: rules } : {}),
         id: card.id,
         files: values.testFiles.map((f) => String(f.id)),
         references: references.map((r) => (r.fileId === undefined ? null : String(r.fileId))),
@@ -115,9 +127,7 @@ export function LiveTrial({
           label: output,
           critical: true,
           passed: review?.pairs[i]?.match ?? false,
-          detail: review?.pairs[i]?.match
-            ? t('Exact match')
-            : t('Different file bytes. Review the output against its reference.'),
+          detail: comparisonDetail(review?.pairs[i], lang),
         })),
       ]
     : [];
@@ -172,13 +182,27 @@ export function LiveTrial({
                 reviewHint={
                   repair
                     ? t('Repairs require exact matches. Even timestamps can change file bytes.')
-                    : t(
-                        'Exact file comparison includes formatting and timestamps. Review the files before publishing.',
-                      )
+                    : review.pairs.some((pair) => pair.comparison?.length)
+                      ? t(
+                          'Review all files before publishing. Only the listed checks determine each content match.',
+                        )
+                      : t(
+                          'Exact file comparison includes formatting and timestamps. Review the files before publishing.',
+                        )
                 }
               />
             ) : (
               <TrialSetup
+                comparisonControls={
+                  available.length ? (
+                    <TrialComparison
+                      available={available}
+                      value={rules}
+                      proposal={proposal}
+                      change={select}
+                    />
+                  ) : null
+                }
                 fixedHint={
                   repair
                     ? t('The previous trial passed again. Retest the failed files below.')
@@ -189,7 +213,9 @@ export function LiveTrial({
                 checks={[
                   { ...checks[0]!, label: card.conditions },
                   {
-                    label: t('Exact file match for each expected output'),
+                    label: rules.length
+                      ? t('Selected checks must pass for each output')
+                      : t('Exact file match for each expected output'),
                     detail: '',
                     critical: true,
                     passed: false,
