@@ -25,17 +25,56 @@ export function sameRules(a: Rule[], b: Rule[]) {
   return a.length === b.length && a.every((id) => b.includes(id));
 }
 
+const excerpt = z
+  .string()
+  .max(120)
+  .regex(/^[^\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]*$/u)
+  .nullable();
+
 export const evidence = z.object({
   comparison: comparison.optional(),
   match: z.boolean(),
   exact: z.boolean().optional(),
-  differences: z.array(z.string().min(1).max(120)).max(10).optional(),
+  details: z
+    .array(
+      z
+        .strictObject({
+          location: z
+            .string()
+            .min(1)
+            .max(120)
+            .regex(/^[^\p{Cc}\p{Cf}\p{Cs}]*$/u),
+          expected: excerpt,
+          generated: excerpt,
+        })
+        .refine((value) => value.expected !== null || value.generated !== null),
+    )
+    .max(10)
+    .optional(),
+  differences: z
+    .array(
+      z
+        .string()
+        .min(1)
+        .max(120)
+        .regex(/^[^\p{Cc}\p{Cf}\p{Cs}]*$/u),
+    )
+    .max(10)
+    .optional(),
 });
 
 export type Evidence = z.infer<typeof evidence>;
 
 export function confirmsRules(pair: Evidence & { output: string }, requested: Rule[] = []) {
   const rules = selectedRules([pair.output], requested);
+  if (
+    pair.details?.length &&
+    (!rules.length ||
+      pair.match ||
+      new Set(pair.details.map((item) => item.location)).size !== pair.details.length ||
+      pair.details.some((item) => !pair.differences?.includes(item.location)))
+  )
+    return false;
   if (!sameRules(pair.comparison ?? [], rules)) return false;
   if (!rules.length) return pair.exact === undefined || pair.exact === pair.match;
   return (

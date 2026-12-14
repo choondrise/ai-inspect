@@ -206,6 +206,7 @@ test('connection information includes a safe revision and no arbitrary server da
     busy: false,
     accountSupported: false,
     repairSupported: false,
+    trialCasesSupported: false,
     comparisonSupported: false,
     metadataSupported: false,
     deletionSupported: false,
@@ -257,6 +258,7 @@ test('catalog negotiates supported features independently and respects saved-onl
   const features = {
     accountVersion: 1,
     trialVersion: 1,
+    trialCasesVersion: 1,
     aiWorkflowVersion: 1,
     savedWorkflowVersion: 1,
     repairVersion: 1,
@@ -265,13 +267,18 @@ test('catalog negotiates supported features independently and respects saved-onl
   const supported = catalogFixture({}, features);
   const reply = await supported.load();
   assert.ok(
-    reply.authoring && reply.accountSupported && reply.repairSupported && reply.metadataSupported,
+    reply.authoring &&
+      reply.trialCasesSupported &&
+      reply.accountSupported &&
+      reply.repairSupported &&
+      reply.metadataSupported,
   );
   assert.deepEqual(supported.calls, ['/health', '/capabilities', '/workflows?view=desktop']);
   for (const key of ['trialVersion', 'aiWorkflowVersion', 'savedWorkflowVersion']) {
     const fixture = catalogFixture({}, { ...features, [key]: 2 });
     const old = await fixture.load();
     assert.equal(old.authoring, false);
+    assert.equal(old.trialCasesSupported, false);
     assert.equal(old.repairSupported, false);
     assert.equal(old.accountSupported, true);
     assert.equal(fixture.calls.includes('/workflows?view=desktop'), key !== 'savedWorkflowVersion');

@@ -74,13 +74,18 @@ export class Desktop {
       setDialogLanguage(this.win, cmd.locale);
       return {};
     }
-    if (cmd.action === 'status') return { status: this.reports?.status ?? { stage: 'idle' } };
+    if (cmd.action === 'status') {
+      const current = this.reports?.status ?? { stage: 'idle' };
+      const trialCase = this.reports?.trialCase;
+      return { status: trialCase ? { ...current, trialCase } : current };
+    }
     if (cmd.action === 'stop') {
       this.stop();
       return {};
     }
     if (this.pending) return { error: 'Another operation is in progress.' };
     this.pending = true;
+    if (this.reports) this.reports.failedCase = undefined;
     try {
       return await this.handle(cmd);
     } catch (error) {
@@ -105,7 +110,10 @@ export class Desktop {
           ...(endpoint && { endpoint }),
         };
       }
-      return { error: message(error) };
+      return {
+        error: message(error),
+        ...(this.reports?.failedCase !== undefined && { failedCase: this.reports.failedCase }),
+      };
     } finally {
       this.pending = false;
     }

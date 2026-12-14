@@ -5,6 +5,26 @@ import { FEATURE_LABELS } from './featureLabels';
 export const LABELS = {
   ...COMPARISON_LABELS,
   ...FEATURE_LABELS,
+  'This case passed. Review the other cases with mismatches before publishing.':
+    'Ovaj je slučaj prošao provjeru. Prije objave pregledajte ostale slučajeve s razlikama.',
+  'Trial setup changed. Choose your test files again and review the new comparison settings.':
+    'Postavke probe su promijenjene. Ponovno odaberite testne datoteke i provjerite nove postavke usporedbe.',
+  'Test cases': 'Testni slučajevi',
+  'Add test case': 'Dodaj testni slučaj',
+  'Remove case': 'Ukloni slučaj',
+  'Run all cases': 'Pokreni sve slučajeve',
+  Case: 'Slučaj',
+  'cases passed': 'uspješnih slučajeva',
+  Ready: 'Spremno',
+  'Needs files': 'Nedostaju datoteke',
+  'Use different input files for each test case.':
+    'Za svaki testni slučaj odaberite različite ulazne datoteke.',
+  'Multiple test cases unavailable. Refresh workflows.':
+    'Više testnih slučajeva nije dostupno. Osvježite popis postupaka.',
+  'Choose different inputs for each case. The same checks apply to all cases.':
+    'Za svaki slučaj odaberite različite ulaze. Za sve slučajeve vrijede iste provjere.',
+  'Check the highlighted case before running the trial.':
+    'Prije pokretanja probe provjerite označeni slučaj.',
   'Workflow inputs': 'Ulazne datoteke tijeka rada',
   'Select only the files needed on every run. Uncheck finished examples and add them as references in trial setup.':
     'Odaberite samo datoteke potrebne za svako pokretanje. Odznačite gotove primjere i dodajte ih kao reference pri postavljanju probe.',

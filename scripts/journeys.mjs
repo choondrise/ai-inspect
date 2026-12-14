@@ -429,7 +429,29 @@ async function journeys() {
     buffer: Buffer.from('Synthetic'),
   });
   await click('Use examples for unmatched outputs');
-  await click('Generate and compare outputs');
+  await click('Add test case');
+  assert.equal(await role('button', 'Case 2').getAttribute('aria-pressed'), 'true');
+  await click('Case 1');
+  await click('Run all cases');
+  await page.getByText('Choose at least one test file.').waitFor();
+  assert.equal(await role('button', 'Case 2').getAttribute('aria-pressed'), 'true');
+  await page.getByLabel('Trial input files').setInputFiles({
+    name: 'Third.xlsx',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('Another synthetic input'),
+  });
+  await click('Use examples for unmatched outputs');
+  await click('Add test case');
+  await click('Remove case');
+  await click('Case 1');
+  await role('button', 'Remove Second.xlsx').waitFor();
+  assert.equal(await role('button', 'Remove Third.xlsx').count(), 0);
+  await scan(page, 'Multiple test cases');
+  await click('Run all cases');
+  await page.getByText('2 of 2 cases passed', { exact: true }).waitFor();
+  await click('Case 2');
+  await page.getByText('Third.xlsx', { exact: true }).waitFor();
+  await scan(page, 'Review multiple cases');
   await click('Approve and publish workflow');
   await click('View workflow catalog');
   await click('Run Progress review report');

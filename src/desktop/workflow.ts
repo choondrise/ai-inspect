@@ -49,6 +49,10 @@ export const publishForm = z.strictObject({
 export const details = workflowDetails
   .extend({ description: z.string().trim().min(1).max(2000) })
   .strict();
+export const trialInputs = z.strictObject({
+  files: ids.min(1),
+  references: z.array(z.uuid().nullable()).min(1).max(64),
+});
 export const operation = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('account'),
@@ -92,6 +96,7 @@ export const operation = z.discriminatedUnion('kind', [
     ...message.shape,
     files: ids,
     parent: z.uuid().optional(),
+    originalInputs: z.literal(true).optional(),
     repair: z.uuid().optional(),
   }),
   z.strictObject({
@@ -107,9 +112,9 @@ export const operation = z.discriminatedUnion('kind', [
   z.strictObject({
     kind: z.literal('trial'),
     id: z.uuid(),
-    files: ids,
+    ...trialInputs.shape,
     comparison: comparison.optional(),
-    references: z.array(z.uuid().nullable()).max(64),
+    additionalCases: z.array(trialInputs).min(1).max(9).optional(),
   }),
   z.strictObject({ kind: z.literal('publish'), id: z.uuid(), ...publishForm.shape }),
 ]);

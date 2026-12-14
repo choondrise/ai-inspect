@@ -13,7 +13,7 @@ export const ruleName = (id: Rule, { t }: Language) => t(labels[id]);
 export const ruleList = (rules: Rule[], lang: Language) =>
   rules.length ? rules.map((id) => ruleName(id, lang)).join(' · ') : lang.t('Exact file bytes');
 
-function location(value: string, lang: Language) {
+export function location(value: string, lang: Language) {
   if (lang.locale === 'en') return value;
   return value
     .replace('Workbook date system', 'Datumski sustav radne knjige')
@@ -32,7 +32,11 @@ function location(value: string, lang: Language) {
     .replace('identity', 'naziv ili redoslijed')
     .replace('merges', 'spojene ćelije');
 }
-export function comparisonDetail(pair: Evidence | undefined, lang: Language) {
+export function comparisonDetail(
+  pair: Evidence | undefined,
+  lang: Language,
+  includeLocations = true,
+) {
   const { t } = lang;
   if (!pair?.comparison?.length)
     return pair?.match
@@ -43,7 +47,7 @@ export function comparisonDetail(pair: Evidence | undefined, lang: Language) {
     ruleList(pair.comparison, lang),
     pair.exact ? t('Exact match') : t('Different bytes'),
   ];
-  if (pair.differences?.length)
+  if (includeLocations && pair.differences?.length)
     detail.push(
       t('Differences') + ' · ' + pair.differences.map((value) => location(value, lang)).join(', '),
     );

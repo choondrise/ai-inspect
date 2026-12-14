@@ -87,3 +87,29 @@ test('review reports content matches separately from identical bytes and localiz
   assert.match(match, /Different bytes/);
   assert.doesNotMatch(match, /Exact match/);
 });
+
+test('only bounded excerpts tied to failed locations reach the renderer', () => {
+  const item = { location: pair.differences[0], expected: 'A', generated: null };
+  const valid = { ...pair, details: [item] };
+  assert.ok(confirmsRules(valid, pair.comparison));
+  assert.equal(evidence.safeParse(valid).success, true);
+  for (const change of [
+    { generated: 'x'.repeat(121) },
+    { expected: 5 },
+    { command: 'fake' },
+    { generated: '\u202eabc' },
+    { expected: null },
+  ])
+    assert.equal(evidence.safeParse({ ...pair, details: [{ ...item, ...change }] }).success, false);
+  for (const change of [
+    { details: [item, item] },
+    { differences: ['Sheet 1 A2'] },
+    { match: true, differences: [] },
+    { comparison: [] },
+  ])
+    assert.equal(
+      confirmsRules({ ...valid, ...change }, change.comparison ?? pair.comparison),
+      false,
+    );
+  assert.doesNotMatch(comparisonDetail(valid, language('en'), false), /T2 R13/);
+});

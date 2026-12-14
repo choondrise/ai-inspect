@@ -64,10 +64,16 @@ export class FailedRun extends Problem {
 }
 type Start =
   | { repair: string; message: string }
-  | { script: string; inputs: Input[]; project?: Project; requiresComparison?: boolean }
+  | {
+      script: string;
+      inputs: Input[];
+      project?: Project;
+      requiresComparison?: boolean;
+      suite?: { inputCount: number; seen: Set<string> };
+    }
   | { prepare: string; inputIndexes?: number[] | undefined }
   | { reply: string; questionId: string; answer: string }
-  | { parent: string; parentResultHash: string; message: string };
+  | { parent: string; parentResultHash: string; originalInputs?: true; message: string };
 const isolationFailure =
   'The server could not confirm document isolation. Processing stopped. Contact the server operator.';
 const failures = new Map([
@@ -120,6 +126,8 @@ export function verifyResult(data: unknown) {
   return result;
 }
 export class Jobs {
+  trialCase: Status['trialCase'];
+  failedCase: number | undefined;
   status: Status = { stage: 'idle' };
   private controller?: AbortController;
   constructor(readonly api: Api) {}
@@ -146,6 +154,8 @@ export class Jobs {
   ) {
     const { script, inputs: files } = start;
     const caps = requireLimits(await this.api.call('/capabilities', { signal }));
+    if (start.suite && caps.trialCasesVersion !== 1)
+      throw new Problem('Multiple test cases unavailable. Refresh workflows.');
     if (start.requiresComparison && caps.comparisonVersion !== 1)
       throw new Problem('Comparison unavailable. Refresh workflows.');
     if (start.project && !caps.inspectionWorkflows.some((card) => card.project === start.project))
@@ -170,6 +180,16 @@ export class Jobs {
         size: file.size,
         sha256: await readInput(file, signal, caps.chunkBytes),
       });
+    if (start.suite) {
+      // Reuse the verified upload manifest. References cannot turn repeated inputs into a new case.
+      const key = inputs
+        .slice(0, start.suite.inputCount)
+        .map((item) => item.sha256)
+        .join(',');
+      if (start.suite.seen.has(key))
+        throw new Problem('Use different input files for each test case.');
+      start.suite.seen.add(key);
+    }
     const body = { requestKey, script, inputs };
     if (!files.length)
       return identity
@@ -260,6 +280,7 @@ export class Jobs {
               body: {
                 requestKey,
                 parentResultHash: start.parentResultHash,
+                ...(start.originalInputs ? { originalInputs: true } : {}),
                 message: start.message,
               },
               signal,

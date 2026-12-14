@@ -177,7 +177,13 @@ export const emptySetup: Setup = {
   date: '',
 };
 
-export type Check = { label: string; detail: string; passed: boolean; critical: boolean };
+export type Check = {
+  evidence?: import('./comparison').Evidence | undefined;
+  label: string;
+  detail: string;
+  passed: boolean;
+  critical: boolean;
+};
 
 export function trialChecks(issue: boolean, checkTables: boolean): Check[] {
   const checks = [
@@ -189,6 +195,21 @@ export function trialChecks(issue: boolean, checkTables: boolean): Check[] {
     },
     {
       label: 'Source values',
+      ...(issue
+        ? {
+            evidence: {
+              match: false,
+              differences: ['Body / T1 R4 C2 / P1'],
+              details: [
+                {
+                  location: 'Body / T1 R4 C2 / P1',
+                  expected: 'Progress 75%',
+                  generated: 'Progress 50%',
+                },
+              ],
+            },
+          }
+        : {}),
       detail: issue
         ? 'One required progress value differs from the reference.'
         : 'All progress values match the reference.',

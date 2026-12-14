@@ -2,6 +2,7 @@ import { OpenReply } from '../../shared/ActivityPanel';
 import { DemoActivity, runDuration, finishDuration } from './DemoActivity';
 import type { RailSettings, WaitScreen } from '../../shared/railSettings';
 import { exampleConversation } from './simulatedUpdates';
+import { correctionDraft } from './differences';
 import { tourTrial } from './walkthrough';
 import { demoRules, demoProposal } from './demoValidation';
 import { WorkflowRules } from './WorkflowRules';
@@ -28,7 +29,9 @@ import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { BrandLogo } from '../../shared/BrandLogo';
 import { Button } from '../../shared/ui';
 import { AppWindow } from './AppDialog';
-import { Chat, Trial, type Message, type ReplyFiles } from './Authoring';
+import { CaseReview } from './CaseReview';
+import { trialCases } from './trialCases';
+import { Chat, type Message, type ReplyFiles } from './Authoring';
 import { Catalog, type RefreshState } from './Catalog';
 import { newDraft, switchDraft, updateDraft, type Draft } from './drafts';
 import { FileTypeIcon } from './FileTypeIcon';
@@ -448,7 +451,14 @@ function Session({ rail, content, screen, layouts, scenario, onNavigate }: Works
       draftMessage:
         draftMessage ||
         (trial.stage === 'review' && failedTrial
-          ? 'The progress value differs from the reference. Please check the source mapping.'
+          ? correctionDraft(
+              [
+                checks.flatMap((check) =>
+                  check.evidence ? [{ ...check.evidence, output: names[0] ?? check.label }] : [],
+                ),
+              ],
+              locale,
+            )
           : 'Please change the automatic checks so that '),
       chatSession: chatSession + 1,
     });
@@ -479,6 +489,7 @@ function Session({ rail, content, screen, layouts, scenario, onNavigate }: Works
       <DemoActivity {...activityProps} screen="setupWait" onStop={cancelPreparation} />
     ) : trial.stage === 'setup' ? (
       <TrialSetup
+        multiple
         summary={demoRules(hr)}
         comparisonControls={
           availableRules(names).length ? (
@@ -503,14 +514,26 @@ function Session({ rail, content, screen, layouts, scenario, onNavigate }: Works
     ) : trial.stage === 'generating' || trial.stage === 'checking' ? (
       <DemoActivity {...activityProps} screen="reviewWait" onStop={returnToTrialSetup} />
     ) : (
-      <Trial
+      <CaseReview
+        onFix={refineChecks}
         reviewHint={
           hr
             ? 'Simulirane provjere · Prije objave pregledajte datoteke.'
             : 'Simulated checks · Review the files before publishing.'
         }
         configuration={trial.configuration}
-        checks={checks}
+        results={trialCases(trial.configuration).map((_, index) =>
+          index === 0 || !failedTrial
+            ? checks
+            : trialChecks(
+                false,
+                published ? trial.checkTables : choice.includes('word-tables'),
+              ).map((check) => ({
+                ...check,
+                label: demoName(check.label, locale),
+                detail: demoName(check.detail, locale),
+              })),
+        )}
         rules={<WorkflowRules summary={demoRules(hr, checks[0])} />}
         published={published}
         onPublish={publish}

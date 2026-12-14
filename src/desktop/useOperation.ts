@@ -105,6 +105,7 @@ export function useOperation(observe: (reply: Reply) => void) {
     openCompleted: () => release.current?.(),
     loginRequired: task.data?.account?.state === 'signedOut',
     failedRun: task.data?.failedRun,
+    failedCase: task.data?.failedCase,
     pending: task.isPending,
     kind,
     reset: task.reset,

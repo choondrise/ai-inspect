@@ -1,3 +1,7 @@
+import { correctionDraft } from '../features/workflows/differences';
+import type { TrialConfiguration } from '../features/workflows/TrialSetup';
+import type { Rule } from '../features/workflows/comparison';
+import { useLanguage } from '../shared/language';
 import { LiveActivity } from './LiveActivity';
 import { OpenReply } from '../shared/ActivityPanel';
 import { TrialInputs } from './TrialInputs';
@@ -11,9 +15,15 @@ import type { Task } from './useOperation';
 import { LiveTrial } from './LiveTrial';
 
 import type { Repair } from './contract';
-export type Conversation = Draft & { repair?: Repair; answers: Record<number, Execution> };
+export type Conversation = Draft & {
+  correcting?: boolean;
+  retry?: import('./trialRetry').Retry;
+  repair?: Repair;
+  answers: Record<number, Execution>;
+};
 export const blank = (id: number): Conversation => ({ ...newDraft(id), answers: {} });
 export function Author({
+  trialCasesSupported,
   comparisonSupported,
   draft,
   signIn,
@@ -23,6 +33,7 @@ export function Author({
   published,
   back,
 }: {
+  trialCasesSupported: boolean;
   comparisonSupported: boolean;
   draft: Conversation;
   signIn: ReactNode;
@@ -32,6 +43,7 @@ export function Author({
   published: () => void;
   back: () => void;
 }) {
+  const { locale } = useLanguage();
   const [prepared, setup] = useState<{ card: SavedCard; source: Execution }>();
   const { messages, answers, attachments } = draft;
   const last = answers[messages.length - 1];
@@ -58,11 +70,14 @@ export function Author({
   }
   function send(text: string) {
     const sent = [...messages, { role: 'You' as const, text, attachments }];
-    const next = { ...draft, messages: sent, attachments: [], draftMessage: '' };
+    const next = { ...draft, correcting: false, messages: sent, attachments: [], draftMessage: '' };
     update(next);
     task.run(
       {
         kind: 'chat',
+        ...(draft.correcting && !attachments.length && trialCasesSupported && last
+          ? { originalInputs: true as const }
+          : {}),
         text,
         files: attachments.map((f) => f.id),
         ...(last ? { parent: last.id } : draft.repair ? { repair: draft.repair.failed } : {}),
@@ -82,6 +97,25 @@ export function Author({
   if (prepared || (last && task.kind === 'prepare'))
     return (
       <LiveTrial
+        key={prepared?.card.id ?? 'preparing'}
+        retry={draft.retry}
+        fix={(runs: Execution[], configs: TrialConfiguration[], rules: Rule[]) => {
+          if (!prepared || task.pending) return;
+          const prompt = correctionDraft(
+            runs.map((run) => run.review?.pairs ?? []),
+            locale,
+          );
+          task.reset();
+          setup(undefined);
+          update({
+            ...draft,
+            correcting: true,
+            retry: { configs, rules, card: prepared.card },
+            draftMessage: prompt,
+            chatSession: draft.chatSession + 1,
+          });
+        }}
+        trialCasesSupported={trialCasesSupported}
         comparisonSupported={comparisonSupported}
         repair={draft.repair}
         task={task}

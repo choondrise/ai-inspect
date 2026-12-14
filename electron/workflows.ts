@@ -1,9 +1,8 @@
 import type { BrowserWindow } from 'electron';
-import { confirmsRules, sameRules, selectedRules } from '../src/features/workflows/comparison';
+import { runCases, type Approval } from './trialCases';
 import { z } from 'zod';
 import {
   definition,
-  review,
   type Execution,
   type Operation,
   type SavedCard,
@@ -36,7 +35,7 @@ export class Workflows {
   private results = new Map<string, Result>();
   private turns = new Map<string, Turn>();
   private candidates = new Map<string, { card: SavedCard; source: string }>();
-  private reviews = new Map<string, { candidate: string; reviewHash: string }>();
+  private reviews = new Map<string, Approval>();
   constructor(
     win: BrowserWindow,
     private jobs: Reports,
@@ -81,7 +80,11 @@ export class Workflows {
       throw new Problem('Invalid repair request.');
     const repair = !!failed || !!prior?.repair;
     const files = failed ?? [...(prior?.files ?? []), ...op.files];
-    if (files.length > 128 || context.length > 16000)
+    if (op.originalInputs && (!prior || op.files.length || op.repair || prior.question))
+      throw new Problem('Invalid repair request.');
+    const continuation =
+      prior?.files.length && (!prior.prepared || repair) && !prior.question && !op.files.length;
+    if (files.length > 128 || (!continuation && context.length > 16000))
       throw new Problem('This conversation has reached the server limit. Start a new chat.');
     const parent = op.parent;
     const job = await this.jobs.submit(
@@ -89,12 +92,13 @@ export class Workflows {
         ? { repair: op.repair, message: op.text }
         : parent && prior?.question && !op.files.length
           ? { reply: parent, questionId: prior.question, answer: op.text }
-          : parent &&
-              prior?.files.length &&
-              (!prior.prepared || repair) &&
-              !prior.question &&
-              !op.files.length
-            ? { parent, parentResultHash: this.result(parent).resultHash, message: op.text }
+          : parent && continuation
+            ? {
+                parent,
+                parentResultHash: this.result(parent).resultHash,
+                message: op.text,
+                ...(op.originalInputs ? { originalInputs: true as const } : {}),
+              }
             : {
                 inputs: this.docs.inputs(files),
                 script: JSON.stringify({
@@ -224,55 +228,21 @@ export class Workflows {
         const candidate = this.candidates.get(op.id);
         if (!candidate) throw new Problem('Set up trial first.');
         const { card, source } = candidate;
-        const rules = selectedRules(card.outputs, op.comparison);
-        if (
-          !sameRules(rules, op.comparison ?? []) ||
-          (rules.length && this.turns.get(source)?.repair)
-        )
-          throw new Problem('Comparison unavailable. Refresh workflows.');
-        const inputs = this.docs.inputs(op.files, card.inputs);
-        const references = await this.docs.references(
-          op.references,
-          card.outputs,
+        const { completed, approval, status } = await runCases(
+          op,
+          card,
           this.result(source),
+          !!this.turns.get(source)?.repair,
+          this.docs,
+          this.jobs,
         );
-        const script = JSON.stringify({
-          kind: 'saved-workflow-trial-v1',
-          candidate: card.id,
-          ...(rules.length ? { comparison: rules } : {}),
-          definitionHash: card.definitionHash,
-          references: references.map((r) => r.name),
-        });
-        const job = await this.jobs.submit({
-          script,
-          inputs: [...inputs, ...references],
-          requiresComparison: !!rules.length,
-        });
-        if ('question' in job) throw new Problem('Unexpected clarification.');
-        const checked = await this.jobs.operation(job.status, async (signal) => {
-          try {
-            const data = await api.call('/jobs/' + job.id + '/review-workflow', { signal });
-            signal.throwIfAborted();
-            return review.parse(data);
-          } catch (error) {
-            if (signal.aborted) throw new Problem('The job finished before it could be stopped.');
-            throw error;
-          }
-        });
-        if (
-          checked.pairs.length !== card.outputs.length ||
-          job.outputs.length !== card.outputs.length ||
-          checked.pairs.some(
-            (pair, i) =>
-              !confirmsRules(pair, rules) ||
-              pair.output !== card.outputs[i] ||
-              pair.reference !== references[i]?.name ||
-              !job.outputs.some((output) => output.name === pair.output),
-          )
-        )
-          throw new Problem('Trial files changed. Run a new trial.');
-        this.reviews.set(job.id, { candidate: card.id, reviewHash: checked.reviewHash });
-        return { execution: { ...this.finish(job), review: checked }, status: job.status };
+        const executions = completed.map(({ job, checked }) => ({
+          ...this.finish(job),
+          review: checked,
+        }));
+        const execution = executions[0]!;
+        this.reviews.set(execution.id, approval);
+        return { execution, additionalExecutions: executions.slice(1), status };
       }
       case 'publish': {
         const decision = this.reviews.get(op.id);
@@ -282,6 +252,9 @@ export class Workflows {
             name: op.name,
             trialId: op.id,
             reviewHash: decision.reviewHash,
+            ...(decision.additionalTrials.length && {
+              additionalTrials: decision.additionalTrials,
+            }),
             ...(op.override ? { override: op.override } : {}),
           },
         });

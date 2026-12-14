@@ -51,6 +51,7 @@ export type ProgressEvent = { seq: number; stage: ProgressStage; at: number };
 export type Status = {
   stage: 'idle' | 'checking' | 'uploading' | 'running' | 'downloading' | 'stopping';
   percent?: number;
+  trialCase?: { index: number; count: number };
   progress?: ProgressEvent[];
   runStartedAt?: number;
 };
@@ -74,6 +75,7 @@ export type Reply = {
   account?: z.infer<typeof accountState>;
   accountSupported?: boolean;
   comparisonSupported?: boolean;
+  trialCasesSupported?: boolean;
   repairSupported?: boolean;
   failedRun?: string;
   error?: string;
@@ -81,6 +83,8 @@ export type Reply = {
   authoring?: boolean;
   picked?: FileChoice[];
   execution?: Execution;
+  additionalExecutions?: Execution[];
+  failedCase?: number;
   notice?: string;
   catalog?: Card[];
   busy?: boolean;

@@ -1,3 +1,4 @@
+import { Differences } from './TrialDifferences';
 import { useLanguage } from '../../shared/language';
 import { StopReply } from '../../shared/StopReply';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -310,6 +311,7 @@ export function Chat({
 }
 
 export function Trial({
+  suiteMismatch,
   rules,
   checks,
   configuration,
@@ -318,18 +320,21 @@ export function Trial({
   blockOverride,
   onPublish,
   onDownload,
+  onFix,
   onRefine,
   saving,
   onReturn,
 }: {
   rules?: ReactNode;
   checks: TrialCheck[];
+  suiteMismatch?: boolean;
   configuration: TrialConfiguration;
   reviewHint?: string;
   published: boolean;
   blockOverride?: boolean;
   onPublish: (override: boolean) => void;
   onDownload: () => void;
+  onFix?: (() => void) | undefined;
   onRefine: () => void;
   saving: boolean;
   onReturn: () => void;
@@ -337,7 +342,8 @@ export function Trial({
   const { t, locale } = useLanguage();
   const passed = checks.filter((check) => check.passed).length;
   const [confirming, setConfirming] = useState(false);
-  const criticalMismatch = checks.some((check) => check.critical && !check.passed);
+  const caseMismatch = checks.some((check) => check.critical && !check.passed);
+  const criticalMismatch = suiteMismatch || caseMismatch;
   return (
     <section className="trial-layout" aria-label={t('Trial results')}>
       <div className="result-tools">
@@ -378,7 +384,7 @@ export function Trial({
       </div>
       <ul className="checks">
         {checks.map((check, index) => (
-          <li key={check.label}>
+          <li key={check.label} data-failed={!check.passed}>
             <span className="check-icon">
               {check.passed ? <Check size={17} /> : <CircleAlert size={17} />}
             </span>
@@ -389,6 +395,7 @@ export function Trial({
                 <>
                   <strong>{check.label}</strong>
                   <p>{check.detail}</p>
+                  {check.evidence && <Differences pair={check.evidence} />}
                 </>
               )}
             </div>
@@ -400,13 +407,15 @@ export function Trial({
       </ul>
       {criticalMismatch && !published && (
         <div className="notice" role="alert">
-          {blockOverride
-            ? locale === 'hr'
-              ? 'Popravak možete objaviti tek kada sve provjere prođu. Pregledajte referentne datoteke ili doradite postupak u razgovoru.'
-              : 'All checks must pass before publishing a repair. Review your references or refine the workflow in chat.'
-            : t(
-                'A critical check failed. Refine the workflow in chat or publish with the mismatch.',
-              )}
+          {!caseMismatch
+            ? t('This case passed. Review the other cases with mismatches before publishing.')
+            : blockOverride
+              ? locale === 'hr'
+                ? 'Popravak možete objaviti tek kada sve provjere prođu. Pregledajte referentne datoteke ili doradite postupak u razgovoru.'
+                : 'All checks must pass before publishing a repair. Review your references or refine the workflow in chat.'
+              : t(
+                  'A critical check failed. Refine the workflow in chat or publish with the mismatch.',
+                )}
         </div>
       )}
       {published && (
@@ -433,9 +442,20 @@ export function Trial({
               </Button>
               {!published && (
                 <>
-                  <Button tone={criticalMismatch ? 'primary' : 'default'} onClick={onRefine}>
-                    {t('Refine in chat')}
-                  </Button>
+                  {criticalMismatch && onFix ? (
+                    <Button
+                      tone="primary"
+                      onClick={onFix}
+                      title={t('Review the message in chat before sending.')}
+                    >
+                      <Sparkles size={16} aria-hidden="true" />
+                      {t('Fix with AI')}
+                    </Button>
+                  ) : (
+                    <Button tone={criticalMismatch ? 'primary' : 'default'} onClick={onRefine}>
+                      {t('Refine in chat')}
+                    </Button>
+                  )}
                   {criticalMismatch ? (
                     <Button disabled={blockOverride} onClick={() => setConfirming(true)}>
                       {t('Override and publish')}

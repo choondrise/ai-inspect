@@ -4,7 +4,7 @@ import { StopReply } from '../shared/StopReply';
 import type { Execution } from './workflow';
 import type { Task } from './useOperation';
 export function Feedback({ task }: { task: Task }) {
-  const { message } = useLanguage();
+  const { message, t } = useLanguage();
   if (task.kind === 'chat')
     return task.progress ? <span role="status">{task.progress}</span> : null;
   if (task.pending)
@@ -17,7 +17,14 @@ export function Feedback({ task }: { task: Task }) {
       </div>
     );
   return task.error ? (
-    <p role="alert">{message(task.error)}</p>
+    <p role="alert">
+      {task.failedCase !== undefined && (
+        <strong>
+          {t('Case')} {task.failedCase + 1} ·{' '}
+        </strong>
+      )}
+      {message(task.error)}
+    </p>
   ) : task.notice ? (
     <p role="status">{message(task.notice)}</p>
   ) : null;

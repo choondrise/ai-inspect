@@ -41,5 +41,11 @@ export const COMPARISON_LABELS = {
   'Files without a selected text or cell check require identical bytes.':
     'Ako za datoteku nije odabrana provjera teksta ili ćelija, svi bajtovi moraju biti jednaki.',
   'Different bytes': 'Različiti bajtovi',
+  Expected: 'Očekivano',
+  Generated: 'Dobiveno',
+  'Missing value': 'Nedostaje vrijednost',
+  'Empty text': 'Prazan tekst',
+  'Showing up to 10 differences per file.': 'Prikazano je do 10 razlika po datoteci.',
+  'Review the message in chat before sending.': 'Pregledajte poruku u razgovoru prije slanja.',
   Differences: 'Razlike',
 } as const;

@@ -7,7 +7,9 @@ import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '../shared/ui';
-import { Trial } from '../features/workflows/Authoring';
+import { CaseReview } from '../features/workflows/CaseReview';
+import { joinCases, trialCases } from '../features/workflows/trialCases';
+import { restoreCases, type Retry } from './trialRetry';
 import { TrialSetup, type TrialConfiguration } from '../features/workflows/TrialSetup';
 import { LiveActivity } from './LiveActivity';
 import { TrialHeader } from '../features/workflows/AuthoringLayout';
@@ -64,6 +66,9 @@ function PublishName({
   );
 }
 export function LiveTrial({
+  trialCasesSupported,
+  fix,
+  retry,
   comparisonSupported,
   repair,
   task,
@@ -73,6 +78,9 @@ export function LiveTrial({
   published,
   catalog,
 }: {
+  trialCasesSupported: boolean;
+  fix: (runs: Execution[], configs: TrialConfiguration[], rules: Rule[]) => void;
+  retry?: Retry | undefined;
   comparisonSupported: boolean;
   repair?: import('./contract').Repair | undefined;
   task: Task;
@@ -84,15 +92,18 @@ export function LiveTrial({
 }) {
   const lang = useLanguage();
   const { t } = lang;
-  const [chosen, select] = useState<Rule[]>();
+  const multiple = trialCasesSupported && !repair;
+  const [restored] = useState(() => restoreCases(retry, card, multiple));
+  const [chosen, select] = useState<Rule[] | undefined>(restored ? retry?.rules : undefined);
   const eligible = comparisonSupported && !repair && card ? card.outputs : [];
   const available = availableRules(eligible);
   const proposal = selectedRules(eligible, card?.comparison);
   const rules = selectedRules(eligible, chosen ?? proposal);
   const [configuration, configure] = useState<TrialConfiguration | undefined>(() =>
-    repair ? { testFiles: repair.files, referenceFiles: [], references: [] } : undefined,
+    repair ? { testFiles: repair.files, referenceFiles: [], references: [] } : restored,
   );
-  const [result, show] = useState<Execution>();
+  const [results, show] = useState<Execution[]>();
+  const result = results?.[0];
   const [decision, decide] = useState<boolean>();
   const [complete, setComplete] = useState(false);
   const review = result?.review;
@@ -107,32 +118,40 @@ export function LiveTrial({
   }
   function run(values: TrialConfiguration) {
     if (!card || task.pending) return;
-    const references = card.outputs.map((output) =>
-      values.references.find((r) => r.output === output)!,
-    );
-    configure({ ...values, references });
+    const configs = trialCases(values).map((item) => ({
+      ...item,
+      references: card.outputs.map((output) => item.references.find((r) => r.output === output)!),
+    }));
+    configure(joinCases(configs));
+    const request = configs.map((item) => ({
+      files: item.testFiles.map((f) => String(f.id)),
+      references: item.references.map((r) => (r.fileId === undefined ? null : String(r.fileId))),
+    }));
     task.run(
       {
         kind: 'trial',
         ...(rules.length ? { comparison: rules } : {}),
         id: card.id,
-        files: values.testFiles.map((f) => String(f.id)),
-        references: references.map((r) => (r.fileId === undefined ? null : String(r.fileId))),
+        ...request[0]!,
+        ...(request.length > 1 && { additionalCases: request.slice(1) }),
       },
-      (reply) => show(reply.execution),
+      (reply) => show([reply.execution!, ...(reply.additionalExecutions ?? [])]),
     );
   }
-  const checks = card
-    ? [
-        { label: t('Workflow checks'), detail: '', critical: true, passed: true },
-        ...card.outputs.map((output, i) => ({
-          label: output,
-          critical: true,
-          passed: review?.pairs[i]?.match ?? false,
-          detail: comparisonDetail(review?.pairs[i], lang),
-        })),
-      ]
-    : [];
+  const checks =
+    card && results
+      ? results.map(({ review }) => [
+          { label: t('Workflow checks'), detail: '', critical: true, passed: true },
+          ...card.outputs.map((output, i) => ({
+            label: output,
+            critical: true,
+            passed: review?.pairs[i]?.match ?? false,
+            detail: comparisonDetail(review?.pairs[i], lang, false),
+            evidence: review?.pairs[i],
+          })),
+        ])
+      : [];
+  const activeCase = task.status?.trialCase;
   return (
     <main
       className="app-main app-main-trial"
@@ -162,21 +181,34 @@ export function LiveTrial({
                   : 'setup'
         }
       />
+      {running && activeCase && (
+        <p className="hint" role="status">
+          {t('Case')} {activeCase.index + 1} {t('of')} {activeCase.count}
+        </p>
+      )}
       {preparing || running ? (
         <LiveActivity task={task} screen={preparing ? 'setupWait' : 'reviewWait'} />
       ) : (
         <>
           {task.kind !== 'pick' && <Feedback task={task} />}
+          {retry && !restored && !repair && !result && (
+            <p className="notice" role="status">
+              {t(
+                'Trial setup changed. Choose your test files again and review the new comparison settings.',
+              )}
+            </p>
+          )}
           <div className="trial-content" inert={task.pending}>
-            {result && review && configuration ? (
-              <Trial
+            {results && review && configuration ? (
+              <CaseReview
                 configuration={configuration}
-                checks={checks}
+                results={checks}
+                onFix={() => fix(results, trialCases(configuration), rules)}
                 rules={<WorkflowRules summary={card.ruleSummary} conditions={card.conditions} />}
                 published={complete}
                 onPublish={decide}
                 onReturn={complete ? catalog : reset}
-                onDownload={() => download(result)}
+                onDownload={(index) => download(results[index]!)}
                 saving={task.pending}
                 onRefine={back}
                 blockOverride={!!repair}
@@ -194,6 +226,8 @@ export function LiveTrial({
               />
             ) : (
               <TrialSetup
+                multiple={multiple}
+                initialCase={task.failedCase}
                 comparisonControls={
                   available.length ? (
                     <TrialComparison

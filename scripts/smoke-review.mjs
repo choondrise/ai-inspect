@@ -659,6 +659,12 @@ async function issue(page, { inputs, expected }) {
   await reviewInputs.locator('[data-file-kind="word"]').waitFor();
   await text(expected.mismatchChecks);
   await text(expected.mismatch);
+  await trialResults.getByText('Body / Table 1 · Row 4 · Column 2 / Paragraph 1').waitFor();
+  assert.deepEqual(await trialResults.locator('.difference-values dd').allTextContents(), [
+    'Progress 75%',
+    'Progress 50%',
+  ]);
+  await button('Fix with AI').waitFor();
   await button('Override and publish').click();
   await button('Cancel').click();
   assert.equal(await button('Publish anyway').count(), 0);

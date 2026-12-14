@@ -4,34 +4,23 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowDownToLine, FlaskConical, Paperclip, X } from 'lucide-react';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { z } from 'zod';
+import { CaseSelector } from './CaseSelector';
+import {
+  compatible as matches,
+  blankCase,
+  caseSchema,
+  joinCases,
+  trialCases,
+  type TrialCase,
+  type TrialConfiguration,
+  type TrialFile,
+  type Roles,
+} from './trialCases';
+export type { TrialConfiguration } from './trialCases';
 
 import { Button } from '../../shared/ui';
 import { documentExtensions, FileTypeIcon, isSupportedFilename } from './FileTypeIcon';
 import { WorkflowRules, type RuleSummary } from './WorkflowRules';
-
-const missingReferences =
-  'Match every output to an uploaded reference or an approved assistant example.';
-const trialFile = z.object({ id: z.union([z.number(), z.uuid()]), name: z.string() });
-const trialReference = z.object({
-  output: z.string(),
-  name: z.string(),
-  fileId: z.union([z.number(), z.uuid()]).optional(),
-});
-const trialSchema = z.object({
-  testFiles: z.array(trialFile).min(1, 'Choose at least one test file.'),
-  referenceFiles: z.array(trialFile),
-  references: z.array(trialReference).min(1, missingReferences),
-});
-
-export type TrialConfiguration = z.infer<typeof trialSchema>;
-type TrialFile = z.infer<typeof trialFile>;
-
-const initialConfiguration: TrialConfiguration = {
-  testFiles: [],
-  referenceFiles: [],
-  references: [],
-};
 
 function TrialFileList({
   files,
@@ -67,7 +56,100 @@ function TrialFileList({
   );
 }
 
-export function TrialSetup({
+type SetupProps = {
+  comparisonControls?: ReactNode;
+  summary?: RuleSummary | undefined;
+  conditions?: string | undefined;
+  pick?: (add: (files: TrialFile[]) => void) => void;
+  roles?: Roles;
+  examples?: readonly string[];
+
+  onChange: (configuration: TrialConfiguration) => void;
+  fixedHint?: string | undefined;
+  initial?: TrialConfiguration | undefined;
+  outputNames: readonly string[];
+  onSaveExamples: () => void;
+  saving: boolean;
+  onRefine: () => void;
+  onRun: (configuration: TrialConfiguration) => void;
+  onReturn: () => void;
+  multiple?: boolean;
+  initialCase?: number | undefined;
+};
+
+export function TrialSetup(props: SetupProps) {
+  const { t } = useLanguage();
+  const wrapper = useRef<HTMLFormElement>(null);
+  const [selected, select] = useState(props.initialCase ?? 0);
+  const [submitted, setSubmitted] = useState(false);
+  const [revision, reset] = useState(0);
+  const cases = trialCases(props.initial ?? blankCase());
+  const current = Math.min(selected, cases.length - 1);
+  const schema = caseSchema(props.outputNames, props.roles);
+  const states = cases.map((item) => schema.safeParse(item).success);
+  const replace = (value: TrialCase) =>
+    cases.map((item, index) => (index === current ? value : item));
+  function run(value: TrialCase) {
+    const inputs = replace(value);
+    const invalid = inputs.findIndex((item) => !schema.safeParse(item).success);
+    if (invalid >= 0) {
+      setSubmitted(true);
+      select(invalid);
+      window.requestAnimationFrame(() =>
+        wrapper.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+      );
+      return;
+    }
+    props.onRun(joinCases(inputs));
+  }
+  return (
+    <>
+      {props.multiple && (
+        <CaseSelector
+          current={current}
+          select={select}
+          states={states}
+          edit={{
+            submitted,
+            add: () => {
+              if (cases.length >= 10) return;
+              props.onChange(joinCases([...cases, blankCase()]));
+              select(cases.length);
+            },
+            remove: () => {
+              if (cases.length < 2) return;
+              props.onChange(joinCases(cases.filter((_, index) => index !== current)));
+              select(Math.max(0, current - 1));
+              reset(revision + 1);
+            },
+          }}
+        />
+      )}
+      {submitted && states.some((ready, i) => !ready && i !== current) && (
+        <p className="field-error" role="status">
+          {t('Check the highlighted case before running the trial.')}
+        </p>
+      )}
+      <CaseForm
+        wrapper={wrapper}
+        {...props}
+        key={revision + '-' + current}
+        initial={cases[current]}
+        showErrors={submitted}
+        onAttempt={() => setSubmitted(true)}
+        count={cases.length}
+        onChange={(value) => props.onChange(joinCases(replace(value)))}
+        onRun={run}
+      />
+    </>
+  );
+}
+
+function CaseForm({
+  wrapper,
+  count,
+  showErrors,
+  onAttempt,
   comparisonControls,
   fixedHint,
   initial,
@@ -83,23 +165,11 @@ export function TrialSetup({
   onRefine,
   onRun,
   onReturn,
-}: {
-  comparisonControls?: ReactNode;
-  summary?: RuleSummary | undefined;
-  conditions?: string | undefined;
-  pick?: (add: (files: TrialFile[]) => void) => void;
-  roles?: readonly { name: string; original?: string | undefined }[];
-  examples?: readonly string[];
-
-  onChange: (configuration: TrialConfiguration) => void;
-  fixedHint?: string | undefined;
-  initial?: TrialConfiguration | undefined;
-  outputNames: readonly string[];
-  onSaveExamples: () => void;
-  saving: boolean;
-  onRefine: () => void;
-  onRun: (configuration: TrialConfiguration) => void;
-  onReturn: () => void;
+}: SetupProps & {
+  wrapper: React.RefObject<HTMLFormElement | null>;
+  count: number;
+  showErrors: boolean;
+  onAttempt: () => void;
 }) {
   const { t, message, locale } = useLanguage();
   const [unmatchedOnly, setUnmatchedOnly] = useState(false);
@@ -114,9 +184,7 @@ export function TrialSetup({
       ),
     ),
   );
-  const extension = (name: string) => name.split('.').at(-1)?.toLowerCase();
-  const compatible = (name: string, output: string) =>
-    !roles || extension(name) === extension(output);
+  const compatible = (name: string, output: string) => matches(roles, name, output);
   const mapped = exampleMatches(outputNames, examples ?? outputNames);
   const available = (output: string) => mapped.has(output);
   const {
@@ -125,28 +193,21 @@ export function TrialSetup({
     handleSubmit,
     setValue,
     formState: { errors, isSubmitted },
-  } = useForm<TrialConfiguration>({
-    resolver: zodResolver(
-      trialSchema.extend({
-        testFiles: trialSchema.shape.testFiles.refine(
-          (files) =>
-            !roles ||
-            (files.length === roles.length &&
-              roles.every((role, i) => compatible(files[i]!.name, role.name))),
-          'Choose one file per input in the listed order and format.',
-        ),
-        references: trialSchema.shape.references.refine(
-          (matches) =>
-            outputNames.every((output) => matches.some((match) => match.output === output)),
-          missingReferences,
-        ),
-      }),
-    ),
-    defaultValues: initial ?? initialConfiguration,
+  } = useForm<TrialCase>({
+    resolver: zodResolver(caseSchema(outputNames, roles)),
+    defaultValues: initial ?? blankCase(),
+    ...(showErrors && { mode: 'onChange' as const }),
   });
   const testFiles = useWatch({ control, name: 'testFiles' });
   const referenceFiles = useWatch({ control, name: 'referenceFiles' });
   const references = useWatch({ control, name: 'references' });
+  const fields = caseSchema(outputNames, roles).shape;
+  const inputError =
+    errors.testFiles?.message ??
+    (showErrors ? fields.testFiles.safeParse(testFiles).error?.issues[0]?.message : undefined);
+  const referenceError =
+    errors.references?.message ??
+    (showErrors ? fields.references.safeParse(references).error?.issues[0]?.message : undefined);
   const referencesByOutput = new Map(references.map((reference) => [reference.output, reference]));
   const assignedFiles = new Map(
     references.flatMap((reference) =>
@@ -213,10 +274,12 @@ export function TrialSetup({
 
   return (
     <form
+      ref={wrapper}
       className="trial-layout"
       aria-label={t('Trial setup')}
       onSubmit={(event) => {
         void handleSubmit(onRun, () => {
+          onAttempt();
           const form = event.target;
           if (form instanceof HTMLFormElement) {
             window.requestAnimationFrame(() =>
@@ -226,7 +289,7 @@ export function TrialSetup({
         })(event);
       }}
     >
-      {(errors.testFiles || errors.references) && (
+      {(inputError || referenceError) && (
         <p className="notice" role="alert">
           {t('Choose the missing trial files before running the comparison.')}
         </p>
@@ -242,8 +305,8 @@ export function TrialSetup({
         {!fixedHint && (
           <div className="trial-actions">
             <Button
-              aria-invalid={Boolean(errors.testFiles)}
-              aria-describedby={errors.testFiles ? `${identity}-test-error` : undefined}
+              aria-invalid={Boolean(inputError)}
+              aria-describedby={inputError ? `${identity}-test-error` : undefined}
               onClick={() =>
                 pick ? pick((files) => append('testFiles', files)) : testInput.current?.click()
               }
@@ -270,9 +333,9 @@ export function TrialSetup({
           label={t('Selected test inputs')}
           onRemove={(id) => removeFile('testFiles', id)}
         />
-        {errors.testFiles?.message && (
+        {inputError && (
           <p className="field-error" id={`${identity}-test-error`}>
-            {message(errors.testFiles.message)}
+            {message(inputError)}
           </p>
         )}
       </section>
@@ -360,9 +423,9 @@ export function TrialSetup({
                 </label>
                 <select
                   id={id}
-                  aria-invalid={Boolean(errors.references && !reference)}
+                  aria-invalid={Boolean(referenceError && !reference)}
                   aria-describedby={
-                    errors.references && !reference ? `${identity}-references-error` : undefined
+                    referenceError && !reference ? `${identity}-references-error` : undefined
                   }
                   value={reference ? String(reference.fileId ?? 'assistant') : ''}
                   onChange={(event) => chooseReference(output, event.target.value)}
@@ -388,9 +451,9 @@ export function TrialSetup({
             );
           })}
         </ul>
-        {errors.references?.message && (
+        {referenceError && (
           <p className="field-error" id={`${identity}-references-error`}>
-            {message(errors.references.message)}
+            {message(referenceError)}
           </p>
         )}
       </section>
@@ -416,7 +479,8 @@ export function TrialSetup({
         <div className="form-actions">
           <Button onClick={onReturn}>{t('Back to authoring')}</Button>
           <Button tone="primary" type="submit">
-            <FlaskConical size={16} /> {t('Generate and compare outputs')}
+            <FlaskConical size={16} />{' '}
+            {count > 1 ? t('Run all cases') : t('Generate and compare outputs')}
           </Button>
         </div>
       </div>

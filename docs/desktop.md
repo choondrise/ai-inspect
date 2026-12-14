@@ -82,13 +82,21 @@ The desktop never asks for an OpenAI password or stores ChatGPT tokens. Everyone
 
 After a saved workflow fails its deterministic checks, choose **Fix with AI**. Describe the correction and send it. The server reuses the failed inputs, instructions and filtered diagnostics. Keep the files on disk for testing. Continue the conversation to refine the result. Attachments are fixed to this run. Built-in inspection reports and infrastructure errors do not offer repair.
 
-During trial preparation the previous approved trial must reproduce the published output bytes. Then compare the repaired results on the failed files with expected results or reviewed assistant examples. Even timestamps can change bytes. A mismatch blocks repair publication. A changed workflow or missing original evidence requires a fresh run or a new workflow. Inspect each document externally before approval. Publishing creates a new version of the same workflow. Open its run screen and confirm **Restore previous version** to restore the immediately preceding rules while keeping the current presentation. Restoring again reverses that decision.
+During repair preparation every approved case from the published version must reproduce the published output bytes. Then compare the repaired results on the failed files with expected results or reviewed assistant examples. Even timestamps can change bytes. A mismatch blocks repair publication. A changed workflow or missing original evidence requires a fresh run or a new workflow. Inspect each document externally before approval. Publishing creates a new version of the same workflow. Open its run screen and confirm **Restore previous version** to restore the immediately preceding rules while keeping the current presentation. Restoring again reverses that decision.
 
 ## Storage and downloads
 
 Save finished files locally within 24 hours. Local copies remain under your control. The server normally clears incomplete uploads after an hour without progress, unfinished authoring after 24 hours and failed runs or unpublished trials after 48 hours. A live trial or repair can extend the lifetime of the examples it needs. Publication keeps the source and regression evidence for each retained workflow version. Closing a chat only clears the desktop session.
 
 The desktop checks the server's hard input limit before sending files. New servers calculate separate limits for inspection reports and other jobs. A low estimate lets the server try cleanup while reserving space for the upload. The app sends file information for that check and waits for acceptance before sending document bytes. Legacy servers still use the original advertised limit. Contact the operator if working space remains insufficient.
+
+### Independent test cases
+
+Use **Add test case** to try another set of inputs and expected results. Each case has its own files and output pairings. Several files for one report belong in one case. For a report covering another week, add a second case using that week's source documents and an independently reviewed report. The comparison choices apply to all cases. Switch between numbered buttons to review the selections or choose **Remove case** to drop the selected case.
+
+Choose **Run all cases** for two to ten cases. The desktop runs them in sequence. A content mismatch leaves the other cases running. Cancellation or an execution error stops the sequence and requires another full run before publication. Review opens the first mismatching case when available. Choose each case to download and review its own outputs. Publishing covers the entire group, including any mismatches explicitly overridden. Existing single-case trials and older servers keep the original controls. The offline preview simulates results without reading file contents.
+
+The main process validates file handles through the restricted IPC channel and checks input hashes during upload. Renaming a file or swapping only its reference cannot make a new case. The server independently validates the ordered set of cases, checks and review hashes. The main process constructs the publication request from completed reviews, so an incomplete run cannot submit a passing subset. All published cases retain evidence under the existing storage policy.
 
 ### Comparing trial outputs
 
@@ -102,6 +110,12 @@ Under **Compare with expected output**, the assistant’s suggested DOCX and XLS
 - **Compare exact file bytes** clears the content checks. This includes timestamps and formatting. Exact comparison also applies to unsupported file formats, files with no applicable text or cell checks, repairs, and older servers.
 
 The server applies deterministic rules and returns the checks used per output, with up to ten difference locations. A content match can still have different file bytes. The comparison never replaces the workflow’s own execution checks.
+
+### Correcting a mismatch
+
+For supported Word paragraphs and Excel cells, compare **Expected** with **Generated** in the failed row. Highlighting marks the changed span. Use **Show details** for additional locations. A missing value is distinct from empty text. Structural checks, image checks, expired excerpts and byte-only comparisons may have no text to show. The excerpts can be shortened. Use the original reference and saved trial output for a full review.
+
+**Fix with AI** opens an editable message with selected findings from failing cases. Read or redact the excerpts before pressing **Send**. Sending includes that message in the server conversation. Review alone never submits a correction. The assistant works from the source turn's inputs on a compatible server. Reference files selected only in trial setup stay separate. Explain the desired rule when the cause is ambiguous. Run a fresh trial and review every case before publishing. Any regenerated assistant examples require fresh approval.
 
 ## Progress and trial review
 
