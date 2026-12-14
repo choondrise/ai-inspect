@@ -208,6 +208,7 @@ test('connection information includes a safe revision and no arbitrary server da
     repairSupported: false,
     comparisonSupported: false,
     metadataSupported: false,
+    deletionSupported: false,
     authoring: false,
     custom: [],
   });
@@ -349,4 +350,11 @@ test('comparison controls require an authoring server with the supported compari
       (await catalogFixture({}, { ...caps, ...patch }).load()).comparisonSupported,
       false,
     );
+});
+
+test('only the supported deletion protocol enables workflow removal', async () => {
+  for (const workflowDeletionVersion of [0, 1, 2]) {
+    const reply = await catalogFixture({}, { workflowDeletionVersion }).load();
+    assert.equal(reply.deletionSupported, workflowDeletionVersion === 1);
+  }
 });

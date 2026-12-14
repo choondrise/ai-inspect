@@ -289,10 +289,29 @@ async function journeys() {
   assert.equal(await radio('Spreadsheet').isChecked(), true);
   assert.equal(await radio('Purple').isChecked(), true);
   await nameInput.fill('Discard me');
+  await click('Delete workflow');
+  const confirmation = role('dialog', 'Delete workflow?');
+  await confirmation.getByText('“Daily summary”', { exact: true }).waitFor();
+  assert.equal(
+    await role('button', 'Cancel').evaluate((node) => node === document.activeElement),
+    true,
+  );
+  await scan(page, 'Delete workflow');
+  await page.keyboard.press('Escape');
+  assert.equal(await nameInput.inputValue(), 'Discard me');
   await click('Cancel');
   await click('Run Daily summary');
   await role('heading', 'Daily summary').waitFor();
   await catalog();
+  await click('Edit Daily summary');
+  await click('Delete workflow');
+  await click('Delete');
+  await card.waitFor({ state: 'detached' });
+  await click('Refresh workflows');
+  await page.getByText('Workflows are up to date.').waitFor();
+  assert.equal(await role('button', 'Run Daily handover note').count(), 0);
+  assert.equal(await role('button', 'Run Daily summary').count(), 0);
+  await role('button', 'Run Weekly inspection report').waitFor();
   await click('New workflow');
   const message = role('textbox', 'Message');
   await message.fill('First draft');
@@ -421,6 +440,12 @@ async function journeys() {
     await page.getByRole('list', { name: 'Output files' }).getByRole('listitem').count(),
     2,
   );
+  await catalog();
+  await click('Edit Progress review report');
+  await click('Delete workflow');
+  await click('Delete');
+  await role('button', 'Run Weekly inspection report').waitFor();
+  assert.equal(await role('button', 'Run Progress review report').count(), 0);
   assert.deepEqual(errors, []);
 }
 try {

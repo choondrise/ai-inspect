@@ -70,6 +70,7 @@ export type Reply = {
   endpoint?: string;
   revision?: string;
   metadataSupported?: boolean;
+  deletionSupported?: boolean;
   account?: z.infer<typeof accountState>;
   accountSupported?: boolean;
   comparisonSupported?: boolean;

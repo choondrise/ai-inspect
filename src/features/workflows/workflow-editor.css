@@ -43,6 +43,13 @@
 }
 .workflow-editor.save-dialog {
   max-block-size: calc(100cqh - var(--s4));
+  overflow-wrap: anywhere;
+}
+.workflow-editor .delete-workflow {
+  color: var(--error);
+}
+.workflow-editor form .delete-workflow {
+  margin-inline-end: auto;
 }
 .workflow-editor form {
   display: grid;

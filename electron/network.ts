@@ -33,6 +33,7 @@ export const limits = z.object({
   trialVersion: z.int().nonnegative().optional(),
   aiWorkflowVersion: z.int().nonnegative().optional(),
   savedWorkflowVersion: z.int().nonnegative().optional(),
+  workflowDeletionVersion: z.int().nonnegative().optional(),
   workflowMetadataVersion: z.int().nonnegative().optional(),
   uploadVersion: z.literal(2),
   inspectionReportVersion: z.literal(1),
@@ -59,7 +60,7 @@ export const health = z.object({
     .catch(undefined),
 });
 type Options = {
-  put?: boolean;
+  method?: 'PUT' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
   receive?: (chunk: Buffer) => Promise<void>;
@@ -84,7 +85,7 @@ export class Api {
         {
           agent: false,
           signal,
-          method: binary || options.put ? 'PUT' : bytes ? 'POST' : 'GET',
+          method: options.method ?? (binary ? 'PUT' : bytes ? 'POST' : 'GET'),
           ca: this.config.certificate,
           minVersion: 'TLSv1.2',
           checkServerIdentity: (host, peer) =>
@@ -113,6 +114,8 @@ export class Api {
     const code = response.statusCode ?? 500;
     if (code < 200 || code >= 300) {
       response.destroy();
+      if (options.method === 'DELETE' && code === 404)
+        throw new Problem('Workflow changed. Refresh workflows.');
       if (code === 401)
         throw new OfflineProblem('Authentication required. Check the installation settings.');
       throw new Problem(
@@ -173,6 +176,7 @@ export async function readCatalog(api: Pick<Api, 'call'>) {
     accountSupported: features.accountVersion === 1,
     comparisonSupported: authoring && features.comparisonVersion === 1,
     repairSupported: authoring && features.repairVersion === 1,
+    deletionSupported: features.workflowDeletionVersion === 1,
     metadataSupported: saved && features.workflowMetadataVersion === 1,
     authoring,
     custom: custom.data,

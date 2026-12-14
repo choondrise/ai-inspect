@@ -334,3 +334,21 @@ test('stopping retains the last event and discards a late successful poll', asyn
   assert.equal(calls.filter((path) => path.endsWith('/cancel')).length, 1);
   assert.deepEqual(jobs.status, { stage: 'idle' });
 });
+
+test('deletion targets exactly one known project or versioned saved workflow', () => {
+  const valid = (target) =>
+    commands.safeParse({ action: 'workflow', operation: { kind: 'delete', target } }).success;
+  for (const target of [{ project: 'PIREKO' }, { project: 'WE_KR' }, { id, version: 1 }])
+    assert.ok(valid(target));
+  for (const target of [
+    {},
+    { id },
+    { id, version: 0 },
+    { id, version: 1.1 },
+    { id, version: 2, project: 'PIREKO' },
+    { id: '../other', version: 1 },
+    { project: 'WE_KR?version=2' },
+    { project: 'PIREKO', path: '/jobs' },
+  ])
+    assert.ok(!valid(target));
+});

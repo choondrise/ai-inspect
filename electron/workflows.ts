@@ -147,6 +147,17 @@ export class Workflows {
           account: accountState.parse(await api.call('/v1/account', { body: { action, session } })),
         };
       }
+      case 'delete': {
+        const { target } = op;
+        const path =
+          'project' in target
+            ? '/v1/inspections/' + target.project
+            : '/v1/workflows/' + target.id + '?version=' + target.version;
+        z.strictObject({ deleted: z.literal(true) }).parse(
+          await api.call(path, { method: 'DELETE' }),
+        );
+        return { notice: 'Workflow deleted.' };
+      }
       case 'rollback': {
         z.object({ id: z.literal(op.id), version: z.literal(op.version + 1) }).parse(
           await api.call('/v1/workflows/' + op.id + '/rollback', { body: { version: op.version } }),
@@ -158,7 +169,7 @@ export class Workflows {
       case 'download':
         return this.docs.download(this.result(op.id), op.index, op.archive);
       case 'edit':
-        await api.call('/v1/workflows/' + op.id + '/metadata', { body: op.details, put: true });
+        await api.call('/v1/workflows/' + op.id + '/metadata', { body: op.details, method: 'PUT' });
         return { notice: 'Changes saved.' };
       case 'chat':
         return this.chat(op);

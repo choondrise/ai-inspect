@@ -106,6 +106,20 @@ export function LiveCatalog({
             choose(custom);
           }
         }}
+        onDelete={
+          data.deletionSupported
+            ? (w) => {
+                const card = cards.get(w.id);
+                const custom = saved.get(w.id);
+                if (card) task.run({ kind: 'delete', target: { project: card.project } }, refresh);
+                else if (custom)
+                  task.run(
+                    { kind: 'delete', target: { id: custom.id, version: custom.version } },
+                    refresh,
+                  );
+              }
+            : undefined
+        }
         onEdit={(w) =>
           task.run(
             {

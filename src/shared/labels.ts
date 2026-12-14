@@ -222,6 +222,13 @@ export const LABELS = {
   'Rename or delete draft': 'Preimenuj ili izbriši nacrt',
   Manage: 'Upravljaj nacrtom',
   'Edit workflow': 'Uredi postupak',
+  'Delete workflow': 'Izbriši postupak',
+  'Delete workflow?': 'Izbrisati postupak?',
+  Delete: 'Izbriši',
+  'will be removed for everyone on this server. You cannot undo this in the app.':
+    'bit će izbrisan za sve korisnike ovog poslužitelja. Ovu radnju ne možete poništiti u aplikaciji.',
+  'will be removed from this preview until you reload it.':
+    'bit će uklonjen iz pregleda do ponovnog učitavanja.',
   'Complete the highlighted fields to save your changes.':
     'Ispunite označena polja da biste spremili izmjene.',
   Name: 'Naziv',

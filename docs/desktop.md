@@ -110,3 +110,11 @@ The desktop and offline review share the activity panel, motion and completion s
 Electron validates the server’s stage identifiers, sequence and timing before forwarding progress. The renderer translates these events locally. Planned steps are separate from confirmed history. Older servers without progress show a generic waiting state. No raw model output, command text, prompts or file paths enter the progress feed.
 
 Verify both languages and reduced motion in the offline journey. In Electron, check cancellation, delayed updates and comparison with swapped cells and with a matching reference. Workflow rules appear as a single result row with Show details directly below the title. Opening details leaves the comparison verdict unchanged.
+
+## Delete a workflow
+
+Open the pencil beside Run and choose Delete workflow. Check the displayed name before confirming. This affects everyone using the connected server, regardless of who created the workflow. Cancel keeps the workflow. Deletion has no undo in the app and does not remove files saved on your computer. The offline review affects only its simulated catalog.
+
+The pilot trusts a single server operator. A compromised renderer could try to change the target or submit a stale request. The main process accepts only a known inspection project or a saved UUID with a positive version through the existing restricted IPC channel. It constructs the route and uses the pinned authenticated connection. The server checks availability and the saved version. Only a confirmed server response triggers a catalog refresh. Older servers without deletion support keep the existing editor.
+
+Run `node scripts/smoke-deletion.mjs` after `npm run desktop:build` with a desktop keyring available to exercise deletion against a disposable server.

@@ -73,6 +73,7 @@ const messages = new Map<string, string>(
     'This conversation has reached the server limit. Start a new chat.':
       'Razgovor je dosegnuo ograničenje poslužitelja. Započnite novi razgovor.',
     'Workflow changed. Refresh workflows.': 'Postupak se promijenio. Osvježite popis postupaka.',
+    'Workflow deleted.': 'Postupak je izbrisan.',
     'Changes saved.': 'Izmjene su spremljene.',
     'Unexpected clarification.': 'Neočekivani zahtjev za pojašnjenjem.',
     'Generate examples first.': 'Najprije izradite primjere.',

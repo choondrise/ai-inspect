@@ -228,7 +228,8 @@ function Session({ rail, content, screen, layouts, scenario, onNavigate }: Works
   if (screen === 'tour') return null;
 
   function refreshCatalog() {
-    const alreadyAvailable = catalog.some((workflow) => workflow.id === refreshedWorkflow.id);
+    // The demo server publishes its extra workflow once, even if it is later deleted.
+    const alreadyAvailable = refreshState !== 'idle';
     setRefreshState('refreshing');
     refreshTimer.current = window.setTimeout(() => {
       if (!alreadyAvailable) setCatalog((current) => [...current, refreshedWorkflow]);
@@ -618,6 +619,10 @@ function Session({ rail, content, screen, layouts, scenario, onNavigate }: Works
                   navigate('setup');
                 }}
                 onAuthor={newChat}
+                onDelete={(removed) => {
+                  setCatalog((current) => current.filter((item) => item.id !== removed.id));
+                  if (refreshState === 'updated') setRefreshState('current');
+                }}
                 onEdit={(updated) => {
                   setCatalog((current) =>
                     current.map((item) => (item.id === updated.id ? updated : item)),

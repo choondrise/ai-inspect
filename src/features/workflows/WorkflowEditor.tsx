@@ -1,7 +1,7 @@
 import { useLanguage } from '../../shared/language';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ClipboardCheck, FileText, FolderOpen, Images, Layers3, Sheet } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { Button } from '../../shared/ui';
@@ -39,13 +39,16 @@ export function WorkflowEditor({
   workflow,
   onClose,
   onSave,
+  deletion,
 }: {
   workflow: Workflow;
   onClose: () => void;
   onSave: (workflow: Workflow) => void;
+  deletion?: { name: string; shared: boolean; confirm: () => void } | undefined;
 }) {
   const { t, message } = useLanguage();
   const id = useId();
+  const [confirming, setConfirming] = useState(false);
   const {
     register,
     handleSubmit,
@@ -64,6 +67,33 @@ export function WorkflowEditor({
   function save(details: WorkflowDetails) {
     onClose();
     onSave({ ...workflow, ...details });
+  }
+
+  if (confirming && deletion) {
+    const cancel = () => setConfirming(false);
+    return (
+      <AppDialog
+        key="confirm"
+        className="workflow-editor"
+        label={id}
+        description={id + '-warning'}
+        onClose={cancel}
+      >
+        <h2 id={id}>{t('Delete workflow?')}</h2>
+        <p id={id + '-warning'}>
+          <strong>“{deletion.name}”</strong>{' '}
+          {deletion.shared
+            ? t('will be removed for everyone on this server. You cannot undo this in the app.')
+            : t('will be removed from this preview until you reload it.')}
+        </p>
+        <div className="form-actions">
+          <Button onClick={cancel}>{t('Cancel')}</Button>
+          <Button className="delete-workflow" onClick={deletion.confirm}>
+            {t('Delete')}
+          </Button>
+        </div>
+      </AppDialog>
+    );
   }
 
   return (
@@ -138,6 +168,16 @@ export function WorkflowEditor({
           ))}
         </div>
         <div className="form-actions setup-actions">
+          {deletion && (
+            <Button
+              className="delete-workflow"
+              tone="quiet"
+              aria-haspopup="dialog"
+              onClick={() => setConfirming(true)}
+            >
+              {t('Delete workflow')}
+            </Button>
+          )}
           <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button type="submit" tone="primary">
             {t('Save changes')}

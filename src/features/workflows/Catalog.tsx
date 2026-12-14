@@ -25,6 +25,7 @@ export function Catalog({
   onSearch,
   onSelect,
   onEdit,
+  onDelete,
   onAuthor,
   refreshState,
   onRefresh,
@@ -44,6 +45,7 @@ export function Catalog({
   onSearch: (value: string) => void;
   onSelect: (workflow: Workflow) => void;
   onEdit: (workflow: Workflow) => void;
+  onDelete?: ((workflow: Workflow) => void) | undefined;
   onAuthor: () => void;
   refreshState: RefreshState;
   onRefresh: () => void;
@@ -204,6 +206,17 @@ export function Catalog({
       {editing && (
         <WorkflowEditor
           workflow={editing}
+          deletion={
+            onDelete && {
+              name: display(editing.name),
+              shared: Boolean(live),
+              confirm: () => {
+                setEditing(null);
+                onDelete(editing);
+                window.requestAnimationFrame(() => search.current?.focus());
+              },
+            }
+          }
           onClose={() => setEditing(null)}
           onSave={(workflow) => {
             onEdit(workflow);

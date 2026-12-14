@@ -55,6 +55,13 @@ export const operation = z.discriminatedUnion('kind', [
     action: z.enum(['check', 'start', 'poll', 'cancel']),
     session: z.uuid(),
   }),
+  z.strictObject({
+    kind: z.literal('delete'),
+    target: z.union([
+      z.strictObject({ project: z.enum(['PIREKO', 'WE_KR']) }),
+      z.strictObject({ id: z.uuid(), version: z.int().positive() }),
+    ]),
+  }),
   z.strictObject({ kind: z.literal('rollback'), id: z.uuid(), version: z.int().min(2) }),
   z.strictObject({
     kind: z.literal('suggest'),
