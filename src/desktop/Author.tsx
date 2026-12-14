@@ -1,3 +1,4 @@
+import { TrialInputs } from './TrialInputs';
 import { useState, type ReactNode } from 'react';
 import { Chat } from '../features/workflows/Authoring';
 import { AuthoringHeader } from '../features/workflows/AuthoringLayout';
@@ -33,6 +34,24 @@ export function Author({
   const examples = Object.values(answers)
     .reverse()
     .find((a) => a.outputs.length && !a.candidate);
+  const [choosing, choose] = useState(false);
+  const files = messages.flatMap((m) =>
+    m.role === 'You' ? (m.attachments?.map((f) => f.name) ?? []) : [],
+  );
+  function prepare(inputIndexes?: number[]) {
+    choose(false);
+    if (!last) return;
+    task.run({ kind: 'prepare', id: last.id, ...(inputIndexes ? { inputIndexes } : {}) }, (r) => {
+      const reply = r.execution;
+      if (reply?.question)
+        update({
+          ...draft,
+          answers: { ...answers, [messages.length]: reply },
+          messages: [...messages, { role: 'Assistant', text: reply.summary }],
+        });
+      if (r.execution?.candidate) setup({ card: r.execution.candidate, source: last });
+    });
+  }
   function send(text: string) {
     const sent = [...messages, { role: 'You' as const, text, attachments }];
     const next = { ...draft, messages: sent, attachments: [], draftMessage: '' };
@@ -80,22 +99,14 @@ export function Author({
         busy={task.pending}
         onNewChat={fresh}
         trialDisabled={!last?.outputs.length || !!draft.draftMessage.trim() || !!attachments.length}
-        onTrial={() =>
-          last &&
-          (last.candidate
-            ? setup({ card: last.candidate, source: examples ?? last })
-            : task.run({ kind: 'prepare', id: last.id }, (r) => {
-                const reply = r.execution;
-                if (reply?.question)
-                  update({
-                    ...draft,
-                    answers: { ...answers, [messages.length]: reply },
-                    messages: [...messages, { role: 'Assistant', text: reply.summary }],
-                  });
-                if (r.execution?.candidate) setup({ card: r.execution.candidate, source: last });
-              }))
-        }
+        onTrial={() => {
+          if (!last) return;
+          if (last.candidate) setup({ card: last.candidate, source: examples ?? last });
+          else if (!draft.repair && files.length > 1) choose(true);
+          else prepare();
+        }}
       />
+      {choosing && <TrialInputs files={files} close={() => choose(false)} prepare={prepare} />}
       <div className="author-layout">
         <Chat
           fixedFiles={!!draft.repair}

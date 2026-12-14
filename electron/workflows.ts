@@ -175,7 +175,7 @@ export class Workflows {
       case 'prepare': {
         if (!this.turns.has(op.id) || !this.result(op.id).outputs.length)
           throw new Problem('Generate examples first.');
-        const job = await this.jobs.submit({ prepare: op.id });
+        const job = await this.jobs.submit({ prepare: op.id, inputIndexes: op.inputIndexes });
         if ('question' in job) {
           const prior = this.turns.get(op.id)!;
           this.turns.set(job.id, {

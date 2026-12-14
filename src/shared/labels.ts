@@ -3,6 +3,10 @@ import { FEATURE_LABELS } from './featureLabels';
 
 export const LABELS = {
   ...FEATURE_LABELS,
+  'Workflow inputs': 'Ulazne datoteke tijeka rada',
+  'Select only the files needed on every run. Uncheck finished examples and add them as references in trial setup.':
+    'Odaberite samo datoteke potrebne za svako pokretanje. Odznačite gotove primjere i dodajte ih kao reference pri postavljanju probe.',
+  'Prepare trial': 'Pripremi probu',
   ...SETTINGS_LABELS,
   'Could not update the language of system dialogs.':
     'Promjena jezika dijaloških okvira nije uspjela.',

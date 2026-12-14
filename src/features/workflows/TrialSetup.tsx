@@ -1,3 +1,4 @@
+import { exampleMatches } from './exampleMatches';
 import { useLanguage } from '../../shared/language';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowDownToLine, FlaskConical, Paperclip, X } from 'lucide-react';
@@ -112,7 +113,8 @@ export function TrialSetup({
   const extension = (name: string) => name.split('.').at(-1)?.toLowerCase();
   const compatible = (name: string, output: string) =>
     !roles || extension(name) === extension(output);
-  const available = (output: string) => !examples || examples.includes(output);
+  const mapped = exampleMatches(outputNames, examples ?? outputNames);
+  const available = (output: string) => mapped.has(output);
   const {
     control,
     getValues,
@@ -198,7 +200,7 @@ export function TrialSetup({
 
   function chooseReference(output: string, value: string) {
     const remaining = getValues('references').filter((reference) => reference.output !== output);
-    if (value === 'assistant') remaining.push({ output, name: output });
+    if (value === 'assistant') remaining.push({ output, name: mapped.get(output)! });
     const file = getValues('referenceFiles').find((candidate) => String(candidate.id) === value);
     if (file) remaining.push({ output, name: file.name, fileId: file.id });
     setValue('references', remaining, { shouldValidate: isSubmitted });
@@ -309,7 +311,10 @@ export function TrialSetup({
                 'references',
                 outputNames
                   .filter((output) => available(output) || referencesByOutput.has(output))
-                  .map((output) => referencesByOutput.get(output) ?? { output, name: output }),
+                  .map(
+                    (output) =>
+                      referencesByOutput.get(output) ?? { output, name: mapped.get(output)! },
+                  ),
                 { shouldValidate: isSubmitted },
               );
               onChange(getValues());

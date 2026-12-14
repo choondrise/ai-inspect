@@ -83,7 +83,16 @@ export const operation = z.discriminatedUnion('kind', [
     parent: z.uuid().optional(),
     repair: z.uuid().optional(),
   }),
-  z.strictObject({ kind: z.literal('prepare'), id: z.uuid() }),
+  z.strictObject({
+    kind: z.literal('prepare'),
+    id: z.uuid(),
+    inputIndexes: z
+      .array(z.int().min(0).max(127))
+      .min(1)
+      .max(128)
+      .refine((a) => a.every((v, i) => !i || v > a[i - 1]!))
+      .optional(),
+  }),
   z.strictObject({
     kind: z.literal('trial'),
     id: z.uuid(),

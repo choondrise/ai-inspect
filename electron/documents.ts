@@ -1,3 +1,4 @@
+import { exampleMatches } from '../src/features/workflows/exampleMatches';
 import { dialogText } from './dialogLanguage';
 import { app, dialog, type BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
@@ -83,6 +84,10 @@ export class Documents {
       throw new Problem('Examples exceed the workflow size limit.');
     return this.jobs.operation('downloading', async (signal) => {
       const references: Input[] = [];
+      const examples = exampleMatches(
+        outputs,
+        job.outputs.map((o) => o.name),
+      );
       for (const [i, id] of ids.entries()) {
         const name = outputs[i]!;
         const internal =
@@ -92,7 +97,7 @@ export class Documents {
           references.push({ ...selected, name: internal });
           continue;
         }
-        const index = job.outputs.findIndex((o) => o.name === name);
+        const index = job.outputs.findIndex((o) => o.name === examples.get(name));
         const item = job.outputs[index];
         if (!item) throw new Problem('Choose a reference for ' + name + '.');
         const parts: Buffer[] = [];

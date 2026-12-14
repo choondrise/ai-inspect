@@ -59,7 +59,7 @@ export class FailedRun extends Problem {
 type Start =
   | { repair: string; message: string }
   | { script: string; inputs: Input[]; project?: Project }
-  | { prepare: string }
+  | { prepare: string; inputIndexes?: number[] | undefined }
   | { reply: string; questionId: string; answer: string }
   | { parent: string; parentResultHash: string; message: string };
 const isolationFailure =
@@ -267,7 +267,12 @@ export class Jobs {
               : 'prepare' in start
                 ? identity.parse(
                     await this.api.call('/jobs/' + start.prepare + '/prepare-workflow', {
-                      body: { requestKey, name: 'New workflow', kind: 'deterministic' },
+                      body: {
+                        requestKey,
+                        name: 'New workflow',
+                        kind: 'deterministic',
+                        inputIndexes: start.inputIndexes,
+                      },
                       signal,
                     }),
                   )
