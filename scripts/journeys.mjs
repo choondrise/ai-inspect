@@ -1,3 +1,4 @@
+import { tourJourney } from './tour-journey.mjs';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
@@ -59,6 +60,7 @@ async function devCheck() {
     await server.listen();
     const page = await browser.newPage();
     await page.goto(server.resolvedUrls.local[0]);
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
     await page.getByRole('heading', { name: 'Workflow catalog' }).waitFor();
     await page.getByRole('button', { name: 'New workflow' }).click();
     await page.getByRole('textbox', { name: 'Message' }).waitFor();
@@ -72,9 +74,26 @@ async function checkSidebar(page, nav) {
   const divider = nav.getByRole('separator', { name: 'Resize workspace sidebar' });
   const click = (name) => nav.getByRole('button', { name, exact: true }).click();
   const width = () => nav.evaluate((node) => node.offsetWidth);
+  const centers = () =>
+    nav.evaluate((node) => {
+      const origin = node.getBoundingClientRect();
+      return Array.from(
+        node.querySelectorAll('button:not(.draft-list button) svg:first-child, .status-dot'),
+        (icon) => {
+          const rect = icon.getBoundingClientRect();
+          return [rect.x + rect.width / 2 - origin.x, rect.y + rect.height / 2 - origin.y];
+        },
+      );
+    });
   const initial = await width();
   for (const mode of ['Fit', 'Real size']) {
     await page.getByRole('button', { name: mode, exact: true }).click();
+    const open = await centers();
+    assert.equal(open.length, 6);
+    await click('Collapse sidebar');
+    assert.deepEqual(await centers(), open, mode + ' collapsed icons stay in place');
+    await click('Expand sidebar');
+    assert.deepEqual(await centers(), open, mode + ' expanded icons stay in place');
     await divider.scrollIntoViewIfNeeded();
     const box = await divider.boundingBox();
     const start = box.x + box.width / 2;
@@ -112,12 +131,8 @@ async function checkSidebar(page, nav) {
   await click('Collapse sidebar');
   await click('History');
   assert.equal(await width(), max);
-  const captionStyle = (name) =>
-    nav.getByText(name, { exact: true }).evaluate((node) => {
-      const style = getComputedStyle(node);
-      return [style.fontFamily, style.fontSize, style.fontWeight, style.color];
-    });
-  assert.deepEqual(await captionStyle('Drafts'), await captionStyle('Workspace'));
+  assert.equal(await nav.getByText('Drafts', { exact: true }).count(), 0);
+  assert.equal(await nav.locator('.sidebar-heading .lucide-menu').count(), 1);
   await click('History');
   await divider.press('Home');
   assert.equal(await width(), initial);
@@ -141,6 +156,7 @@ async function journeys() {
   const click = (name) => role('button', name).click();
   const nav = page.getByRole('navigation', { name: 'AI Inspect workspace' });
   const catalog = () => nav.getByRole('button', { name: 'Workflows' }).click();
+  await click('Run');
   await click('Compact');
   await click('Real size');
   await scan(page, 'Catalog');
@@ -345,7 +361,7 @@ async function journeys() {
   await click('History');
   await click('Live trial panel');
   await click('Record choice');
-  await page.getByText('3 of 3 decisions recorded', { exact: true }).waitFor();
+  await page.getByText('3 of 6 decisions recorded', { exact: true }).waitFor();
   await scan(page, 'Side panel');
   await click('Recorded · Reopen');
   await click('Dedicated review');
@@ -408,6 +424,7 @@ async function journeys() {
 }
 try {
   await devCheck();
+  await tourJourney(browser, scan);
   await journeys();
 } finally {
   await browser.close();

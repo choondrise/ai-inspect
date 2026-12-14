@@ -1,11 +1,25 @@
 import { z } from 'zod';
 
-export type Screen = 'catalog' | 'setup' | 'result' | 'chat' | 'trial';
+export type Screen =
+  'welcome' | 'tour' | 'settings' | 'catalog' | 'setup' | 'result' | 'chat' | 'trial';
 export type Scenario = 'example' | 'empty' | 'issue';
-export type Layouts = {
-  catalog: 'list' | 'tiles';
-  setup: 'single' | 'guided';
-  author: 'review' | 'side';
+export const layoutOptions = {
+  welcome: z.enum(['split', 'center']),
+  tour: z.enum(['light', 'dark']),
+  settings: z.enum(['cards', 'rows']),
+  catalog: z.enum(['list', 'tiles']),
+  setup: z.enum(['single', 'guided']),
+  author: z.enum(['review', 'side']),
+};
+export type Layouts = { [K in keyof typeof layoutOptions]: z.infer<(typeof layoutOptions)[K]> };
+
+export const approvedLayouts: Layouts = {
+  welcome: 'split',
+  tour: 'light',
+  settings: 'rows',
+  catalog: 'list',
+  setup: 'guided',
+  author: 'review',
 };
 
 export const outputFormats = {

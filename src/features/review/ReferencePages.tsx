@@ -11,7 +11,7 @@ export function BusinessRules({ onPreview }: { onPreview: (screen: Screen) => vo
         <p>Agreed behavior for the desktop pilot, with links to the corresponding screens.</p>
       </header>
       <section className="reference-card">
-        <h2>Workflow rules</h2>
+        <h2>Workflow and onboarding rules</h2>
         <div className="table-scroll">
           <table>
             <thead>
@@ -88,6 +88,11 @@ export function BusinessRules({ onPreview }: { onPreview: (screen: Screen) => vo
             </thead>
             <tbody>
               <tr>
+                <th scope="row">First visit</th>
+                <td>Welcome → Connected → Tour completed or skipped</td>
+                <td>Start work or replay the walkthrough from Settings.</td>
+              </tr>
+              <tr>
                 <th scope="row">Report run</th>
                 <td>Confirm inputs → Processing → Ready, failed, or cancelled</td>
                 <td>
@@ -114,6 +119,15 @@ export function BusinessRules({ onPreview }: { onPreview: (screen: Screen) => vo
             </tbody>
           </table>
         </div>
+      </section>
+      <section className="reference-card">
+        <h2>Future setup with a short code</h2>
+        <p>
+          Once AI Inspect is available in the Microsoft Store, the operator will install the app and
+          enter a short invitation code. The service owner will generate that code on the client’s
+          server. The app will use it to find the server and connect the device. Each code will work
+          once and expire one week after issue. This preview simulates the connection.
+        </p>
       </section>
     </div>
   );

@@ -1,6 +1,6 @@
-import { ArrowDownToLine } from 'lucide-react';
-import { Button } from '../../shared/ui';
-import { FileTypeIcon } from './FileTypeIcon';
+import { AssistantDownloads } from './AssistantDownloads';
+import { useLanguage } from '../../shared/language';
+import { demoName } from './demoLabels';
 import type { ReplyFiles } from './Authoring';
 import type { SaveRequest } from './SaveFile';
 import { createDemoArchive, createDemoFile, demoOutput } from './simulated-documents';
@@ -13,6 +13,7 @@ export function AssistantFiles({
   saving: boolean;
   onSave: (request: SaveRequest) => void;
 }) {
+  const { locale } = useLanguage();
   const outputs = files.kinds.map((kind, index) => demoOutput(kind, files.date, index));
   const archive = outputs.length > 3;
   const downloads = archive
@@ -20,25 +21,11 @@ export function AssistantFiles({
     : outputs.map((output) => ({ name: output.name, create: () => createDemoFile(output) }));
 
   return (
-    <ul className="assistant-files" aria-label="Files from the assistant">
-      {downloads.map((download) => (
-        <li className="assistant-file" key={download.name}>
-          <FileTypeIcon filename={download.name} />
-          <div className="assistant-file-details">
-            <span>{download.name}</span>
-            {archive && <small>{outputs.length} files</small>}
-          </div>
-          <Button
-            className="assistant-file-download"
-            aria-label={`Download ${download.name}`}
-            title={`Download ${download.name}`}
-            disabled={saving}
-            onClick={() => onSave(download)}
-          >
-            <ArrowDownToLine size={16} aria-hidden="true" />
-          </Button>
-        </li>
-      ))}
-    </ul>
+    <AssistantDownloads
+      names={downloads.map((download) => demoName(download.name, locale))}
+      archivedCount={archive ? outputs.length : undefined}
+      saving={saving}
+      onSave={(index) => onSave(downloads[index]!)}
+    />
   );
 }

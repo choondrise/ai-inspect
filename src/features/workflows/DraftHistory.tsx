@@ -131,7 +131,6 @@ export function DraftHistory({
         )}
       </button>
       <div className="draft-list" hidden={collapsed || !open} id={id}>
-        <p className="nav-caption">{t('Drafts')}</p>
         {!entries.length && <p>{t('No drafts yet')}</p>}
         {entries.map((item) => {
           const name = draftTitle(item);

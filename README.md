@@ -4,9 +4,17 @@ AI Inspect includes an [Electron development build](docs/desktop.md) for inspect
 
 Run `npm run desktop:welcome` to [test first launch](docs/desktop.md#first-launch-and-settings) with a disposable profile. Your regular desktop settings stay separate.
 
+See the [Microsoft Store publishing guide](docs/microsoft-store.md) for publisher registration, MSIX preparation and certification.
+
 ## Design review
 
-Open `AI Inspect - Design Review.html` directly from disk. The review shell contains Designs, Business rules, and Questions. The embedded desktop screens use fictional files and simulated state. The exported Word example is a synthetic document generated in the browser.
+Run `npm run build` to generate the single file from source. Open `AI Inspect - Design Review.html` directly from disk. Choose **Expand preview** for a larger view, then **Connect to demo server** to start the walkthrough. Skip or finish to open Workflows. Use **Settings → Replay walkthrough** to repeat it. **Issue** simulates a failed first connection with a retry.
+
+Choose **English** or **Hrvatski** on Welcome or in Settings. All 40 walkthrough steps use that language, including replay.
+
+Use **Return to review** to compare the Welcome, Guided tour and App settings alternatives. Record a choice for each and use **Copy choices** to share the decisions.
+
+The review shell contains Designs, Business rules, and Questions. The embedded desktop screens use fictional files and simulated state. The exported Word example is a synthetic document generated in the browser.
 
 The window presets set both width and height. **Fit** shows the entire window at its original proportions. **Real size** shows it at 100%, with scrolling when it exceeds the preview area.
 

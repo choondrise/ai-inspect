@@ -36,35 +36,10 @@ async function checkWindow(app) {
   await page.getByText('Welcome to AI Inspect').waitFor();
   await page.bringToFront();
   await page.waitForFunction(() => document.visibilityState === 'visible');
-  const sidebar = page.getByRole('navigation', { name: 'AI Inspect workspace' });
-  await sidebar.getByText('Not configured').waitFor();
-  assert.equal(await page.locator('.desktop > header').count(), 0);
-  assert.match(await page.locator('.app-footer').innerText(), /AI Inspect · v\d+/);
-  const settings = sidebar.getByRole('button', { name: 'Settings' });
-  const bottomGap = () =>
-    settings.evaluate(
-      (el) => el.closest('nav').getBoundingClientRect().bottom - el.getBoundingClientRect().bottom,
-    );
-  assert.ok((await bottomGap()) < 150);
-  const splitter = sidebar.getByRole('separator');
-  await splitter.press('End');
-  assert.equal(await splitter.getAttribute('aria-valuenow'), '19');
-  await splitter.press('Enter');
-  assert.ok((await bottomGap()) < 150);
-  const expand = sidebar.getByRole('button', { name: 'Expand sidebar' });
-  assert.equal(await expand.evaluate((el) => document.activeElement === el), true);
-  await page.keyboard.press('Enter');
-  assert.equal(await splitter.getAttribute('aria-valuenow'), '19');
-  await sidebar.getByRole('button', { name: 'Collapse sidebar' }).click();
-  await expand.click();
-  assert.equal(await splitter.getAttribute('aria-valuenow'), '19');
-  await splitter.press('Home');
-  assert.equal(await sidebar.locator('.language-flag').count(), 0);
+  assert.equal(await page.locator('.app-nav,.app-footer,.window-title').count(), 0);
+  await page.locator('.welcome-panel[data-layout="split"]').waitFor();
   await page.getByRole('button', { name: 'Hrvatski' }).press('Enter');
   await page.waitForFunction(() => document.documentElement.lang === 'hr');
-  const hrvatski = page.getByRole('navigation', { name: 'Radni prostor AI Inspect' });
-  await hrvatski.getByRole('button', { name: 'Postupci' }).waitFor();
-  await hrvatski.getByText('Nije postavljeno').waitFor();
   await page.getByRole('heading', { name: 'Dobro došli u AI Inspect' }).waitFor();
   await page
     .getByText('Odaberite instalacijsku datoteku koju ste dobili od administratora.')
@@ -77,7 +52,7 @@ async function checkWindow(app) {
   });
   const configure = page.getByRole('button', { name: 'Postavi vezu' });
   await configure.click();
-  await hrvatski.getByText('Nije postavljeno').waitFor();
+  await configure.waitFor();
   await page
     .getByText('Odaberite instalacijsku datoteku koju ste dobili od administratora.')
     .waitFor();
@@ -100,7 +75,7 @@ async function checkWindow(app) {
   );
   await page.getByRole('button', { name: 'English' }).click();
   await page.waitForFunction(() => document.documentElement.lang === 'en');
-  await sidebar.getByText('Not configured').waitFor();
+
   assert.equal(page.url(), 'app://inspect/index.html');
   assert.deepEqual(
     await page.evaluate(() => [
@@ -120,7 +95,7 @@ async function checkWindow(app) {
     ),
     true,
   );
-  await sidebar.getByRole('button', { name: 'Settings' }).click();
+
   const languages = page.getByRole('group', { name: 'Language' });
   assert.equal(await languages.locator('svg.language-flag').count(), 2);
   assert.equal(
@@ -128,10 +103,9 @@ async function checkWindow(app) {
     'true',
   );
   await languages.getByRole('button', { name: 'Hrvatski' }).click();
-  await page.getByRole('heading', { name: 'Postavke' }).waitFor();
+
   await page.getByRole('group', { name: 'Jezik' }).getByRole('button', { name: 'English' }).click();
-  await page.getByText('Connect your server first.').waitFor();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+
   await page.getByText('Welcome to AI Inspect').waitFor();
   assert.equal(app.windows().length, 1);
   console.log('Desktop launch, restricted bridge, navigation, onboarding and settings passed.');

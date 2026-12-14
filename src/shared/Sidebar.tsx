@@ -1,5 +1,5 @@
 import { useLanguage } from './language';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Menu } from 'lucide-react';
 import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 const minimum = 10.25;
 const maximum = 19;
@@ -19,7 +19,6 @@ export function Sidebar({
   const toggle = useRef<HTMLButtonElement>(null);
   const id = useId();
   const label = collapsed ? t('Expand sidebar') : t('Collapse sidebar');
-  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
   return (
     <nav
       id={id}
@@ -29,7 +28,6 @@ export function Sidebar({
       aria-label={t('AI Inspect workspace')}
     >
       <div className="sidebar-heading">
-        {!collapsed && <span className="nav-caption">{t('Workspace')}</span>}
         <button
           type="button"
           ref={toggle}
@@ -38,8 +36,9 @@ export function Sidebar({
           aria-expanded={!collapsed}
           onClick={() => setCollapsed(!collapsed)}
         >
-          <ToggleIcon size={17} />
+          <Menu size={18} aria-hidden="true" />
         </button>
+        {!collapsed && <span className="nav-caption">{t('Workspace')}</span>}
       </div>
       {children(collapsed, () => setCollapsed(false))}
       {!collapsed && (

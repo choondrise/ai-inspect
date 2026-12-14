@@ -96,7 +96,7 @@ export function TrialSetup({
   onRun: (configuration: TrialConfiguration) => void;
   onReturn: () => void;
 }) {
-  const { t, message } = useLanguage();
+  const { t, message, locale } = useLanguage();
   const [unmatchedOnly, setUnmatchedOnly] = useState(false);
   const identity = useId();
   const testInput = useRef<HTMLInputElement>(null);
@@ -405,13 +405,17 @@ export function TrialSetup({
           ? t(
               'Comparison checks exact file bytes. Formatting and timestamps can cause differences.',
             )
-          : 'This demo simulates the comparison.'}
+          : locale === 'hr'
+            ? 'Usporedba je u ovom prikazu simulirana.'
+            : 'This demo simulates the comparison.'}
       </p>
       <div className="form-actions trial-footer">
-        <Button onClick={onReturn}>{t('Back to authoring')}</Button>
-        <Button tone="primary" type="submit">
-          <FlaskConical size={16} /> {t('Generate and compare outputs')}
-        </Button>
+        <div className="form-actions">
+          <Button onClick={onReturn}>{t('Back to authoring')}</Button>
+          <Button tone="primary" type="submit">
+            <FlaskConical size={16} /> {t('Generate and compare outputs')}
+          </Button>
+        </div>
       </div>
     </form>
   );

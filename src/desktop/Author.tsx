@@ -1,9 +1,6 @@
-import { useLanguage } from '../shared/language';
 import { useState, type ReactNode } from 'react';
-import { ArrowLeft, Plus, FlaskConical, ArrowRight } from 'lucide-react';
-import { Button } from '../shared/ui';
 import { Chat } from '../features/workflows/Authoring';
-import { AuthoringProgress } from '../features/workflows/AuthoringProgress';
+import { AuthoringHeader } from '../features/workflows/AuthoringLayout';
 import { newDraft, type Draft } from '../features/workflows/drafts';
 import { type Execution, type SavedCard } from './workflow';
 import { Feedback, Results } from './Results';
@@ -30,7 +27,6 @@ export function Author({
   published: () => void;
   back: () => void;
 }) {
-  const { t } = useLanguage();
   const [prepared, setup] = useState<{ card: SavedCard; source: Execution }>();
   const { messages, answers, attachments } = draft;
   const last = answers[messages.length - 1];
@@ -77,54 +73,29 @@ export function Author({
     );
   return (
     <main className="app-main app-main-chat">
-      <Button className="back" tone="quiet" disabled={task.pending} onClick={back}>
-        <ArrowLeft size={16} /> {t('Workflows')}
-      </Button>
-      <AuthoringProgress current="Authoring" />
-      <div className="app-heading author-heading">
-        <div>
-          <h2>{draft.repair ? draft.title : t('Workflow authoring')}</h2>
-          <p className={draft.repair ? 'repair-help' : undefined}>
-            {draft.repair
-              ? t(
-                  'Describe the fix. Sending will reuse the failed files and diagnostics. The published version stays active until you approve the repair.',
-                )
-              : draft.title || t('Describe the document rules, then test them on examples.')}
-          </p>
-        </div>
-        <div className="chat-actions">
-          <Button disabled={task.pending} onClick={fresh}>
-            <Plus size={16} /> {t('New chat')}
-          </Button>
-          <Button
-            tone="primary"
-            disabled={
-              task.pending ||
-              !last?.outputs.length ||
-              !!draft.draftMessage.trim() ||
-              !!attachments.length
-            }
-            onClick={() =>
-              last &&
-              (last.candidate
-                ? setup({ card: last.candidate, source: examples ?? last })
-                : task.run({ kind: 'prepare', id: last.id }, (r) => {
-                    const reply = r.execution;
-                    if (reply?.question)
-                      update({
-                        ...draft,
-                        answers: { ...answers, [messages.length]: reply },
-                        messages: [...messages, { role: 'Assistant', text: reply.summary }],
-                      });
-                    if (r.execution?.candidate)
-                      setup({ card: r.execution.candidate, source: last });
-                  }))
-            }
-          >
-            <FlaskConical size={17} /> {t('Set up trial')} <ArrowRight size={16} />
-          </Button>
-        </div>
-      </div>
+      <AuthoringHeader
+        onBack={back}
+        title={draft.title}
+        repair={!!draft.repair}
+        busy={task.pending}
+        onNewChat={fresh}
+        trialDisabled={!last?.outputs.length || !!draft.draftMessage.trim() || !!attachments.length}
+        onTrial={() =>
+          last &&
+          (last.candidate
+            ? setup({ card: last.candidate, source: examples ?? last })
+            : task.run({ kind: 'prepare', id: last.id }, (r) => {
+                const reply = r.execution;
+                if (reply?.question)
+                  update({
+                    ...draft,
+                    answers: { ...answers, [messages.length]: reply },
+                    messages: [...messages, { role: 'Assistant', text: reply.summary }],
+                  });
+                if (r.execution?.candidate) setup({ card: r.execution.candidate, source: last });
+              }))
+        }
+      />
       <div className="author-layout">
         <Chat
           fixedFiles={!!draft.repair}
@@ -147,7 +118,7 @@ export function Author({
             !task.pending &&
             update({ ...draft, attachments: attachments.filter((f) => f.id !== id) })
           }
-          filesFor={(_, i) => answers[i] && <Results chat task={task} result={answers[i]} />}
+          filesFor={(_, i) => answers[i] && <Results task={task} result={answers[i]} />}
           feedback={
             task.kind === 'pick' ? null : (
               <>

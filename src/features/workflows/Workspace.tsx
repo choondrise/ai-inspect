@@ -1,15 +1,18 @@
+import { useLanguage } from '../../shared/language';
+import { Walkthrough } from './TourPlayer';
+import { demoName } from './demoLabels';
+import { ReviewPreferencesProvider, Welcome, Settings } from './ReviewPreferences';
+
 import { StopReply } from '../../shared/StopReply';
 import { AssistantFiles } from './DemoAssistantFiles';
-import { AuthoringProgress } from './AuthoringProgress';
+import { AuthoringHeader, TrialHeader, TrialLoading, trialTitle } from './AuthoringLayout';
 import {
   ArrowDownToLine,
   ArrowLeft,
-  ArrowRight,
   Check,
   CircleAlert,
   FlaskConical,
   LoaderCircle,
-  Plus,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
@@ -59,17 +62,59 @@ const starterMessages: Message[] = [
   },
 ];
 
-export function Workspace({
-  screen,
-  layouts,
-  scenario,
-  onNavigate,
-}: {
+type WorkspaceProps = {
   screen: Screen;
   layouts: Layouts;
   scenario: Scenario;
   onNavigate: (screen: Screen) => void;
-}) {
+};
+
+export function Workspace(props: WorkspaceProps) {
+  return (
+    <ReviewPreferencesProvider>
+      <Session {...props} />
+      {props.screen === 'tour' && (
+        <AppWindow>
+          <Walkthrough
+            header={<PreviewTitle />}
+            layouts={props.layouts}
+            exit={() => props.onNavigate('catalog')}
+            settings={
+              <div className="app-main">
+                <Settings
+                  layout={props.layouts.settings}
+                  onBack={() => props.onNavigate('catalog')}
+                  onReplay={() => props.onNavigate('tour')}
+                />
+              </div>
+            }
+          />
+        </AppWindow>
+      )}
+    </ReviewPreferencesProvider>
+  );
+}
+
+function PreviewTitle() {
+  const hr = useLanguage().locale === 'hr';
+  return (
+    <div className="window-title">
+      <BrandLogo />
+      <strong>AI Inspect</strong>
+      <span>{hr ? 'Pregled aplikacije' : 'Desktop preview'}</span>
+      <div className="window-controls" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
+    </div>
+  );
+}
+
+function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
+  const { locale, t } = useLanguage();
+  const hr = locale === 'hr';
+  const [connected, setConnected] = useState(false);
   const [selected, setSelected] = useState<Workflow>(workflows[0]!);
   const [runWorkflow, setRunWorkflow] = useState(selected);
   const [catalog, setCatalog] = useState(scenario === 'empty' ? [] : workflows);
@@ -167,6 +212,8 @@ export function Workspace({
     },
     [timers],
   );
+
+  if (screen === 'tour') return null;
 
   function refreshCatalog() {
     const alreadyAvailable = catalog.some((workflow) => workflow.id === refreshedWorkflow.id);
@@ -351,7 +398,13 @@ export function Workspace({
     navigate('chat');
   }
 
-  const checks = trialChecks(failedTrial, published ? trial.checkTables : checkTables);
+  const checks = trialChecks(failedTrial, published ? trial.checkTables : checkTables).map(
+    (check) => ({
+      ...check,
+      label: demoName(check.label, locale),
+      detail: demoName(check.detail, locale),
+    }),
+  );
   const trialPanel =
     trial.stage === 'unprepared' ? (
       <div className="result-state">
@@ -362,12 +415,7 @@ export function Workspace({
         </Button>
       </div>
     ) : preparing ? (
-      <div className="result-state">
-        <LoaderCircle className="spinner" size={27} aria-hidden="true" />
-        <h3 role="status">Preparing workflow and checks…</h3>
-        <p>You can keep using the app while the assistant prepares the trial.</p>
-        <StopReply onStop={cancelPreparation} />
-      </div>
+      <TrialLoading stage="preparing" onStop={cancelPreparation} />
     ) : trial.stage === 'setup' ? (
       <TrialSetup
         checks={checks}
@@ -381,25 +429,15 @@ export function Workspace({
         onRun={startTrial}
         onReturn={closeTrialSetup}
       />
-    ) : trialBusy ? (
-      <section className="trial-layout" aria-label="Trial progress">
-        <div className="result-state" role="status">
-          <LoaderCircle className="spinner" size={27} aria-hidden="true" />
-          <h3>
-            {trial.stage === 'generating' ? 'Generating outputs…' : 'Checking against references…'}
-          </h3>
-          <p>
-            {trial.stage === 'generating'
-              ? 'Running the draft workflow with your test files.'
-              : 'Comparing the generated files with your selected references.'}
-          </p>
-        </div>
-        <div className="form-actions">
-          <StopReply onStop={returnToTrialSetup} />
-        </div>
-      </section>
+    ) : trial.stage === 'generating' || trial.stage === 'checking' ? (
+      <TrialLoading stage={trial.stage} onStop={returnToTrialSetup} />
     ) : (
       <Trial
+        reviewHint={
+          hr
+            ? 'Simulirane provjere · Prije objave pregledajte datoteke.'
+            : 'Simulated checks · Review the files before publishing.'
+        }
         configuration={trial.configuration}
         checks={checks}
         published={published}
@@ -431,21 +469,13 @@ export function Workspace({
         : reviewingTrial
           ? 'Review trial'
           : 'Trial setup';
-  const trialTitle = preparing
-    ? 'Preparing trial'
-    : published
-      ? 'Workflow published'
-      : reviewingTrial
-        ? 'Review trial'
-        : trialBusy
-          ? 'Trial in progress'
-          : 'Trial setup';
+  const stage = trial.stage === 'unprepared' ? 'setup' : trial.stage;
   const trialAction = reviewingTrial
     ? 'Review trial'
     : trialBusy
       ? 'View trial progress'
       : 'Set up trial';
-  const backAction =
+  const backAction: { label: Parameters<typeof t>[0]; onClick: () => void } =
     screen === 'result'
       ? { label: 'Run setup', onClick: returnToRunSetup }
       : screen === 'trial'
@@ -467,304 +497,313 @@ export function Workspace({
 
   return (
     <AppWindow>
-      <div className="window-title">
-        <BrandLogo />
-        <strong>AI Inspect</strong>
-        <span>Desktop preview</span>
-        <div className="window-controls" aria-hidden="true">
-          <i />
-          <i />
-          <i />
-        </div>
-      </div>
-      <div className="window-body">
-        <WorkspaceSidebar
-          navigate={navigate}
-          busy={turn === 'running' || trialBusy}
-          drafts={drafts}
-          active={screen === 'chat' || screen === 'trial'}
-          onSelect={selectDraft}
-          onDelete={deleteDraft}
-          onRename={(target, title) =>
-            setDrafts((current) => updateDraft(current, target, { title }))
-          }
+      <PreviewTitle />
+      {screen === 'welcome' ? (
+        <Welcome
+          layout={layouts.welcome}
+          scenario={scenario}
+          onConnected={() => {
+            setConnected(true);
+            navigate(connected ? 'catalog' : 'tour');
+          }}
         />
-        <div
-          key={screen}
-          className={`app-main app-main-${screen}`}
-          role={screen === 'result' ? 'region' : undefined}
-          aria-label={screen === 'result' ? 'Workflow results' : undefined}
-          tabIndex={screen === 'result' ? 0 : undefined}
-        >
-          {screen === 'catalog' ? (
-            <Catalog
-              list={catalog}
-              query={query}
-              onSearch={setQuery}
-              tiles={layouts.catalog === 'tiles'}
-              onSelect={(workflow) => {
-                setSelected(workflow);
-                navigate('setup');
-              }}
-              onAuthor={newChat}
-              onEdit={(updated) => {
-                setCatalog((current) =>
-                  current.map((item) => (item.id === updated.id ? updated : item)),
-                );
-                if (selected.id === updated.id) setSelected(updated);
-              }}
-              refreshState={refreshState}
-              onRefresh={refreshCatalog}
-            />
-          ) : (
-            <>
-              <Button className="back" tone="quiet" onClick={backAction.onClick}>
-                <ArrowLeft size={16} /> {backAction.label}
-              </Button>
-              {(screen === 'chat' || screen === 'trial') && (
-                <AuthoringProgress current={currentStep} />
-              )}
-              <div className={screen === 'chat' ? 'app-heading author-heading' : 'app-heading'}>
-                <div>
-                  <h2 ref={heading} tabIndex={-1}>
-                    {screen === 'setup'
-                      ? selected.name
-                      : screen === 'result'
-                        ? 'Report result'
-                        : screen === 'chat'
-                          ? 'Workflow authoring'
-                          : trialTitle}
-                  </h2>
-                  <p>
-                    {screen === 'setup'
-                      ? 'Confirm the source files and date before you run.'
-                      : screen === 'result'
-                        ? 'Save the generated files to review them in your document tools.'
-                        : screen === 'chat'
-                          ? active.title ||
-                            'Describe the document rules, then test them on examples.'
-                          : published
-                            ? 'The workflow is available in the catalog.'
-                            : reviewingTrial
-                              ? 'Check the outputs and comparison results before publishing.'
-                              : trialBusy
-                                ? 'You can return to authoring while the trial runs.'
-                                : 'Choose test inputs and a reference for each expected output.'}
-                  </p>
-                </div>
-                {screen === 'chat' && (
-                  <div className="chat-actions">
-                    <Button onClick={newChat}>
-                      <Plus size={16} />
-                      New chat
-                    </Button>
-                    <Button
-                      tone="primary"
-                      disabled={
-                        !trialReady ||
-                        turn === 'running' ||
-                        (layouts.author === 'side' && inlineTrial)
-                      }
-                      onClick={openTrial}
-                    >
-                      <FlaskConical size={17} /> {trialAction} <ArrowRight size={16} />
-                    </Button>
-                  </div>
-                )}
-              </div>
-              {screen === 'setup' && (
-                <RunSetup
-                  workflow={selected}
-                  guided={layouts.setup === 'guided'}
-                  scenario={scenario}
-                  previousSetup={selected.id === runWorkflow.id ? submitted : null}
-                  inputPreference={inputPreference}
-                  onInputPreferenceChange={(preference) =>
-                    setInputPreferences((current) => ({ ...current, [selected.id]: preference }))
-                  }
-                  onRun={startRun}
-                />
-              )}
-              {screen === 'result' && (
-                <section className="result-panel">
-                  {run === 'running' && (
-                    <div className="result-state">
-                      <LoaderCircle className="spinner" size={27} />
-                      <h3>Processing files</h3>
-                      <p>The demo runner is preparing the result.</p>
-                      <StopReply
-                        onStop={() => {
-                          window.clearTimeout(runTimer.current);
-                          setRun('stopped');
-                        }}
-                      />
-                    </div>
-                  )}
-                  {(run === 'failed' || run === 'stopped' || run === 'idle') && (
-                    <div className="result-state">
-                      <CircleAlert size={27} />
-                      <h3>
-                        {run === 'failed'
-                          ? 'The workbook could not be validated'
-                          : run === 'stopped'
-                            ? 'Run cancelled'
-                            : 'No result yet'}
-                      </h3>
-                      <p>
-                        {run === 'failed'
-                          ? 'A required progress column is missing. Check the workbook and confirm the files again.'
-                          : 'Open run setup to start a new run.'}
-                      </p>
-                      <Button
-                        tone="primary"
-                        onClick={() => {
-                          setForceError(false);
-                          returnToRunSetup();
-                        }}
-                      >
-                        Review inputs
-                      </Button>
-                    </div>
-                  )}
-                  {run === 'ready' && (
-                    <>
-                      <div className="result-tools">
-                        <span className="tag">
-                          <Check size={14} /> Files ready
-                        </span>
-                        {outputs.length > 1 && (
-                          <Button
-                            tone="primary"
-                            disabled={saving}
-                            onClick={() => {
-                              const name = `${runWorkflow.name.replace(/[<>:"/\\|?*]/g, '-')} - ${setup.date}.zip`;
-                              void save({ name, create: () => createDemoArchive(outputs) });
-                            }}
-                          >
-                            <ArrowDownToLine size={16} /> Save all
-                          </Button>
-                        )}
-                      </div>
-                      {outputs.length > 3 && (
-                        <h3 className="output-count">Output files · {outputs.length}</h3>
-                      )}
-                      <ul className="file-list" aria-label="Output files">
-                        {outputs.map((output) => (
-                          <li className="file-result" key={output.name}>
-                            <FileTypeIcon filename={output.name} large />
-                            <div>
-                              <h3>{output.name}</h3>
-                              <p>{output.format} file</p>
-                            </div>
-                            <Button
-                              aria-label={`Save ${output.name}`}
-                              disabled={saving}
-                              onClick={() => {
-                                void save({
-                                  name: output.name,
-                                  create: () => createDemoFile(output),
-                                });
-                              }}
-                            >
-                              <ArrowDownToLine size={16} /> Save
-                            </Button>
-                          </li>
-                        ))}
-                      </ul>
-                      {saveStatus && (
-                        <p className="hint" role="status">
-                          {saveStatus}
-                        </p>
-                      )}
-                      {saveError && (
-                        <p className="notice" role="alert">
-                          {saveError}
-                        </p>
-                      )}
-                    </>
-                  )}
-                </section>
-              )}
-              {screen === 'chat' && (
-                <div className={`author-layout ${layouts.author === 'side' ? 'author-side' : ''}`}>
-                  <Chat
-                    key={id + '-' + chatSession}
-                    initialPrompt={draftMessage}
-                    onDraftChange={(text) => change({ draftMessage: text })}
-                    messages={messages}
-                    attachments={attachments}
-                    turn={turn}
-                    trialRunning={trialBusy}
-                    onSend={send}
-                    onStop={() => {
-                      cancelTimer(id);
-                      change({ turn: 'stopped' });
-                    }}
-                    onAttach={(names) =>
-                      change({
-                        attachments: [
-                          ...attachments,
-                          ...names
-                            .filter((name) => !attachments.some((item) => item.name === name))
-                            .map((name) => ({ id: name, name })),
-                        ],
-                      })
-                    }
-                    onRemove={(fileId) =>
-                      change({ attachments: attachments.filter((item) => item.id !== fileId) })
-                    }
-                    filesFor={(message) =>
-                      message.role === 'Assistant' &&
-                      message.files && (
-                        <AssistantFiles
-                          files={message.files}
-                          saving={saving}
-                          onSave={(request) => void save(request)}
-                        />
-                      )
+      ) : (
+        <div className="window-body" lang={locale}>
+          <WorkspaceSidebar
+            settings={screen === 'settings'}
+            navigate={navigate}
+            busy={turn === 'running' || trialBusy}
+            drafts={drafts}
+            active={screen === 'chat' || screen === 'trial'}
+            onSelect={selectDraft}
+            onDelete={deleteDraft}
+            onRename={(target, title) =>
+              setDrafts((current) => updateDraft(current, target, { title }))
+            }
+          />
+          <div
+            key={screen}
+            className={`app-main app-main-${screen}`}
+            role={screen === 'result' ? 'region' : undefined}
+            aria-label={screen === 'result' ? 'Workflow results' : undefined}
+            tabIndex={screen === 'result' ? 0 : undefined}
+          >
+            {screen === 'settings' ? (
+              <Settings
+                layout={layouts.settings}
+                onReplay={() => navigate('tour')}
+                onBack={() => navigate('catalog')}
+              />
+            ) : screen === 'catalog' ? (
+              <Catalog
+                list={catalog}
+                query={query}
+                onSearch={setQuery}
+                tiles={layouts.catalog === 'tiles'}
+                onSelect={(workflow) => {
+                  setSelected(workflow);
+                  navigate('setup');
+                }}
+                onAuthor={newChat}
+                onEdit={(updated) => {
+                  setCatalog((current) =>
+                    current.map((item) => (item.id === updated.id ? updated : item)),
+                  );
+                  if (selected.id === updated.id) setSelected(updated);
+                }}
+                refreshState={refreshState}
+                onRefresh={refreshCatalog}
+              />
+            ) : (
+              <>
+                {screen === 'chat' ? (
+                  <AuthoringHeader
+                    heading={heading}
+                    onBack={backAction.onClick}
+                    current={currentStep}
+                    title={active.title}
+                    onNewChat={newChat}
+                    onTrial={openTrial}
+                    trialAction={trialAction}
+                    trialDisabled={
+                      !trialReady ||
+                      turn === 'running' ||
+                      (layouts.author === 'side' && inlineTrial)
                     }
                   />
-                  {layouts.author === 'side' && (
-                    <aside className="author-trial-panel" aria-label="Trial panel">
-                      {inlineTrial ? (
-                        <>
-                          <h3 className="trial-panel-heading">{trialTitle}</h3>
-                          {trialPanel}
-                        </>
-                      ) : (
-                        <div className="live-panel">
-                          <FlaskConical size={19} />
-                          <h3>Trial setup</h3>
-                          <p>
-                            {trialBusy
-                              ? 'Open trial progress to follow the current step.'
-                              : 'Choose Set up trial to prepare the workflow and its checks.'}
-                          </p>
-                        </div>
-                      )}
-                    </aside>
-                  )}
-                </div>
-              )}
-              {screen === 'trial' &&
-                (trialReady || published ? (
-                  trialPanel
+                ) : screen === 'trial' ? (
+                  <TrialHeader
+                    heading={heading}
+                    stage={stage}
+                    current={currentStep}
+                    onBack={backAction.onClick}
+                  />
                 ) : (
-                  <div className="empty">
-                    <FlaskConical size={24} />
-                    <h3>{turn === 'running' ? 'Drafting workflow…' : 'No trial result yet'}</h3>
-                    <p>Open authoring to review the workflow draft and set up a trial.</p>
-                    <Button onClick={() => navigate('chat')}>Back to authoring</Button>
+                  <>
+                    <Button className="back" tone="quiet" onClick={backAction.onClick}>
+                      <ArrowLeft size={16} /> {t(backAction.label)}
+                    </Button>
+                    <div className="app-heading">
+                      <div>
+                        <h2 ref={heading} tabIndex={-1}>
+                          {screen === 'setup'
+                            ? demoName(selected.name, locale)
+                            : t('Report result')}
+                        </h2>
+                        <p>
+                          {screen === 'setup'
+                            ? t('Confirm the source files and date before you run.')
+                            : hr
+                              ? 'Spremite izrađene datoteke i pregledajte ih u odgovarajućim programima.'
+                              : 'Save the generated files to review them in your document tools.'}
+                        </p>
+                      </div>
+                    </div>
+                  </>
+                )}
+                {screen === 'setup' && (
+                  <RunSetup
+                    workflow={selected}
+                    guided={layouts.setup === 'guided'}
+                    scenario={scenario}
+                    previousSetup={selected.id === runWorkflow.id ? submitted : null}
+                    inputPreference={inputPreference}
+                    onInputPreferenceChange={(preference) =>
+                      setInputPreferences((current) => ({ ...current, [selected.id]: preference }))
+                    }
+                    onRun={startRun}
+                  />
+                )}
+                {screen === 'result' && (
+                  <section className="result-panel">
+                    {run === 'running' && (
+                      <div className="result-state">
+                        <LoaderCircle className="spinner" size={27} />
+                        <h3>{hr ? 'Obrada datoteka' : 'Processing files'}</h3>
+                        <p>
+                          {hr
+                            ? 'Pripremamo ogledni rezultat.'
+                            : 'The demo runner is preparing the result.'}
+                        </p>
+                        <StopReply
+                          onStop={() => {
+                            window.clearTimeout(runTimer.current);
+                            setRun('stopped');
+                          }}
+                        />
+                      </div>
+                    )}
+                    {(run === 'failed' || run === 'stopped' || run === 'idle') && (
+                      <div className="result-state">
+                        <CircleAlert size={27} />
+                        <h3>
+                          {run === 'failed'
+                            ? 'The workbook could not be validated'
+                            : run === 'stopped'
+                              ? 'Run cancelled'
+                              : 'No result yet'}
+                        </h3>
+                        <p>
+                          {run === 'failed'
+                            ? 'A required progress column is missing. Check the workbook and confirm the files again.'
+                            : 'Open run setup to start a new run.'}
+                        </p>
+                        <Button
+                          tone="primary"
+                          onClick={() => {
+                            setForceError(false);
+                            returnToRunSetup();
+                          }}
+                        >
+                          Review inputs
+                        </Button>
+                      </div>
+                    )}
+                    {run === 'ready' && (
+                      <>
+                        <div className="result-tools">
+                          <span className="tag">
+                            <Check size={14} /> {t('Files ready')}
+                          </span>
+                          {outputs.length > 1 && (
+                            <Button
+                              tone="primary"
+                              disabled={saving}
+                              onClick={() => {
+                                const name = `${runWorkflow.name.replace(/[<>:"/\\|?*]/g, '-')} - ${setup.date}.zip`;
+                                void save({ name, create: () => createDemoArchive(outputs) });
+                              }}
+                            >
+                              <ArrowDownToLine size={16} /> {t('Save all')}
+                            </Button>
+                          )}
+                        </div>
+                        {outputs.length > 3 && (
+                          <h3 className="output-count">Output files · {outputs.length}</h3>
+                        )}
+                        <ul className="file-list" aria-label="Output files">
+                          {outputs.map((output) => (
+                            <li className="file-result" key={output.name}>
+                              <FileTypeIcon filename={output.name} large />
+                              <div>
+                                <h3>{demoName(output.name, locale)}</h3>
+                                <p>
+                                  {hr
+                                    ? output.format === 'Word'
+                                      ? t('Word file')
+                                      : 'Tekstna datoteka'
+                                    : output.format + ' file'}
+                                </p>
+                              </div>
+                              <Button
+                                aria-label={t('Save') + ' ' + demoName(output.name, locale)}
+                                disabled={saving}
+                                onClick={() => {
+                                  void save({
+                                    name: output.name,
+                                    create: () => createDemoFile(output),
+                                  });
+                                }}
+                              >
+                                <ArrowDownToLine size={16} /> {t('Save')}
+                              </Button>
+                            </li>
+                          ))}
+                        </ul>
+                        {saveStatus && (
+                          <p className="hint" role="status">
+                            {saveStatus}
+                          </p>
+                        )}
+                        {saveError && (
+                          <p className="notice" role="alert">
+                            {saveError}
+                          </p>
+                        )}
+                      </>
+                    )}
+                  </section>
+                )}
+                {screen === 'chat' && (
+                  <div
+                    className={`author-layout ${layouts.author === 'side' ? 'author-side' : ''}`}
+                  >
+                    <Chat
+                      key={id + '-' + chatSession}
+                      initialPrompt={draftMessage}
+                      onDraftChange={(text) => change({ draftMessage: text })}
+                      messages={messages}
+                      attachments={attachments}
+                      turn={turn}
+                      trialRunning={trialBusy}
+                      onSend={send}
+                      onStop={() => {
+                        cancelTimer(id);
+                        change({ turn: 'stopped' });
+                      }}
+                      onAttach={(names) =>
+                        change({
+                          attachments: [
+                            ...attachments,
+                            ...names
+                              .filter((name) => !attachments.some((item) => item.name === name))
+                              .map((name) => ({ id: name, name })),
+                          ],
+                        })
+                      }
+                      onRemove={(fileId) =>
+                        change({ attachments: attachments.filter((item) => item.id !== fileId) })
+                      }
+                      filesFor={(message) =>
+                        message.role === 'Assistant' &&
+                        message.files && (
+                          <AssistantFiles
+                            files={message.files}
+                            saving={saving}
+                            onSave={(request) => void save(request)}
+                          />
+                        )
+                      }
+                    />
+                    {layouts.author === 'side' && (
+                      <aside className="author-trial-panel" aria-label="Trial panel">
+                        {inlineTrial ? (
+                          <>
+                            <h3 className="trial-panel-heading">{t(trialTitle(stage))}</h3>
+                            {trialPanel}
+                          </>
+                        ) : (
+                          <div className="live-panel">
+                            <FlaskConical size={19} />
+                            <h3>Trial setup</h3>
+                            <p>
+                              {trialBusy
+                                ? 'Open trial progress to follow the current step.'
+                                : 'Choose Set up trial to prepare the workflow and its checks.'}
+                            </p>
+                          </div>
+                        )}
+                      </aside>
+                    )}
                   </div>
-                ))}
-            </>
-          )}
+                )}
+                {screen === 'trial' &&
+                  (trialReady || published ? (
+                    trialPanel
+                  ) : (
+                    <div className="empty">
+                      <FlaskConical size={24} />
+                      <h3>{turn === 'running' ? 'Drafting workflow…' : 'No trial result yet'}</h3>
+                      <p>Open authoring to review the workflow draft and set up a trial.</p>
+                      <Button onClick={() => navigate('chat')}>Back to authoring</Button>
+                    </div>
+                  ))}
+              </>
+            )}
+          </div>
         </div>
-      </div>
-      <footer className="app-footer">
-        <span>AI Inspect · v{__APP_VERSION__}</span>
-        <span>Powered by "Code Inspect" Intelligence</span>
-      </footer>
+      )}
+
       {download && (
         <SaveDialog chooseLocation={chooseLocation} download={download} onClose={closeDownload} />
       )}

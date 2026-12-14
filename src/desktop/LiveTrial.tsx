@@ -1,13 +1,11 @@
 import { useLanguage } from '../shared/language';
 import { useId, useState } from 'react';
-import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '../shared/ui';
-import { StopReply } from '../shared/StopReply';
 import { Trial } from '../features/workflows/Authoring';
 import { TrialSetup, type TrialConfiguration } from '../features/workflows/TrialSetup';
-import { AuthoringProgress } from '../features/workflows/AuthoringProgress';
+import { TrialHeader, TrialLoading } from '../features/workflows/AuthoringLayout';
 import { AppDialog } from '../features/workflows/AppDialog';
 import { publishForm, type SavedCard, type Execution } from './workflow';
 import type { Task } from './useOperation';
@@ -136,53 +134,26 @@ export function LiveTrial({
               : (result?.id ?? 'setup')
       }
     >
-      <Button
-        className="back"
-        tone="quiet"
-        disabled={task.pending}
-        onClick={complete ? catalog : review ? reset : back}
-      >
-        <ArrowLeft size={16} />{' '}
-        {complete ? t('Workflow catalog') : review ? t('Trial setup') : t('Authoring')}
-      </Button>
-      <AuthoringProgress current={complete ? 'Publish' : review ? 'Review trial' : 'Trial setup'} />
-      <div className="app-heading">
-        <div>
-          <h2>
-            {complete
-              ? t('Workflow published')
-              : preparing
-                ? t('Preparing trial')
-                : running
-                  ? t('Trial in progress')
-                  : review
-                    ? t('Review trial')
-                    : t('Trial setup')}
-          </h2>
-          <p>
-            {complete
-              ? t('The workflow is available in the catalog.')
-              : review
-                ? t('Check the outputs and comparison results before publishing.')
-                : running
-                  ? t('Running the draft workflow with your test files.')
-                  : t('Choose test inputs and a reference for each expected output.')}
-          </p>
-        </div>
-      </div>
+      <TrialHeader
+        busy={task.pending}
+        onBack={complete ? catalog : review ? reset : back}
+        stage={
+          complete
+            ? 'published'
+            : preparing
+              ? 'preparing'
+              : running
+                ? 'generating'
+                : review
+                  ? 'review'
+                  : 'setup'
+        }
+      />
       {preparing || running ? (
-        <section className="trial-layout" aria-label={t('Trial progress')}>
-          <div className="result-state" role="status">
-            <LoaderCircle className="spinner" size={27} aria-hidden="true" />
-            <h3>{preparing ? t('Preparing workflow and checks…') : t('Generating outputs…')}</h3>
-            <p>
-              {preparing
-                ? t('Preparing the automation and checks for this draft.')
-                : t('Comparing the generated files with your selected references.')}
-            </p>
-            <StopReply onStop={() => void window.inspect.stop({})} />
-          </div>
-        </section>
+        <TrialLoading
+          stage={preparing ? 'preparing' : 'generating'}
+          onStop={() => void window.inspect.stop({})}
+        />
       ) : (
         <>
           {task.kind !== 'pick' && <Feedback task={task} />}

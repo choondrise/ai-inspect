@@ -1,5 +1,10 @@
 export const SETTINGS_LABELS = {
   Settings: 'Postavke',
+  'Guided walkthrough': 'Vodič kroz aplikaciju',
+  'Replay walkthrough': 'Ponovno pokreni vodič',
+  'Practice running a workflow, reviewing files and creating your own automation.':
+    'Ponovite korake od odabira postupka do pregleda rezultata.',
+  'Choose the language for the app and walkthrough.': 'Odaberite jezik sučelja i vodiča.',
   Language: 'Jezik',
   'Not configured': 'Nije postavljeno',
   'Welcome to AI Inspect': 'Dobro došli u AI Inspect',
@@ -8,6 +13,8 @@ export const SETTINGS_LABELS = {
   'Connect to your server to load its workflows.':
     'Povežite se s poslužiteljem za učitavanje postupaka.',
   'Connect your server': 'Povežite se s poslužiteljem',
+  'Sign in to ChatGPT to create or repair workflows.':
+    'Za izradu ili popravak postupaka prijavite se na ChatGPT.',
   'Set up ChatGPT · Optional': 'Postavite ChatGPT · Neobavezno',
   'Sign in to create workflows. You can run existing workflows without signing in.':
     'Prijavite se za izradu postupaka. Postojeće postupke možete pokretati bez prijave.',

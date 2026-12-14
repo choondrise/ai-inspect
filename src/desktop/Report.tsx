@@ -5,19 +5,11 @@ import { useQuery, useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  CalendarDays,
-  Check,
-  Files,
-  ArrowLeft,
-  ArrowRight,
-  Download,
-  FolderOpen,
-} from 'lucide-react';
-import { Button, Segmented } from '../shared/ui';
-import { FileTypeIcon } from '../features/workflows/FileTypeIcon';
-import { runForm, type Card, type Selections, type Reply, type Role } from './contract';
-type Mode = 'files' | 'folder';
+import { z } from 'zod';
+import type { SetupStep, InputMode } from '../features/workflows/RunFields';
+import { GuidedRun, RunFile, FolderActions } from './GuidedRun';
+import { RunResults } from '../features/workflows/RunResults';
+import { runForm, type Card, type Selections, type Reply } from './contract';
 const labels = { workbook: 'Excel workbook', previous: 'Word template' } as const;
 const stages = {
   checking: 'Checking files',
@@ -48,12 +40,13 @@ export function Report({
   savedFolder: string;
   observe: (reply: Reply) => void;
   onFolder: (name: string) => void;
-  mode: Mode;
-  onMode: (mode: Mode) => void;
+  mode: InputMode;
+  onMode: (mode: InputMode) => void;
   back: () => void;
 }) {
   const { t, locale, message } = useLanguage();
   const { project } = card;
+  const [step, setStep] = useState<SetupStep>(1);
   const [files, setFiles] = useState<Selections>({});
   const [folder, setFolder] = useState(savedFolder);
   const [result, setResult] = useState('');
@@ -66,7 +59,7 @@ export function Report({
     setValue,
     formState: { errors },
   } = useForm({
-    resolver: zodResolver(runForm),
+    resolver: zodResolver(step === 1 ? runForm.extend({ date: z.string() }) : runForm),
     defaultValues: { workbook: '', previous: '', date: today() },
   });
   const reportDate = useWatch({ control, name: 'date' });
@@ -100,198 +93,132 @@ export function Report({
     gcTime: 0,
   });
   const status = busy ? progress.data?.status : undefined;
-  function change(next: Mode) {
+  function change(next: InputMode) {
     if (next === mode) return;
     replace({});
     setError('');
     onMode(next);
   }
-  function choose(role: Role) {
-    action.mutate(() => window.inspect.file({ role }));
+  const slots = (['workbook', 'previous'] as const).map((role) => ({
+    role,
+    label: t(labels[role]),
+    file: files[role],
+    invalid: !!errors[role],
+  }));
+  function suggest(choose: boolean) {
+    action.mutate(async () => {
+      const reply = await window.inspect.folder({ project, choose });
+      if (!choose && !reply.folder && !reply.error)
+        return window.inspect.folder({ project, choose: true });
+      return reply;
+    });
   }
-  const submit = handleSubmit((data) =>
-    action.mutate(() => window.inspect.run({ project, ...data })),
-  );
+  const running = busy && step === 2 && !result;
+  const feedback = error ? (
+    <p role="alert">{message(error)}</p>
+  ) : running ? (
+    <>
+      <span role="status">
+        {t(stages[status?.stage ?? 'checking'])}…{' '}
+        {status?.percent !== undefined ? status.percent + '%' : ''}
+      </span>
+      <StopReply onStop={() => void window.inspect.stop({})} />
+    </>
+  ) : saved ? (
+    <span role="status">{t('Document saved.')}</span>
+  ) : null;
+  if (result)
+    return (
+      <RunResults
+        name={card.name}
+        outputs={[result]}
+        busy={busy}
+        back={back}
+        onReturn={() => {
+          setResult('');
+          setSaved(false);
+          setError('');
+        }}
+        onSave={() => action.mutate(() => window.inspect.save({}))}
+        feedback={feedback}
+      />
+    );
   return (
-    <form
-      className="desktop-report"
-      noValidate
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (!busy && !result) void submit(e);
+    <GuidedRun
+      name={card.name}
+      hint={t('Confirm the source files and date before you run.')}
+      busy={busy}
+      back={back}
+      step={step}
+      slots={slots}
+      method={{ mode, onChange: change }}
+      running={running}
+      feedback={feedback}
+      onSubmit={() =>
+        void handleSubmit(
+          (data) => {
+            if (step === 1) setStep(2);
+            else action.mutate(() => window.inspect.run({ project, ...data }));
+          },
+          (invalid) => {
+            if (invalid.workbook || invalid.previous) setStep(1);
+          },
+        )()
+      }
+      onReturn={() => {
+        setError('');
+        setStep(1);
       }}
-    >
-      <div className="app-main">
-        <Button
-          tone="quiet"
-          disabled={busy}
-          onClick={
-            result
-              ? () => {
-                  setResult('');
-                  setSaved(false);
-                  setError('');
-                }
-              : back
-          }
-        >
-          <ArrowLeft size={16} /> {result ? t('Run setup') : t('Back to workflows')}
-        </Button>
-        <div className="app-heading">
-          <div>
-            <h2>{result ? t('Report result') : card.name}</h2>
-            <p>
-              {result
-                ? t('Open the saved document in Word and review it before use.')
-                : t('Confirm the source files and date before you run.')}
-            </p>
-          </div>
-        </div>
-        {result ? (
-          <>
-            <div className="result-tools">
-              <span className="tag">
-                <Check size={14} /> {t('Files ready')}
-              </span>
-              <strong>{card.name}</strong>
-            </div>
-            <article className="file-result">
-              <FileTypeIcon filename={result} large />
-              <div>
-                <h3>{result}</h3>
-                <p>{t('Word file')}</p>
-              </div>
-              <Button disabled={busy} onClick={() => action.mutate(() => window.inspect.save({}))}>
-                <Download size={16} />
-                {t('Save')}
-              </Button>
-            </article>
-          </>
-        ) : (
-          <fieldset disabled={busy}>
-            <section>
-              <div className="section-title">
-                <Files size={18} />
-                <h3>{t('Input files')}</h3>
-              </div>
-              <Segmented
-                label={t('Input method')}
-                options={[
-                  { value: 'files', label: t('Choose files') },
-                  { value: 'folder', label: t('Use saved folder') },
-                ]}
-                value={mode}
-                onChange={change}
-              />
-              {mode === 'folder' && (
-                <div className="desktop-buttons">
-                  <Button
-                    onClick={() =>
-                      action.mutate(() =>
-                        window.inspect
-                          .folder({ project, choose: false })
-                          .then((r) =>
-                            r.folder || r.error
-                              ? r
-                              : window.inspect.folder({ project, choose: true }),
-                          ),
-                      )
-                    }
-                  >
-                    <FolderOpen size={16} />
-                    {t('Find latest files')}
-                  </Button>
-                  <Button
-                    onClick={() =>
-                      action.mutate(() => window.inspect.folder({ project, choose: true }))
-                    }
-                  >
-                    {t('Choose folder')}
-                  </Button>
-                  <span>{folder}</span>
-                  <p className="hint">
-                    {t(
-                      'We suggest the most recently modified workbook and Word template. You can replace either file.',
-                    )}
-                  </p>
-                </div>
-              )}
-              {(['workbook', 'previous'] as const).map((role) => {
-                const file = files[role];
-                return (
-                  <div key={role} className="desktop-field">
-                    <strong>{t(labels[role])}</strong>
-                    <Button
-                      aria-label={t(labels[role])}
-                      aria-description={file?.name}
-                      aria-invalid={!!errors[role]}
-                      onClick={() => choose(role)}
-                    >
-                      <FileTypeIcon
-                        filename={
-                          file?.name ?? (role === 'workbook' ? 'report.xlsx' : 'report.docx')
-                        }
-                      />
-                      {file
-                        ? file.name + ' · ' + new Date(file.modified).toLocaleString(locale)
-                        : t('Select a file')}
-                    </Button>
-
-                    {errors[role] && (
-                      <span role="alert">
-                        {t(
-                          role === 'workbook'
-                            ? 'Choose the Excel workbook.'
-                            : 'Choose the Word template.',
-                        )}
-                      </span>
-                    )}
-                  </div>
-                );
-              })}
-            </section>
-            <section>
-              <div className="section-title">
-                <CalendarDays size={18} />
-                <h3>{t('Run details')}</h3>
-              </div>
-              <label className="desktop-field">
-                <strong>{t('Report date')}</strong>
-                <input
-                  type="date"
-                  aria-description={reportDate}
-                  aria-invalid={!!errors.date}
-                  {...register('date')}
-                />
-                {locale === 'hr' && reportDate && (
-                  <span className="hint">{calendarDate(reportDate, locale)}</span>
-                )}
-              </label>
-              {errors.date && <span role="alert">{t('Choose a valid date.')}</span>}
-            </section>
-          </fieldset>
-        )}
-      </div>
-      <div className="report-actions">
-        {error && <p role="alert">{message(error)}</p>}
-        {saved && !error && <span role="status">{t('Document saved.')}</span>}
-        {status && status.stage !== 'idle' ? (
-          <>
-            <span role="status">
-              {t(stages[status.stage])}… {status.percent !== undefined ? status.percent + '%' : ''}
+      details={
+        <label className="stacked-label">
+          {t('Report date')}
+          <input
+            type="date"
+            aria-description={reportDate}
+            aria-invalid={!!errors.date}
+            {...register('date')}
+          />
+          {locale === 'hr' && reportDate && (
+            <span className="hint">{calendarDate(reportDate, locale)}</span>
+          )}
+          {errors.date && (
+            <span role="alert" className="field-error">
+              {t('Choose a valid date.')}
             </span>
-            <StopReply onStop={() => void window.inspect.stop({})} />
-          </>
-        ) : !result ? (
-          <Button type="submit" disabled={busy} tone="primary">
-            {t('Run workflow')} <ArrowRight size={16} />
-          </Button>
-        ) : (
-          <Button disabled={busy} onClick={back}>
-            {t('Back to workflows')}
-          </Button>
-        )}
+          )}
+        </label>
+      }
+    >
+      {mode === 'folder' && (
+        <FolderActions folder={folder} find={() => suggest(false)} choose={() => suggest(true)} />
+      )}
+      <div className="file-list">
+        {slots.map(({ role, label, file, invalid }) => (
+          <RunFile
+            key={role}
+            label={label}
+            file={file}
+            expected={role === 'workbook' ? 'report.xlsx' : 'report.docx'}
+            pick={() => action.mutate(() => window.inspect.file({ role }))}
+            error={
+              invalid
+                ? t(
+                    role === 'workbook'
+                      ? 'Choose the Excel workbook.'
+                      : 'Choose the Word template.',
+                  )
+                : undefined
+            }
+          />
+        ))}
       </div>
-    </form>
+      {mode === 'folder' && (
+        <p className="hint">
+          {t(
+            'We suggest the most recently modified workbook and Word template. You can replace either file.',
+          )}
+        </p>
+      )}
+    </GuidedRun>
   );
 }

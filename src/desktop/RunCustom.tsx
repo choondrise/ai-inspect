@@ -4,10 +4,11 @@ import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { X } from 'lucide-react';
+import type { SetupStep, InputMode } from '../features/workflows/RunFields';
 import { Button } from '../shared/ui';
-import { FileTypeIcon } from '../features/workflows/FileTypeIcon';
-import { Feedback, Results } from './Results';
+import { GuidedRun, RunFile, FolderActions } from './GuidedRun';
+import { RunResults } from '../features/workflows/RunResults';
+import { Feedback } from './Results';
 import { type SavedCard, type Execution } from './workflow';
 import type { Task } from './useOperation';
 import type { FileChoice } from './contract';
@@ -15,12 +16,16 @@ import type { FileChoice } from './contract';
 const selected = z.object({ name: z.string(), id: z.uuid(), modified: z.number() });
 export function RunCustom({
   card,
+  mode,
+  onMode,
   task,
   back,
   restored,
   supported,
   onFix,
 }: {
+  mode: InputMode;
+  onMode: (mode: InputMode) => void;
   supported: boolean;
   onFix: (failed: string, files: FileChoice[]) => void;
   card: SavedCard;
@@ -28,7 +33,8 @@ export function RunCustom({
   back: () => void;
   restored: () => void;
 }) {
-  const { t, message } = useLanguage();
+  const { t, message, locale } = useLanguage();
+  const [step, setStep] = useState<SetupStep>(1);
   const [confirm, ask] = useState(false);
   const title = useId();
   const [result, setResult] = useState<Execution>();
@@ -71,156 +77,155 @@ export function RunCustom({
     handleSubmit,
     setValue,
     unregister,
+    clearErrors,
     watch,
     formState: { isSubmitted, errors },
-  } = useForm<{ files: FileChoice[] }>({
+  } = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: { files: [] },
   });
   const files = watch('files') ?? [];
-  function run({ files }: { files: FileChoice[] }) {
+  function run({ files }: z.infer<typeof schema>) {
+    if (step === 1) {
+      setStep(2);
+      return;
+    }
     const ids = files.map((x) => x.id);
     task.run(
       { kind: 'execute', id: card.id, definitionHash: card.definitionHash, files: ids },
       (reply) => setResult(reply.execution),
     );
   }
-  const previous = result ? t('Run setup') : t('Workflows');
-  function goBack() {
+  if (result)
+    return (
+      <RunResults
+        name={card.name}
+        outputs={result.outputs}
+        busy={task.pending}
+        back={back}
+        onReturn={() => {
+          task.reset();
+          setResult(undefined);
+        }}
+        onSave={(index) => task.run({ kind: 'download', id: result.id, index, archive: false })}
+        onSaveAll={() => task.run({ kind: 'download', id: result.id })}
+        feedback={<Feedback task={task} />}
+      />
+    );
+  function change(next: InputMode) {
+    if (mode === next) return;
     task.reset();
-    if (result) {
-      setResult(undefined);
-    } else back();
+    setValue('files', []);
+    clearErrors('files');
+    onMode(next);
   }
-
+  const fields = slots.map((slot, i) => ({
+    ...slot,
+    file: files[i],
+    invalid: isSubmitted && (!files[i] || !!errors.files?.[i]),
+  }));
+  const failed = task.failedRun;
   return (
-    <form
-      className="desktop-report"
-      noValidate
-      onSubmit={(event) => {
-        if (!result) void handleSubmit(run)(event);
-        else event.preventDefault();
+    <GuidedRun
+      name={card.name}
+      hint={
+        locale === 'hr'
+          ? 'Prije pokretanja provjerite ulazne datoteke i pravila postupka.'
+          : 'Confirm the source files and workflow checks before you run.'
+      }
+      step={step}
+      running={task.kind === 'execute'}
+      busy={task.pending}
+      back={back}
+      slots={fields}
+      method={uniqueTypes ? { mode, onChange: change } : undefined}
+      onSubmit={() => void handleSubmit(run, () => setStep(1))()}
+      onReturn={() => {
+        task.reset();
+        setStep(1);
       }}
-    >
-      <div className="app-main" key={result?.id ?? 'setup'}>
-        <Button tone="quiet" disabled={task.pending} onClick={goBack}>
-          ← {previous}
-        </Button>
-        <div className="app-heading">
-          <h2>{result ? t('Files ready') : card.name}</h2>
-          {supported && !result && card.version > 1 && (
+      details={
+        <div>
+          <strong>{t('Workflow checks')}</strong>
+          <p>{card.conditions}</p>
+        </div>
+      }
+      feedback={
+        <>
+          <Feedback task={task} />
+          {supported && failed && (
+            <Button onClick={() => onFix(failed, files)}>{t('Fix with AI')}</Button>
+          )}
+        </>
+      }
+      extra={
+        <>
+          {supported && card.version > 1 && (
             <Button disabled={task.pending} onClick={() => ask(true)}>
               {t('Restore previous version')}
             </Button>
           )}
-        </div>
-        {confirm && (
-          <AppDialog label={title} onClose={() => ask(false)}>
-            <div className="trial-layout">
-              <h2 id={title}>{t('Restore previous version')}</h2>
-              <p>
-                {t(
-                  'Restore this workflow’s previous rules? The name and appearance will stay the same.',
-                )}
-              </p>
-              <div className="form-actions">
-                <Button onClick={() => ask(false)}>{t('Cancel')}</Button>
-                <Button
-                  tone="primary"
-                  onClick={() => {
-                    ask(false);
-                    task.run({ kind: 'rollback', id: card.id, version: card.version }, restored);
-                  }}
-                >
-                  {t('Restore previous version')}
-                </Button>
-              </div>
-            </div>
-          </AppDialog>
-        )}
-        {!result ? (
-          <>
-            <section>
-              <strong>{t('Workflow checks')}</strong>
-              <p>{card.conditions}</p>
-            </section>
-            <section>
-              <h3>{t('Input files')}</h3>
-              {uniqueTypes ? (
-                <div className="desktop-buttons">
-                  <Button disabled={task.pending} onClick={() => suggest(false)}>
-                    {t('Use saved folder')}
-                  </Button>
-                  <Button disabled={task.pending} onClick={() => suggest(true)}>
-                    {t('Choose folder')}
-                  </Button>
-                  {folder && <span>{folder}</span>}
-                </div>
-              ) : (
-                <p className="hint">
-                  {t('Some inputs share a file type. Choose each file to confirm its role.')}
+          {confirm && (
+            <AppDialog label={title} onClose={() => ask(false)}>
+              <div className="trial-layout">
+                <h2 id={title}>{t('Restore previous version')}</h2>
+                <p>
+                  {t(
+                    'Restore this workflow’s previous rules? The name and appearance will stay the same.',
+                  )}
                 </p>
-              )}
-              {slots.map(({ name, label }, i) => {
-                const file = files[i];
-                return (
-                  <div className="desktop-field" key={i}>
-                    <strong>{label}</strong>
-                    <div className="desktop-buttons">
-                      <Button
-                        disabled={task.pending}
-                        aria-label={label}
-                        aria-invalid={isSubmitted && (!file || !!errors.files?.[i])}
-                        onClick={() =>
-                          task.run({ kind: 'pick', multiple: false }, (r) => {
-                            const file = r.picked?.[0];
-                            if (file) setValue(`files.${i}`, file, { shouldValidate: true });
-                          })
-                        }
-                      >
-                        <FileTypeIcon filename={file?.name ?? name} />
-                        {file?.name ?? t('Choose file')}
-                      </Button>
-                      {file && (
-                        <Button
-                          disabled={task.pending}
-                          aria-label={t('Remove') + ' ' + file.name}
-                          onClick={() => {
-                            task.reset();
-                            unregister(`files.${i}`);
-                          }}
-                        >
-                          <X size={15} />
-                        </Button>
-                      )}
-                    </div>
-                    {errors.files?.[i]?.name?.message && (
-                      <span role="alert">{message(errors.files[i].name.message)}</span>
-                    )}
-                    {isSubmitted && !file && <span role="alert">{t('Choose a file.')}</span>}
-                  </div>
-                );
-              })}
-            </section>
-          </>
-        ) : (
-          <Results result={result} task={task} />
-        )}
+                <div className="form-actions">
+                  <Button onClick={() => ask(false)}>{t('Cancel')}</Button>
+                  <Button
+                    tone="primary"
+                    onClick={() => {
+                      ask(false);
+                      task.run({ kind: 'rollback', id: card.id, version: card.version }, restored);
+                    }}
+                  >
+                    {t('Restore previous version')}
+                  </Button>
+                </div>
+              </div>
+            </AppDialog>
+          )}
+        </>
+      }
+    >
+      {!uniqueTypes ? (
+        <p className="hint">
+          {t('Some inputs share a file type. Choose each file to confirm its role.')}
+        </p>
+      ) : (
+        mode === 'folder' && (
+          <FolderActions folder={folder} find={() => suggest(false)} choose={() => suggest(true)} />
+        )
+      )}
+      <div className="file-list">
+        {fields.map(({ name, label, file, invalid }, i) => (
+          <RunFile
+            key={label}
+            label={label}
+            file={file}
+            expected={name}
+            error={
+              invalid
+                ? (message(errors.files?.[i]?.name?.message) ?? t('Choose a file.'))
+                : undefined
+            }
+            pick={() =>
+              task.run({ kind: 'pick', multiple: false }, (reply) => {
+                const picked = reply.picked?.[0];
+                if (picked) setValue(`files.${i}`, picked, { shouldValidate: true });
+              })
+            }
+            remove={() => {
+              task.reset();
+              unregister(`files.${i}`);
+            }}
+          />
+        ))}
       </div>
-      <div className="report-actions">
-        <Feedback task={task} />
-        {supported && task.failedRun && (
-          <Button onClick={() => onFix(task.failedRun!, files)}>{t('Fix with AI')}</Button>
-        )}
-        <Button disabled={task.pending} onClick={goBack}>
-          {t('Back')}
-        </Button>
-        {!result && task.kind !== 'execute' && (
-          <Button type="submit" tone="primary" disabled={task.pending}>
-            {t('Run workflow')}
-          </Button>
-        )}
-      </div>
-    </form>
+    </GuidedRun>
   );
 }

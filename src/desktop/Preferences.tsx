@@ -1,15 +1,9 @@
+import { RefreshCw } from 'lucide-react';
 import {
-  ArrowLeft,
-  CircleUserRound,
-  Languages,
-  Server,
-  Info,
-  Plug,
-  RefreshCw,
-  ShieldCheck,
-  Sparkles,
-  Unplug,
-} from 'lucide-react';
+  WelcomeLayout,
+  SettingsLayout,
+  ConnectionRow,
+} from '../features/workflows/PreferencesLayout';
 import { useLanguage } from '../shared/language';
 import { Button } from '../shared/ui';
 import { LanguagePicker } from './LanguageProvider';
@@ -39,61 +33,34 @@ type SetupProps = {
 export function Setup({ data, error, busy, configure, refresh }: SetupProps) {
   const { t, message } = useLanguage();
   const first = data?.connection === 'unconfigured';
-  const Icon = first ? Plug : Unplug;
   return (
-    <main className="app-main setup-page">
-      <div className="setup-panel">
-        <div className="preference-icon">
-          <Icon size={24} />
-        </div>
-        <h1>
-          {first
-            ? t('Welcome to AI Inspect')
-            : data?.connection === 'maintenance'
-              ? t('Server maintenance')
-              : data?.connection === 'incompatible'
-                ? t('Update required')
-                : t('Connection unavailable')}
-        </h1>
-        {first ? (
-          <>
-            <p>{t('Connect to your server to load its workflows.')}</p>
-            <LanguagePicker />
-            <div className="setup-steps">
-              <div>
-                <Server />
-                <div>
-                  <h2>{t('Connect your server')}</h2>
-                  <p>{message(data.error ?? '')}</p>
-                </div>
-              </div>
-              <div>
-                <Sparkles />
-                <div>
-                  <h2>{t('Set up ChatGPT · Optional')}</h2>
-                  <p>
-                    {t(
-                      'Sign in to create workflows. You can run existing workflows without signing in.',
-                    )}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </>
-        ) : null}
-        {error && <p role="alert">{message(error)}</p>}
-        <div className="desktop-buttons">
-          <Button tone={first ? 'primary' : 'default'} disabled={busy} onClick={configure}>
+    <WelcomeLayout
+      as="main"
+      layout="split"
+      title={
+        first
+          ? t('Welcome to AI Inspect')
+          : data?.connection === 'maintenance'
+            ? t('Server maintenance')
+            : data?.connection === 'incompatible'
+              ? t('Update required')
+              : t('Connection unavailable')
+      }
+      description={first && message(data.error ?? '')}
+      languagePicker={<LanguagePicker />}
+      label={first ? t('Configure connection') : t('Retry')}
+      busy={busy}
+      onConnect={first ? configure : refresh}
+      secondary={
+        !first && (
+          <Button disabled={busy} onClick={configure}>
             {t('Configure connection')}
           </Button>
-          {!first && (
-            <Button tone="primary" disabled={busy} onClick={refresh}>
-              {t('Retry')}
-            </Button>
-          )}
-        </div>
-      </div>
-    </main>
+        )
+      }
+      error={message(error)}
+      hint={first && t('Sign in to ChatGPT to create or repair workflows.')}
+    />
   );
 }
 
@@ -107,61 +74,91 @@ export function Preferences({
   onAccess,
   back,
   checked,
+  onReplay,
 }: SetupProps & {
   access: AccountAccess;
   onAccess: (next: AccountAccess) => void;
   back: () => void;
   checked: number;
+  onReplay: () => void;
 }) {
   const { t, message, locale } = useLanguage();
   const label = useConnectionLabel(data?.connection, busy);
   const connected = !!data?.catalog;
   return (
-    <main className="app-main preferences">
-      <Button tone="quiet" className="back" onClick={back} disabled={busy}>
-        <ArrowLeft size={16} />
-        {t('Back')}
-      </Button>
-      <h1>{t('Settings')}</h1>
-      <section>
-        <div className="preference-row">
-          <Server />
-          <div>
-            <h2>{t('Server')}</h2>
-            <p role="status">{label}</p>
-            {data?.endpoint && <p>{data.endpoint}</p>}
-            {checked > 0 && data?.connection !== 'unconfigured' && (
-              <small>
-                {t('Last checked')} · {new Date(checked).toLocaleTimeString(locale)}
-              </small>
+    <main className="app-main">
+      <SettingsLayout
+        layout="rows"
+        heading="h1"
+        onBack={back}
+        onReplay={onReplay}
+        busy={busy}
+        languagePicker={<LanguagePicker />}
+        languageHint={t('Applies until you close the app.')}
+        details={
+          <>
+            {data?.revision && (
+              <p>
+                {t('Server revision')} · {data.revision}
+              </p>
             )}
-          </div>
-          <div className="desktop-buttons">
-            {data?.connection !== 'unconfigured' && (
-              <Button disabled={busy} onClick={refresh}>
-                <RefreshCw size={16} />
-                {t('Check connection')}
+            {connected && (
+              <p>
+                {data.authoring &&
+                data.repairSupported &&
+                data.accountSupported &&
+                data.metadataSupported
+                  ? t('All desktop features supported.')
+                  : t('Some features need a server update. Contact your administrator.')}
+              </p>
+            )}
+          </>
+        }
+      >
+        <ConnectionRow
+          kind="server"
+          heading="h2"
+          action={
+            <div className="desktop-buttons">
+              {data?.connection !== 'unconfigured' && (
+                <Button disabled={busy} onClick={refresh}>
+                  <RefreshCw className={busy ? 'spinner' : ''} size={16} />
+                  {t('Check connection')}
+                </Button>
+              )}
+              <Button disabled={busy} onClick={configure}>
+                {t('Configure connection')}
               </Button>
-            )}
-            <Button disabled={busy} onClick={configure}>
-              {t('Configure connection')}
-            </Button>
-          </div>
-        </div>
-        {error && <p role="alert">{message(error)}</p>}
-        {data?.endpoint && (
-          <p className="hint">
-            {t(
-              'Importing another connection clears drafts, folder choices and local workflow edits.',
-            )}
-          </p>
-        )}
-      </section>
-      <section className="preference-row">
-        <CircleUserRound />
-        <div>
-          <h2>{t('ChatGPT account')}</h2>
-          <p>
+            </div>
+          }
+        >
+          <p role="status">{label}</p>
+          {data?.endpoint && <p>{data.endpoint}</p>}
+          {checked > 0 && data?.connection !== 'unconfigured' && (
+            <small>
+              {t('Last checked')} · {new Date(checked).toLocaleTimeString(locale)}
+            </small>
+          )}
+          {error && <p role="alert">{message(error)}</p>}
+          {data?.endpoint && (
+            <p className="hint">
+              {t(
+                'Importing another connection clears drafts, folder choices and local workflow edits.',
+              )}
+            </p>
+          )}
+        </ConnectionRow>
+        <ConnectionRow
+          kind="account"
+          heading="h2"
+          action={
+            connected &&
+            data.accountSupported && (
+              <Account disabled={busy || !!data.busy} onAccess={onAccess} settings />
+            )
+          }
+        >
+          <p role="status">
             {!connected
               ? t('Connect your server first.')
               : !data.accountSupported
@@ -174,41 +171,8 @@ export function Preferences({
                       ? t('Access could not be verified.')
                       : t('Access not checked yet.')}
           </p>
-        </div>
-        {connected && data.accountSupported && (
-          <Account disabled={busy || !!data.busy} onAccess={onAccess} settings />
-        )}
-      </section>
-      <section className="preference-row">
-        <Languages />
-        <div>
-          <h2>{t('Language')}</h2>
-          <p>{t('Applies until you close the app.')}</p>
-        </div>
-        <LanguagePicker />
-      </section>
-      <section className="preference-row">
-        <Info />
-        <div>
-          <h2>AI Inspect · v{__APP_VERSION__}</h2>
-          {data?.revision && (
-            <p>
-              {t('Server revision')} · {data.revision}
-            </p>
-          )}
-          {connected && (
-            <p>
-              {data.authoring &&
-              data.repairSupported &&
-              data.accountSupported &&
-              data.metadataSupported
-                ? t('All desktop features supported.')
-                : t('Some features need a server update. Contact your administrator.')}
-            </p>
-          )}
-        </div>
-        {connected && <ShieldCheck aria-hidden="true" />}
-      </section>
+        </ConnectionRow>
+      </SettingsLayout>
     </main>
   );
 }

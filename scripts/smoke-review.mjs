@@ -175,6 +175,9 @@ async function example(page, { inputs, expected }) {
   assert.equal(await page.locator('.catalog-tiles').count(), 1);
   await button('Record choice').click();
   await page.reload();
+  await button('Run setup').click();
+  await button('Single screen').click();
+  await button('Run').click();
   await button('Recorded · Reopen').waitFor();
   await button('Copy choices').click();
   await page.getByText(/Choices copied\.|Select the text below/).waitFor();
@@ -183,7 +186,7 @@ async function example(page, { inputs, expected }) {
     assert.match(await clipboard.inputValue(), /Catalog layout: Compact tiles/);
   else await text('Choices copied.');
   await button('Recorded · Reopen').click();
-  await text('0 of 3 decisions recorded');
+  await text('0 of 6 decisions recorded');
   await button('Searchable list').click();
   assert.equal(await page.locator('.catalog-tiles').count(), 0);
 
@@ -227,8 +230,8 @@ async function example(page, { inputs, expected }) {
     await page.clock.runFor(50);
     const fit = await frame.boundingBox();
     const stage = await page.locator('.preview-scroll').boundingBox();
-    const footer = await page.locator('.app-footer').boundingBox();
-    assert.ok(fit && stage && footer);
+    const workspace = await page.locator('.window-body').boundingBox();
+    assert.ok(fit && stage && workspace);
     assert.ok(
       fit.width <= stage.width && fit.height <= stage.height,
       `${preset.label} fits on both axes`,
@@ -238,8 +241,8 @@ async function example(page, { inputs, expected }) {
       'Fit preserves proportions',
     );
     assert.ok(
-      Math.abs(footer.y + footer.height - (fit.y + fit.height)) < 2,
-      'The footer anchors to the full window height',
+      Math.abs(workspace.y + workspace.height - (fit.y + fit.height)) < 2,
+      'The workspace extends to the full window height',
     );
   }
   const screenshotDirectory = process.env.AI_INSPECT_SCREENSHOTS;
@@ -367,17 +370,17 @@ async function empty(page, { inputs, expected }) {
   await folder.selectOption('');
   await button('Choose files').click();
   await button('Guided steps').click();
-  const footer = page.locator('.app-footer');
-  async function distanceToFooter(label) {
+  const workspace = page.locator('.window-body');
+  async function distanceToWindowEdge(label) {
     const action = await button(label).boundingBox();
-    const bottom = await footer.boundingBox();
+    const bottom = await workspace.boundingBox();
     assert.ok(action && bottom);
-    return bottom.y - (action.y + action.height);
+    return bottom.y + bottom.height - (action.y + action.height);
   }
-  const continueDistance = await distanceToFooter('Review run details');
+  const continueDistance = await distanceToWindowEdge('Review run details');
   assert.ok(
     continueDistance >= 0 && continueDistance < 40,
-    'Review run details sits just above the footer',
+    'Review run details sits just above the window edge',
   );
   await button('Review run details').click();
   await text(expected.fileError);
@@ -410,12 +413,12 @@ async function empty(page, { inputs, expected }) {
   await button('Review run details').click();
   for (const action of ['Back to input files', 'Run workflow']) {
     assert.ok(
-      Math.abs((await distanceToFooter(action)) - continueDistance) < 1,
+      Math.abs((await distanceToWindowEdge(action)) - continueDistance) < 1,
       `${action} is anchored at the same height as Review run details`,
     );
   }
   await button('Back to input files').click();
-  assert.ok(Math.abs((await distanceToFooter('Review run details')) - continueDistance) < 1);
+  assert.ok(Math.abs((await distanceToWindowEdge('Review run details')) - continueDistance) < 1);
   await button('Review run details').click();
   await button('Run workflow').click();
   await text(expected.dateError);
@@ -675,7 +678,7 @@ async function issue(page, { inputs, expected }) {
   const messageField = page.getByRole('textbox', { name: 'Message' });
   const conversation = page.getByRole('log', { name: 'Conversation' });
   const composer = page.locator('.composer');
-  const footer = page.locator('.app-footer');
+  const workspace = page.locator('.window-body');
   const headerTrial = page.locator('.author-heading').getByRole('button', { name: 'Set up trial' });
   await headerTrial.waitFor();
   assert.match(
@@ -684,13 +687,13 @@ async function issue(page, { inputs, expected }) {
       .evaluate((element) => getComputedStyle(element, '::after').backgroundImage),
     /linear-gradient/,
   );
-  async function composerDistanceToFooter() {
-    const [bar, bottom] = await Promise.all([composer.boundingBox(), footer.boundingBox()]);
+  async function composerDistanceToWindowEdge() {
+    const [bar, bottom] = await Promise.all([composer.boundingBox(), workspace.boundingBox()]);
     assert.ok(bar && bottom);
-    return bottom.y - bar.y - bar.height;
+    return bottom.y + bottom.height - bar.y - bar.height;
   }
-  const composerGap = await composerDistanceToFooter();
-  assert.ok(composerGap >= 0 && composerGap < 40, 'The composer sits just above the footer');
+  const composerGap = await composerDistanceToWindowEdge();
+  assert.ok(composerGap >= 0 && composerGap < 40, 'The composer sits just above the window edge');
   await messageField.fill(inputs.interruptPrompt);
   await messageField.press('Enter');
   const typing = conversation.getByRole('status', { name: 'Generating reply' });
@@ -756,7 +759,7 @@ async function issue(page, { inputs, expected }) {
     scroll.top > 0 && Math.abs(scroll.remaining) < 2,
     'The reply scrolls the transcript to the bottom',
   );
-  assert.ok(Math.abs((await composerDistanceToFooter()) - composerGap) < 1);
+  assert.ok(Math.abs((await composerDistanceToWindowEdge()) - composerGap) < 1);
   const followupTurn = conversation
     .locator('.message-user')
     .filter({ hasText: inputs.correctionPrompt });
@@ -995,15 +998,17 @@ async function largeBatch(page, { inputs, expected }) {
   assert.equal(bundle.get(expected.first.name)?.toString(), expected.first.text);
   assert.equal(bundle.get(expected.last.name)?.toString(), expected.last.text);
   assert.equal((await downloadResult(page, expected.first.name)).toString(), expected.first.text);
-  const footer = page.locator('.app-footer');
-  const footerBefore = await footer.boundingBox();
+  const workspace = page.locator('.window-body');
+  const workspaceBefore = await workspace.boundingBox();
   const scrollDistance = await results.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
     return element.scrollTop;
   });
   assert.ok(scrollDistance > 0, 'The output list scrolls within the app');
-  const footerAfter = await footer.boundingBox();
-  assert.ok(footerBefore && footerAfter && Math.abs(footerAfter.y - footerBefore.y) < 1);
+  const workspaceAfter = await workspace.boundingBox();
+  assert.ok(
+    workspaceBefore && workspaceAfter && Math.abs(workspaceAfter.y - workspaceBefore.y) < 1,
+  );
   const resultViewport = await results.boundingBox();
   const lastRow = await rows.last().boundingBox();
   assert.ok(resultViewport && lastRow && lastRow.y >= resultViewport.y);
@@ -1213,6 +1218,10 @@ try {
       await page.clock.pauseAt(clockStart + 100);
       await page.goto(pathToFileURL(artifact).href);
       await controls(page).button(fixture.scenario).click();
+      // Legacy fixtures exercise the alternate single-screen layout.
+      await controls(page).button('Run setup').click();
+      await controls(page).button('Single screen').click();
+      await controls(page).button('Run').click();
       await run(page, fixture);
       assert.deepEqual(network, [], 'No external HTTP requests');
       assert.deepEqual(errors, [], 'No browser errors');

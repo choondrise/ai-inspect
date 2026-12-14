@@ -13,7 +13,7 @@
     "boundaries": "depcruise --config .dependency-cruiser.cjs src",
     "test": "node --import tsx --experimental-test-isolation=none --experimental-test-coverage --test-coverage-include=\"src/features/workflows/*\" --test-coverage-lines=70 --test tests/*.test.mjs",
     "fast": "npm run format:check && npm run typecheck && npm run lint && npm run boundaries && npm test",
-    "journeys": "node scripts/journeys.mjs",
+    "journeys": "node --import tsx scripts/journeys.mjs",
     "slow": "npm run build && npm run smoke && npm run journeys",
     "security:static": "eslint --config security.config.mjs src scripts tests --max-warnings 0 electron",
     "policy": "node scripts/policy.mjs",

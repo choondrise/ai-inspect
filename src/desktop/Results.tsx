@@ -1,8 +1,6 @@
+import { AssistantDownloads } from '../features/workflows/AssistantDownloads';
 import { useLanguage } from '../shared/language';
 import { StopReply } from '../shared/StopReply';
-import { ArrowDownToLine } from 'lucide-react';
-import { Button } from '../shared/ui';
-import { FileTypeIcon } from '../features/workflows/FileTypeIcon';
 import type { Execution } from './workflow';
 import type { Task } from './useOperation';
 export function Feedback({ task }: { task: Task }) {
@@ -24,44 +22,15 @@ export function Feedback({ task }: { task: Task }) {
     <p role="status">{message(task.notice)}</p>
   ) : null;
 }
-export function Results({
-  result,
-  task,
-  chat = false,
-}: {
-  result: Execution;
-  task: Task;
-  chat?: boolean;
-}) {
-  const { t, countLabel } = useLanguage();
+export function Results({ result, task }: { result: Execution; task: Task }) {
   if (!result.outputs.length) return null;
-  const archive = chat && result.outputs.length > 3;
-  const { id } = result;
+  const archive = result.outputs.length > 3;
   return (
-    <div className={chat ? 'assistant-files' : 'live-results'}>
-      {!chat && result.outputs.length > 1 && (
-        <Button disabled={task.pending} onClick={() => task.run({ kind: 'download', id })}>
-          {t('Save all')}
-        </Button>
-      )}
-      {(archive ? ['Examples.zip'] : result.outputs).map((name, index) => (
-        <div className="assistant-file" key={name}>
-          <FileTypeIcon filename={name} />
-          <div className="assistant-file-details">
-            <span>{name}</span>
-            {archive && <small>{countLabel(result.outputs.length, 'file')}</small>}
-          </div>
-          <Button
-            className="assistant-file-download"
-            aria-label={t('Download') + ' ' + name}
-            title={t('Download') + ' ' + name}
-            disabled={task.pending}
-            onClick={() => task.run({ kind: 'download', id, index, archive })}
-          >
-            <ArrowDownToLine size={16} />
-          </Button>
-        </div>
-      ))}
-    </div>
+    <AssistantDownloads
+      names={archive ? ['Examples.zip'] : result.outputs}
+      archivedCount={archive ? result.outputs.length : undefined}
+      saving={task.pending}
+      onSave={(index) => task.run({ kind: 'download', id: result.id, index, archive })}
+    />
   );
 }

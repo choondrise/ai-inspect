@@ -4,7 +4,7 @@ import { useConnectionLabel } from './Preferences';
 import type { AccountAccess } from './Account';
 import type { Reply } from './contract';
 
-export function useConnection(onInstalled: () => void) {
+export function useConnection(onInstalled: (first: boolean) => void) {
   const client = useQueryClient();
   const [access, setAccess] = useState<AccountAccess>('unknown');
   const catalog = useQuery({
@@ -18,7 +18,7 @@ export function useConnection(onInstalled: () => void) {
       if (!reply.catalog) return;
       client.setQueryData(['catalog'], reply);
       setAccess('unknown');
-      onInstalled();
+      onInstalled(catalog.data?.connection === 'unconfigured');
     },
   });
   const busy = catalog.isFetching || configure.isPending;

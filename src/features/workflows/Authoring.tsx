@@ -345,7 +345,7 @@ export function Trial({
   saving: boolean;
   onReturn: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const passed = checks.filter((check) => check.passed).length;
   const [confirming, setConfirming] = useState(false);
   const criticalMismatch = checks.some((check) => check.critical && !check.passed);
@@ -405,7 +405,13 @@ export function Trial({
       </ul>
       {criticalMismatch && !published && (
         <div className="notice" role="alert">
-          {t('A critical check failed. Refine the workflow in chat or publish with the mismatch.')}
+          {blockOverride
+            ? locale === 'hr'
+              ? 'Popravak možete objaviti tek kada sve provjere prođu. Pregledajte referentne datoteke ili doradite postupak u razgovoru.'
+              : 'All checks must pass before publishing a repair. Review your references or refine the workflow in chat.'
+            : t(
+                'A critical check failed. Refine the workflow in chat or publish with the mismatch.',
+              )}
         </div>
       )}
       {published && (
@@ -416,37 +422,39 @@ export function Trial({
         </p>
       )}
       <div className="form-actions trial-footer">
-        {confirming && !published ? (
-          <>
-            <strong>{t('Publish despite the critical mismatch?')}</strong>
-            <Button onClick={() => setConfirming(false)}>{t('Cancel')}</Button>
-            <Button tone="primary" onClick={() => onPublish(true)}>
-              {t('Publish anyway')}
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button onClick={onReturn}>
-              {published ? t('View workflow catalog') : t('Back to trial setup')}
-            </Button>
-            {!published && (
-              <>
-                <Button tone={criticalMismatch ? 'primary' : 'default'} onClick={onRefine}>
-                  {t('Refine in chat')}
-                </Button>
-                {criticalMismatch ? (
-                  <Button disabled={blockOverride} onClick={() => setConfirming(true)}>
-                    {t('Override and publish')}
+        <div className="form-actions">
+          {confirming && !published ? (
+            <>
+              <strong>{t('Publish despite the critical mismatch?')}</strong>
+              <Button onClick={() => setConfirming(false)}>{t('Cancel')}</Button>
+              <Button tone="primary" onClick={() => onPublish(true)}>
+                {t('Publish anyway')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button onClick={onReturn}>
+                {published ? t('View workflow catalog') : t('Back to trial setup')}
+              </Button>
+              {!published && (
+                <>
+                  <Button tone={criticalMismatch ? 'primary' : 'default'} onClick={onRefine}>
+                    {t('Refine in chat')}
                   </Button>
-                ) : (
-                  <Button tone="primary" onClick={() => onPublish(false)}>
-                    <Check size={17} /> {t('Approve and publish workflow')}
-                  </Button>
-                )}
-              </>
-            )}
-          </>
-        )}
+                  {criticalMismatch ? (
+                    <Button disabled={blockOverride} onClick={() => setConfirming(true)}>
+                      {t('Override and publish')}
+                    </Button>
+                  ) : (
+                    <Button tone="primary" onClick={() => onPublish(false)}>
+                      <Check size={17} /> {t('Approve and publish workflow')}
+                    </Button>
+                  )}
+                </>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </section>
   );

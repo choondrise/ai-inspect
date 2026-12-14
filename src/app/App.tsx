@@ -9,6 +9,8 @@ import {
   Columns3,
   LayoutGrid,
   Maximize,
+  Maximize2,
+  Minimize2,
   Monitor,
 } from 'lucide-react';
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
@@ -17,6 +19,7 @@ import {
   decisions,
   defaults,
   groups,
+  savedChoices,
   screens,
   type Decision,
   type Picks,
@@ -50,21 +53,15 @@ const scenarioOptions: { value: Scenario; label: string }[] = [
 
 const storageKey = 'ai-inspect-design-review-v1';
 
+const decisionKeys = savedChoices.keyof().options;
+const shortcuts = groups.map((group) => ({ value: group.screens[0], label: group.shortcut }));
+
 function readPicks(): Picks {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
-    if (typeof value !== 'object' || value === null) return {};
-    return {
-      ...('catalog' in value && (value.catalog === 'list' || value.catalog === 'tiles')
-        ? { catalog: value.catalog }
-        : {}),
-      ...('setup' in value && (value.setup === 'single' || value.setup === 'guided')
-        ? { setup: value.setup }
-        : {}),
-      ...('author' in value && (value.author === 'side' || value.author === 'review')
-        ? { author: value.author }
-        : {}),
-    };
+    const raw = localStorage.getItem(storageKey);
+    if (!raw || raw.length > 1024) return {};
+    const parsed = savedChoices.safeParse(JSON.parse(raw));
+    return parsed.success ? parsed.data : {};
   } catch {
     return {};
   }
@@ -76,11 +73,12 @@ function clampRail(width: number) {
 
 export function App() {
   const [tab, setTab] = useState<Tab>('designs');
-  const [screen, setScreen] = useState<Screen>('catalog');
+  const [screen, setScreen] = useState<Screen>('welcome');
   const [scenario, setScenario] = useState<Scenario>('example');
   const [picks, setPicks] = useState<Picks>(readPicks);
   const [draft, setDraft] = useState<Picks>({});
   const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState(false);
   const [size, setSize] = useState<Size>('laptop');
   const [view, setView] = useState<'fit' | 'real'>('fit');
   const [railWidth, setRailWidth] = useState(260);
@@ -91,6 +89,7 @@ export function App() {
   const drag = useRef(false);
 
   const active = screens[screen];
+  const activeGroup = groups.find((group) => group.screens.includes(screen));
   const dimensions = sizes.find((preset) => preset.value === size) ?? sizes[1];
   const layouts = { ...defaults, ...picks, ...draft };
   const reviewedCount = Object.keys(picks).length;
@@ -102,6 +101,8 @@ export function App() {
 
   function storePicks(next: Picks) {
     setPicks(next);
+    setCopyFallback('');
+    setCopyStatus('');
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
@@ -121,7 +122,7 @@ export function App() {
   }
 
   async function copyChoices() {
-    const lines = (Object.keys(decisions) as Decision[]).map((id) => {
+    const lines = decisionKeys.map((id) => {
       const current = decisions[id].options.find((option) => option.value === picks[id]);
       return `- ${decisions[id].label}: ${current?.label ?? 'Undecided'}`;
     });
@@ -166,7 +167,7 @@ export function App() {
       <a className="skip" href="#preview-main">
         Skip to review content
       </a>
-      <header className="topbar">
+      <header className="topbar" hidden={expanded}>
         <div className="brand">
           <BrandLogo />
           <span>
@@ -203,19 +204,17 @@ export function App() {
           aria-labelledby="tab-designs"
           hidden={tab !== 'designs'}
           className="review-grid"
+          data-expanded={expanded}
           style={{ '--rail': `${railWidth}px` } as CSSProperties}
         >
           <aside className="review-rail">
             <div className="rail-controls">
               <h2>Preview controls</h2>
               <Segmented
-                label="Audience"
-                options={[
-                  { value: 'run', label: 'Run' },
-                  { value: 'author', label: 'Author' },
-                ]}
-                value={screen === 'chat' || screen === 'trial' ? 'author' : 'run'}
-                onChange={(value) => setScreen(value === 'author' ? 'chat' : 'catalog')}
+                label="Preview section"
+                options={shortcuts}
+                value={activeGroup?.screens[0] ?? screen}
+                onChange={setScreen}
               />
               <Segmented
                 label="Preview state"
@@ -270,8 +269,14 @@ export function App() {
             </nav>
             <div className="rail-summary">
               <div>
-                <strong>{reviewedCount} of 3 decisions recorded</strong>
-                <progress value={reviewedCount} max={3} aria-label="Design choices recorded" />
+                <strong>
+                  {reviewedCount} of {decisionKeys.length} decisions recorded
+                </strong>
+                <progress
+                  value={reviewedCount}
+                  max={decisionKeys.length}
+                  aria-label="Design choices recorded"
+                />
               </div>
               <Button
                 onClick={() => {
@@ -329,7 +334,7 @@ export function App() {
               <div>
                 <div className="screen-path">
                   <Monitor size={15} /> Desktop preview <ChevronRight size={13} />{' '}
-                  {screen === 'chat' || screen === 'trial' ? 'Author workflows' : 'Run workflows'}
+                  {activeGroup?.label}
                 </div>
                 <h1>{active.title}</h1>
                 <p>{active.caption}</p>
@@ -358,6 +363,19 @@ export function App() {
               <span className="hint preset-width">
                 {dimensions.width} × {dimensions.height} px
               </span>
+              <Button className="expand-preview" onClick={() => setExpanded(!expanded)}>
+                {expanded ? (
+                  <>
+                    <Minimize2 size={16} />
+                    Return to review
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 size={16} />
+                    Expand preview
+                  </>
+                )}
+              </Button>
             </div>
             {active.decision && (
               <div className="decision-strip">
