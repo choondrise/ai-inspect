@@ -204,8 +204,6 @@ export const LABELS = {
   'Reference for': 'Referentna datoteka za',
   'Choose a reference': 'Odaberi referentnu datoteku',
   'Use assistant example': 'Koristi primjer asistenta',
-  'Automatic checks': 'Automatske provjere',
-  'Refine checks in chat': 'Doradi provjere u razgovoru',
   Critical: 'Ključno',
   'Comparison checks exact file bytes. Formatting and timestamps can cause differences.':
     'Uspoređuje se svaki bajt datoteke. Oblikovanje i vremenske oznake mogu uzrokovati razlike.',

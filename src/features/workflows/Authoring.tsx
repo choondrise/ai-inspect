@@ -323,6 +323,7 @@ export function Chat({
 }
 
 export function Trial({
+  rules,
   checks,
   configuration,
   reviewHint = 'Simulated checks · Review the files before publishing.',
@@ -334,6 +335,7 @@ export function Trial({
   saving,
   onReturn,
 }: {
+  rules?: ReactNode;
   checks: TrialCheck[];
   configuration: TrialConfiguration;
   reviewHint?: string;
@@ -388,14 +390,20 @@ export function Trial({
         </ul>
       </div>
       <ul className="checks">
-        {checks.map((check) => (
+        {checks.map((check, index) => (
           <li key={check.label}>
             <span className="check-icon">
               {check.passed ? <Check size={17} /> : <CircleAlert size={17} />}
             </span>
             <div>
-              <strong>{check.label}</strong>
-              <p>{check.detail}</p>
+              {index === 0 && rules ? (
+                rules
+              ) : (
+                <>
+                  <strong>{check.label}</strong>
+                  <p>{check.detail}</p>
+                </>
+              )}
             </div>
             <span className="tag">
               {check.passed ? t('Passed') : check.critical ? t('Critical mismatch') : t('Mismatch')}

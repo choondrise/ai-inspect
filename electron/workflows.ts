@@ -1,5 +1,5 @@
 import type { BrowserWindow } from 'electron';
-import { confirmsRules, sameRules, selectedRules } from '../src/desktop/comparison';
+import { confirmsRules, sameRules, selectedRules } from '../src/features/workflows/comparison';
 import { z } from 'zod';
 import {
   definition,
@@ -18,6 +18,7 @@ import { Documents } from './documents';
 const candidate = z.object({
   comparison: definition.shape.comparison,
   inputs: definition.shape.inputs,
+  ruleSummary: definition.shape.ruleSummary,
   conditions: definition.shape.conditions,
   plan: z.object({ outputs: definition.shape.outputs }),
 });
@@ -64,6 +65,7 @@ export class Workflows {
       definitionHash: digest(JSON.stringify(job.workflowCandidate)),
       comparison: parsed.comparison,
       inputs: parsed.inputs,
+      ruleSummary: parsed.ruleSummary,
       conditions: parsed.conditions,
       outputs: parsed.plan.outputs,
     };

@@ -1,4 +1,4 @@
-import type { language } from '../shared/localization';
+import type { language } from '../../shared/localization';
 import type { Rule, Evidence } from './comparison';
 
 const labels = {

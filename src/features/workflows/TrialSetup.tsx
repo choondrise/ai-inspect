@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 import { Button } from '../../shared/ui';
 import { documentExtensions, FileTypeIcon, isSupportedFilename } from './FileTypeIcon';
-import type { Check } from './model';
+import { WorkflowRules, type RuleSummary } from './WorkflowRules';
 
 const missingReferences =
   'Match every output to an uploaded reference or an approved assistant example.';
@@ -75,7 +75,8 @@ export function TrialSetup({
   roles,
   examples,
   onChange,
-  checks,
+  summary,
+  conditions,
   outputNames,
   onSaveExamples,
   saving,
@@ -84,7 +85,8 @@ export function TrialSetup({
   onReturn,
 }: {
   comparisonControls?: ReactNode;
-  checks: Check[];
+  summary?: RuleSummary | undefined;
+  conditions?: string | undefined;
   pick?: (add: (files: TrialFile[]) => void) => void;
   roles?: readonly { name: string; original?: string | undefined }[];
   examples?: readonly string[];
@@ -392,32 +394,24 @@ export function TrialSetup({
           </p>
         )}
       </section>
-      <section className="form-section">
-        <div className="result-tools">
-          <h3>{t('Automatic checks')}</h3>
-          <Button tone="quiet" onClick={onRefine}>
-            {t('Refine checks in chat')}
-          </Button>
-        </div>
-        <ul className="trial-required">
-          {checks.map((check) => (
-            <li key={check.label}>
-              {check.label} {check.critical && <span className="tag">{t('Critical')}</span>}
-            </li>
-          ))}
-        </ul>
-      </section>
-      {comparisonControls ?? (
-        <p className="hint">
-          {pick
-            ? t(
-                'Comparison checks exact file bytes. Formatting and timestamps can cause differences.',
-              )
-            : locale === 'hr'
+      <section className="form-section trial-validation">
+        <h3>{t('Trial validation')}</h3>
+        <WorkflowRules summary={summary} conditions={conditions} refine={onRefine} />
+        {comparisonControls ?? (
+          <p className="hint">
+            {t(
+              'Comparison checks exact file bytes. Formatting and timestamps can cause differences.',
+            )}
+          </p>
+        )}
+        {!pick && (
+          <p className="hint">
+            {locale === 'hr'
               ? 'Usporedba je u ovom prikazu simulirana.'
               : 'This demo simulates the comparison.'}
-        </p>
-      )}
+          </p>
+        )}
+      </section>
       <div className="form-actions trial-footer">
         <div className="form-actions">
           <Button onClick={onReturn}>{t('Back to authoring')}</Button>

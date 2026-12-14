@@ -142,7 +142,7 @@ export const rules: { id: string; title: string; rule: string; screen: Screen }[
   {
     id: 'BR-06',
     title: 'Compare and publish',
-    rule: 'Show progress while generating trial outputs and checking references. In review, show each check and let the client return to trial setup with inputs and reference pairs intact. Download trial outputs separately from chat examples. A critical mismatch requires an explicit override to publish. The client can approve their own workflow. Published deterministic versions run without the model.',
+    rule: 'Trial validation keeps automatic workflow rules collapsed. Expand them to review input requirements, business rules and outputs. Refine them in chat. Choose separate reference checks or exact bytes without changing the workflow rules. Show progress while generating trial outputs and checking references. In review, show each check and let the client return to trial setup with inputs and reference pairs intact. Download trial outputs separately from chat examples. A critical mismatch requires an explicit override to publish. The client can approve their own workflow. Published deterministic versions run without the model.',
     screen: 'trial',
   },
   {

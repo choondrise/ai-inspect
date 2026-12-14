@@ -197,9 +197,9 @@ export const walkthrough = [
   ),
   step(
     'trial',
-    '.trial-required',
+    '.trial-validation',
     'Check the rules',
-    'Review the automatic checks before running the trial. Refine them in chat if they miss something important.',
+    'Choose what to compare with your reference. Open the workflow rules to see what runs automatically or refine them in chat.',
   ),
   step(
     'trial',

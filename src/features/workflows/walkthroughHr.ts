@@ -117,7 +117,7 @@ export const walkthroughHr = {
   },
   'Check the rules': {
     title: 'Pregledajte pravila',
-    body: 'Prije probe pregledajte automatske provjere. Ako nešto važno nedostaje, doradite ih u razgovoru s asistentom.',
+    body: 'Odaberite što želite usporediti s referencom. Otvorite pravila postupka da biste pregledali automatske provjere ili ih doradili u razgovoru.',
   },
   'Run a trial': {
     title: 'Pokrenite probu',

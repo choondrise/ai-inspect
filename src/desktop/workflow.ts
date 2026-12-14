@@ -1,4 +1,4 @@
-import { comparison, evidence } from './comparison';
+import { comparison, evidence } from '../features/workflows/comparison';
 import { z } from 'zod';
 import { workflowDetails } from '../features/workflows/model';
 export const filename = z
@@ -7,10 +7,12 @@ export const filename = z
     /^(?!(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\.)[a-z0-9][a-z0-9_-]{0,63}\.(docx?|xlsx?|xlsm|pdf|txt|jpg|jpeg|png)$/i,
   );
 const slot = z.object({ name: filename, original: z.string().max(255).optional() });
+const bullets = z.array(z.string().trim().min(1).max(180)).min(1).max(6);
 export const definition = z.object({
   inputs: z.array(slot).min(1).max(128),
   outputs: z.array(filename).min(1).max(64),
   comparison: comparison.optional(),
+  ruleSummary: z.object({ inputs: bullets, business: bullets, outputs: bullets }).optional(),
   conditions: z.string().max(6000),
 });
 export const savedCard = definition.extend({

@@ -92,11 +92,13 @@ The desktop checks the server's hard input limit before sending files. New serve
 
 ### Comparing trial outputs
 
-On a server with comparison support, the Comparison section shows the assistant’s proposal for DOCX and XLSX. Select the checks that matter and inspect the results before publishing. Reset to proposal restores the original selection. Back to trial setup keeps your choices so you can change the checks and run a new comparison.
+In **Trial validation**, choose **Show details** to inspect the workflow rules. Every run applies these rules. New summaries group input requirements, business rules and output requirements. Expand **Full workflow conditions** for the underlying text. Older workflows display their original conditions as a list. Choose **Refine rules in chat** and prepare a fresh trial to change those rules. The same disclosure is available during review and when running a published workflow.
+
+Under **Compare with expected output**, the assistant’s suggested DOCX and XLSX checks start selected. Hover over each option or focus the help button to learn what the checks cover. **Restore assistant suggestions** restores the original selection. Back to trial setup keeps your choices so you can change the checks and run a new comparison.
 
 - Word body checks text outside tables. Select Word tables and cells to compare table structure and cell contents in position, including moved values. Word headers and footers checks those separate regions.
 - Excel sheets and cells checks sheet identity and order, cell addresses, types, values, formulas and merged ranges.
 - Embedded images includes embedded media bytes. Content checks ignore visual formatting, empty Word paragraphs, cached page numbers and package timestamps. Review layout manually.
-- Exact file bytes clears the content checks. This includes timestamps and formatting. Exact comparison also applies to unsupported file formats, files with no applicable text or cell checks, repairs, and older servers.
+- **Compare exact file bytes** clears the content checks. This includes timestamps and formatting. Exact comparison also applies to unsupported file formats, files with no applicable text or cell checks, repairs, and older servers.
 
 The server applies deterministic rules and returns the checks used per output, with up to ten difference locations. A content match can still have different file bytes. The comparison never replaces the workflow’s own execution checks.

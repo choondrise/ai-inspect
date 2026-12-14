@@ -1171,8 +1171,21 @@ async function overrideTrial(page, { inputs, expected }) {
   await text('Preparing workflow and checks…');
   await checkProgress(page, 'Trial setup');
   await page.clock.runFor(2300);
-  assert.equal(await page.locator('.trial-required li').count(), 3);
-  await button('Refine checks in chat').click();
+  assert.equal(await button('Show details').getAttribute('aria-expanded'), 'false');
+  assert.equal(await button('Refine rules in chat').isVisible(), false);
+  const body = page.getByRole('checkbox', { name: 'Word body', exact: true });
+  assert.ok(await body.isChecked());
+  await button('Compare exact file bytes').click();
+  assert.ok(!(await body.isChecked()));
+  await button('Restore assistant suggestions').click();
+  assert.ok(await body.isChecked());
+  await button('About comparison').focus();
+  await page.getByRole('tooltip').waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('tooltip').waitFor({ state: 'hidden' });
+  await button('Show details').click();
+  await button('Hide details').waitFor();
+  await button('Refine rules in chat').click();
   assert.match(await message.inputValue(), /change the automatic checks/);
 }
 

@@ -1,3 +1,6 @@
+import { demoRules, demoProposal } from './demoValidation';
+import { TrialComparison } from './TrialComparison';
+import { availableRules, selectedRules } from './comparison';
 import { useState, type ReactNode } from 'react';
 import { ArrowLeft, LoaderCircle } from 'lucide-react';
 import { useLanguage } from '../../shared/language';
@@ -226,7 +229,15 @@ function TourScene({ scene, layouts }: { scene: Scene; layouts: Layouts }) {
       {scene === 'trial' ? (
         <TrialSetup
           initial={tourTrial(locale)}
-          checks={checks}
+          summary={demoRules(hr)}
+          comparisonControls={
+            <TrialComparison
+              available={availableRules([tourReport(locale)])}
+              proposal={demoProposal(true)}
+              value={selectedRules([tourReport(locale)], demoProposal(true))}
+              change={inactive}
+            />
+          }
           outputNames={[tourReport(locale)]}
           onChange={inactive}
           onRun={inactive}

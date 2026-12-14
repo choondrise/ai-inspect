@@ -1,3 +1,4 @@
+import { WorkflowRules } from '../features/workflows/WorkflowRules';
 import { useLanguage } from '../shared/language';
 import { AppDialog } from '../features/workflows/AppDialog';
 import { useId, useState } from 'react';
@@ -144,12 +145,7 @@ export function RunCustom({
         task.reset();
         setStep(1);
       }}
-      details={
-        <div>
-          <strong>{t('Workflow checks')}</strong>
-          <p>{card.conditions}</p>
-        </div>
-      }
+      details={<WorkflowRules summary={card.ruleSummary} conditions={card.conditions} />}
       feedback={
         <>
           <Feedback task={task} />

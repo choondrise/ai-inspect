@@ -1,6 +1,7 @@
-import { TrialComparison } from './TrialComparison';
-import { availableRules, selectedRules, type Rule } from './comparison';
-import { comparisonDetail } from './comparisonText';
+import { WorkflowRules } from '../features/workflows/WorkflowRules';
+import { TrialComparison } from '../features/workflows/TrialComparison';
+import { availableRules, selectedRules, type Rule } from '../features/workflows/comparison';
+import { comparisonDetail } from '../features/workflows/comparisonText';
 import { useLanguage } from '../shared/language';
 import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -122,7 +123,7 @@ export function LiveTrial({
   }
   const checks = card
     ? [
-        { label: t('Workflow checks'), detail: card.conditions, critical: true, passed: true },
+        { label: t('Workflow checks'), detail: '', critical: true, passed: true },
         ...card.outputs.map((output, i) => ({
           label: output,
           critical: true,
@@ -172,6 +173,7 @@ export function LiveTrial({
               <Trial
                 configuration={configuration}
                 checks={checks}
+                rules={<WorkflowRules summary={card.ruleSummary} conditions={card.conditions} />}
                 published={complete}
                 onPublish={decide}
                 onReturn={complete ? catalog : reset}
@@ -210,17 +212,8 @@ export function LiveTrial({
                 }
                 initial={configuration}
                 onChange={configure}
-                checks={[
-                  { ...checks[0]!, label: card.conditions },
-                  {
-                    label: rules.length
-                      ? t('Selected checks must pass for each output')
-                      : t('Exact file match for each expected output'),
-                    detail: '',
-                    critical: true,
-                    passed: false,
-                  },
-                ]}
+                summary={card.ruleSummary}
+                conditions={card.conditions}
                 roles={card.inputs}
                 examples={source.outputs}
                 pick={(add) =>

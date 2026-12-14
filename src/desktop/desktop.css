@@ -98,27 +98,6 @@
   display: contents;
 }
 
-.comparison {
-  margin: 0;
-}
-.comparison legend {
-  font-size: var(--base);
-  font-weight: 700;
-}
-.comparison label {
-  display: flex;
-  gap: var(--s2);
-  align-items: center;
-  min-block-size: var(--control);
-  cursor: pointer;
-}
-.comparison input {
-  accent-color: var(--accent);
-}
-.comparison .button[aria-pressed='true'] {
-  background: var(--selected);
-  color: var(--accent-dark);
-}
 .desktop .checks p {
   overflow-wrap: anywhere;
 }

@@ -7,8 +7,8 @@ import {
   selectedRules,
   confirmsRules,
   evidence,
-} from '../src/desktop/comparison.ts';
-import { comparisonDetail } from '../src/desktop/comparisonText.ts';
+} from '../src/features/workflows/comparison.ts';
+import { comparisonDetail } from '../src/features/workflows/comparisonText.ts';
 import { language } from '../src/shared/localization.ts';
 
 const proposed = ['word-body', 'word-tables', 'word-headers', 'excel-cells', 'images'];

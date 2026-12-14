@@ -1,3 +1,6 @@
+import { demoRules, demoProposal } from './demoValidation';
+import { TrialComparison } from './TrialComparison';
+import { availableRules, selectedRules } from './comparison';
 import { useLanguage } from '../../shared/language';
 import { Walkthrough } from './TourPlayer';
 import { demoName } from './demoLabels';
@@ -288,6 +291,7 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
             files,
           },
         ],
+        comparisonChoice: undefined,
         checkTables: skipTables || restoreTables ? !skipTables : checkTables,
         failedTrial: false,
         trialReady: true,
@@ -322,7 +326,12 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
       failedTrial,
       chatSession: chatSession + 1,
       inlineTrial,
-      trial: { ...trial, stage: 'published', files: assistantFiles, checkTables },
+      trial: {
+        ...trial,
+        stage: 'published',
+        files: assistantFiles,
+        checkTables: choice.includes('word-tables'),
+      },
     });
     clearSaveStatus();
   }
@@ -398,13 +407,17 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
     navigate('chat');
   }
 
-  const checks = trialChecks(failedTrial, published ? trial.checkTables : checkTables).map(
-    (check) => ({
-      ...check,
-      label: demoName(check.label, locale),
-      detail: demoName(check.detail, locale),
-    }),
-  );
+  const names = assistantOutputs.map((o) => o.name);
+  const proposal = selectedRules(names, demoProposal(checkTables));
+  const choice = selectedRules(names, active.comparisonChoice ?? proposal);
+  const checks = trialChecks(
+    failedTrial,
+    published ? trial.checkTables : choice.includes('word-tables'),
+  ).map((check) => ({
+    ...check,
+    label: demoName(check.label, locale),
+    detail: demoName(check.detail, locale),
+  }));
   const trialPanel =
     trial.stage === 'unprepared' ? (
       <div className="result-state">
@@ -418,7 +431,17 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
       <TrialLoading stage="preparing" onStop={cancelPreparation} />
     ) : trial.stage === 'setup' ? (
       <TrialSetup
-        checks={checks}
+        summary={demoRules(hr)}
+        comparisonControls={
+          availableRules(names).length ? (
+            <TrialComparison
+              available={availableRules(names)}
+              proposal={proposal}
+              value={choice}
+              change={(rules) => change({ comparisonChoice: rules })}
+            />
+          ) : null
+        }
         key={id}
         initial={trial.configuration}
         onChange={(configuration) => setTrial({ stage: 'setup', configuration })}
