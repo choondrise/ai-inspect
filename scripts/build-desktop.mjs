@@ -1,3 +1,4 @@
+import { supportConfig } from './support-config.mjs';
 import { build } from 'esbuild';
 import { readFile, writeFile, copyFile, mkdir } from 'node:fs/promises';
 const dir = 'dist/desktop';
@@ -17,6 +18,7 @@ const result = await build({
   bundle: true,
   platform: 'browser',
   define: {
+    __SUPPORT__: JSON.stringify(supportConfig(process.env)),
     __APP_VERSION__: JSON.stringify(JSON.parse(await readFile('package.json', 'utf8')).version),
   },
   format: 'esm',

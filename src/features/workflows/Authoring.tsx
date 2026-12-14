@@ -16,6 +16,7 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
+import { Support } from './Support';
 import { Button } from '../../shared/ui';
 import { documentExtensions, FileTypeIcon, isSupportedFilename } from './FileTypeIcon';
 import type { Check as TrialCheck, OutputKind } from './model';
@@ -171,7 +172,10 @@ export function Chat({
                   <AttachmentList attachments={message.attachments} />
                 )}
                 <div className="message-bubble">
-                  <strong>{t(message.role)}</strong>
+                  <div className="message-author">
+                    <strong>{t(message.role)}</strong>
+                    {message.role === 'Assistant' && <Support report />}
+                  </div>
                   <p>{message.text}</p>
                 </div>
                 {message.role === 'Assistant' && filesFor(message, index)}

@@ -386,6 +386,22 @@ async function journeys() {
   await click('Recorded · Reopen');
   await click('Dedicated review');
   await scan(page, 'Authoring');
+  const flag = role('button', 'Report response').last();
+  await flag.click();
+  const report = role('dialog', 'Report response');
+  assert.deepEqual(
+    await report
+      .getByRole('textbox')
+      .evaluateAll((fields) => fields.map((field) => [field.readOnly, field.value])),
+    [
+      [true, 'support@example.invalid'],
+      [true, 'AI Inspect · Inappropriate AI content'],
+    ],
+  );
+  assert.equal(await report.locator('a,form,textarea,[type=file]').count(), 0);
+  await scan(page, 'Report response');
+  await page.keyboard.press('Escape');
+  assert.equal(await flag.evaluate((node) => document.activeElement === node), true);
   await click('Set up trial');
   await role('form', 'Trial setup').waitFor();
   await click('Generate and compare outputs');

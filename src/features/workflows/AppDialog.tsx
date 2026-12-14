@@ -48,7 +48,7 @@ export function AppDialog({
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current;
-    const body = host?.parentElement?.querySelector<HTMLElement>('.window-body');
+    const body = host?.parentElement?.querySelector<HTMLElement>('.window-body, .review-welcome');
     if (!dialog || !body) return;
     const trigger = document.activeElement;
     body.inert = true;

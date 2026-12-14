@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { BrandLogo } from '../../shared/BrandLogo';
 import { useLanguage } from '../../shared/language';
 import { Button } from '../../shared/ui';
+import { Support } from './Support';
 import { FileTypeIcon } from './FileTypeIcon';
 import './reviewPreferences.css';
 
@@ -73,6 +74,7 @@ export function WelcomeLayout({
               {busy ? t('Connecting…') : ''}
             </span>
             {secondary}
+            <Support />
             {hint && (
               <small>
                 <ShieldCheck size={16} />
@@ -150,6 +152,7 @@ export function SettingsLayout({
             <p lang="en">Powered by "Code Inspect" Intelligence</p>
             {details}
           </div>
+          <Support />
         </section>
       </div>
     </div>

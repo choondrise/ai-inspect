@@ -206,7 +206,6 @@
   border-color: var(--accent-light);
 }
 .settings-options [data-tour='about'] {
-  grid-template-columns: auto 1fr;
   background: var(--subtle);
 }
 .settings-options [data-tour='about'] .brand-logo {
@@ -250,4 +249,29 @@
 }
 .settings-options [data-tour='server'] .hint {
   font-size: var(--micro);
+}
+.message-author {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+.message-author .button {
+  color: var(--muted);
+  padding: var(--s1);
+  min-block-size: var(--compact);
+  min-inline-size: var(--compact);
+}
+.support-dialog label {
+  display: grid;
+  gap: var(--s1);
+  margin-block: var(--s3);
+  font-size: var(--small);
+  font-weight: 650;
+}
+.support-dialog input {
+  inline-size: 100%;
+  min-inline-size: 0;
+  user-select: all;
 }
