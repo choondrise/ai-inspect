@@ -1,6 +1,6 @@
 import { ArrowUpRight, CircleHelp } from 'lucide-react';
 
-import type { Screen } from '../workflows/model';
+import type { Screen } from './content';
 import { questions, rules, screens } from './content';
 
 export function BusinessRules({ onPreview }: { onPreview: (screen: Screen) => void }) {

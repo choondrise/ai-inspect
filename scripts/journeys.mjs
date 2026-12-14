@@ -1,3 +1,4 @@
+import { waitJourney } from './wait-journey.mjs';
 import { tourJourney } from './tour-journey.mjs';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
@@ -361,7 +362,7 @@ async function journeys() {
   await click('History');
   await click('Live trial panel');
   await click('Record choice');
-  await page.getByText('3 of 6 decisions recorded', { exact: true }).waitFor();
+  await page.getByText('3 of 9 decisions recorded', { exact: true }).waitFor();
   await scan(page, 'Side panel');
   await click('Recorded · Reopen');
   await click('Dedicated review');
@@ -424,6 +425,7 @@ async function journeys() {
 }
 try {
   await devCheck();
+  await waitJourney(browser, scan);
   await tourJourney(browser, scan);
   await journeys();
 } finally {

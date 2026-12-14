@@ -102,3 +102,11 @@ Under **Compare with expected output**, the assistant’s suggested DOCX and XLS
 - **Compare exact file bytes** clears the content checks. This includes timestamps and formatting. Exact comparison also applies to unsupported file formats, files with no applicable text or cell checks, repairs, and older servers.
 
 The server applies deterministic rules and returns the checks used per output, with up to ten difference locations. A content match can still have different file bytes. The comparison never replaces the workflow’s own execution checks.
+
+## Progress and trial review
+
+The desktop and offline review share the activity panel, motion and completion states. Chat uses Lift and retains two previous updates. Trial preparation and comparison use full panels with Trace and a pulsing current dot. Collapse shows the latest update. Reduced motion disables movement. A completed operation opens its destination after 1.2 seconds or immediately on request. Comparison completion means results are available even if a check failed.
+
+Electron validates the server’s stage identifiers, sequence and timing before forwarding progress. The renderer translates these events locally. Planned steps are separate from confirmed history. Older servers without progress show a generic waiting state. No raw model output, command text, prompts or file paths enter the progress feed.
+
+Verify both languages and reduced motion in the offline journey. In Electron, check cancellation, delayed updates and comparison with swapped cells and with a matching reference. Workflow rules appear as a single result row with Show details directly below the title. Opening details leaves the comparison verdict unchanged.

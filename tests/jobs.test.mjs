@@ -242,3 +242,95 @@ test('a server downgrade blocks content comparison before reservation', async ()
   assert.equal(calls.includes('/jobs'), false);
   assert.equal(calls.includes('/v2/uploads'), false);
 });
+
+test('status transport preserves ordered bounded progress without trusting broker text', async () => {
+  const { updateProgress } = await import('../electron/jobProgress.ts');
+  const first = { seq: 1, stage: 'planning', at: 0 };
+  const second = { seq: 2, stage: 'checking-result', at: 0 };
+  const progress = [first, second, { seq: 3, stage: 'repairing', at: 1 }];
+  const initial = { stage: 'running', runStartedAt: 12345 };
+  const accepted = updateProgress(initial, progress);
+  assert.deepEqual(accepted, { ...initial, progress });
+  assert.notEqual(accepted.progress, progress);
+  for (const bad of [
+    undefined,
+    null,
+    {},
+    [],
+    [first],
+    [...progress, { seq: 4, stage: 'unknown', at: 2 }],
+    [{ ...first, seq: 4, at: -1 }],
+    [{ ...first, seq: 4, at: 1.5 }],
+    [{ ...first, seq: 4, at: 90000 }],
+    [{ ...first, seq: 4, at: 2, message: 'private' }],
+    [
+      { ...first, seq: 5, at: 2 },
+      { ...second, seq: 4, at: 2 },
+    ],
+    [
+      { ...first, seq: 4, at: 3 },
+      { ...second, seq: 5, at: 2 },
+    ],
+    [
+      { ...first, seq: 4, at: 3 },
+      { ...second, seq: 4, at: 3 },
+    ],
+    [{ ...first, seq: 4, at: 0 }],
+    [{ ...first, seq: Number.MAX_SAFE_INTEGER + 1, at: 1 }],
+    Array.from({ length: 129 }, (_, index) => ({ ...first, seq: index + 1, at: index })),
+  ])
+    assert.equal(updateProgress(accepted, bad), accepted);
+  const stopped = { ...accepted, stage: 'stopping' };
+  assert.equal(updateProgress(stopped, [...progress, { seq: 4, stage: 'trial', at: 2 }]), stopped);
+});
+
+test('one poll stream carries progress to the terminal reply and clears it before the next task', async () => {
+  const progress = [{ seq: 1, stage: 'initializing', at: 0 }];
+  let polls = 0;
+  const { jobs, calls } = runner((path, _, app) => {
+    if (path.endsWith('/start')) return {};
+    assert.equal(path, '/jobs/' + id);
+    polls++;
+    if (polls === 1) return { id, state: 'running', progress };
+    if (polls === 2) {
+      assert.deepEqual(app.status.progress, progress);
+      return {
+        ...manifest([]),
+        state: 'ready',
+        progress: [...progress, { seq: 2, stage: 'comparing', at: 0 }],
+      };
+    }
+    assert.equal(app.status.progress, undefined);
+    return { ...manifest([]), state: 'ready' };
+  });
+  const result = await jobs.submit(turn);
+  assert.equal(result.status.progress.at(-1).stage, 'comparing');
+  assert.ok(Number.isSafeInteger(result.status.runStartedAt));
+  assert.deepEqual(jobs.status, { stage: 'idle' });
+  const legacy = await jobs.submit(turn);
+  assert.equal(legacy.status.progress, undefined);
+  assert.ok(calls.every((path) => !path.includes('events')));
+});
+
+test('stopping retains the last event and discards a late successful poll', async () => {
+  const progress = [{ seq: 1, stage: 'planning', at: 0 }];
+  let polls = 0;
+  const { jobs, calls } = runner((path, _, app) => {
+    if (path.endsWith('/start') || path.endsWith('/cancel')) return {};
+    if (++polls === 1) return { id, state: 'running', progress };
+    if (polls === 2) {
+      app.stop();
+      assert.equal(app.status.stage, 'stopping');
+      assert.deepEqual(app.status.progress, progress);
+      return {
+        ...manifest([]),
+        state: 'ready',
+        progress: [...progress, { seq: 2, stage: 'responding', at: 1 }],
+      };
+    }
+    return { id, state: 'cancelled' };
+  });
+  await assert.rejects(jobs.submit(turn), /Run cancelled/);
+  assert.equal(calls.filter((path) => path.endsWith('/cancel')).length, 1);
+  assert.deepEqual(jobs.status, { stage: 'idle' });
+});

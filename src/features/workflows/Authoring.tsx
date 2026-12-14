@@ -80,6 +80,8 @@ export function Chat({
   fixedFiles,
   pick,
   feedback,
+  replyStatus,
+  replyAction,
   upload,
   busy = false,
 }: {
@@ -97,6 +99,8 @@ export function Chat({
   fixedFiles?: boolean;
   pick?: () => void;
   feedback?: ReactNode;
+  replyStatus?: ReactNode;
+  replyAction?: ReactNode;
   upload?: number | undefined;
   busy?: boolean;
 }) {
@@ -174,24 +178,7 @@ export function Chat({
               </div>
             </div>
           ))}
-          {turn === 'running' && (
-            <div
-              className="message message-assistant"
-              role="status"
-              aria-label={t('Generating reply')}
-            >
-              <span className="message-icon" aria-hidden="true">
-                <Sparkles size={16} />
-              </span>
-              <div className="message-bubble">
-                <div className="typing-indicator" aria-hidden="true">
-                  <span />
-                  <span />
-                  <span />
-                </div>
-              </div>
-            </div>
-          )}
+          {turn === 'running' && replyStatus}
           {turn === 'stopped' && (
             <div className="notice" role="status">
               {t('Turn stopped. You can continue the conversation.')}
@@ -295,7 +282,7 @@ export function Chat({
             />
           </div>
           {turn === 'running' ? (
-            <StopReply onStop={onStop} />
+            (replyAction ?? <StopReply onStop={onStop} />)
           ) : (
             <Button
               className="button-icon"

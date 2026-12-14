@@ -1,4 +1,8 @@
+import { ActivityPanel } from '../../shared/ActivityPanel';
+import { approvedRail } from '../../shared/railSettings';
+import { simulatedTimeline } from './simulatedUpdates';
 import { demoRules, demoProposal } from './demoValidation';
+import { WorkflowRules } from './WorkflowRules';
 import { TrialComparison } from './TrialComparison';
 import { availableRules, selectedRules } from './comparison';
 import { useState, type ReactNode } from 'react';
@@ -190,6 +194,14 @@ function TourScene({ scene, layouts }: { scene: Scene; layouts: Layouts }) {
             initialPrompt=""
             attachments={[]}
             turn={scene === 'reply' ? 'running' : 'idle'}
+            replyStatus={
+              <ActivityPanel
+                screen="replyWait"
+                seconds={6}
+                preset={approvedRail.replyWait}
+                timeline={simulatedTimeline('replyWait', 6, hr)}
+              />
+            }
             trialRunning={false}
             onSend={inactive}
             onStop={inactive}
@@ -250,6 +262,7 @@ function TourScene({ scene, layouts }: { scene: Scene; layouts: Layouts }) {
         <Trial
           configuration={tourTrial(locale)}
           checks={checks}
+          rules={<WorkflowRules summary={demoRules(hr, checks[0])} />}
           onPublish={inactive}
           onRefine={inactive}
           saving={false}

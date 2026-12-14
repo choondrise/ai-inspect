@@ -1,4 +1,10 @@
+import { OpenReply } from '../../shared/ActivityPanel';
+import { DemoActivity, runDuration, finishDuration } from './DemoActivity';
+import type { RailSettings, WaitScreen } from '../../shared/railSettings';
+import { exampleConversation } from './simulatedUpdates';
+import { tourTrial } from './walkthrough';
 import { demoRules, demoProposal } from './demoValidation';
+import { WorkflowRules } from './WorkflowRules';
 import { TrialComparison } from './TrialComparison';
 import { availableRules, selectedRules } from './comparison';
 import { useLanguage } from '../../shared/language';
@@ -8,7 +14,7 @@ import { ReviewPreferencesProvider, Welcome, Settings } from './ReviewPreference
 
 import { StopReply } from '../../shared/StopReply';
 import { AssistantFiles } from './DemoAssistantFiles';
-import { AuthoringHeader, TrialHeader, TrialLoading, trialTitle } from './AuthoringLayout';
+import { AuthoringHeader, TrialHeader, trialTitle } from './AuthoringLayout';
 import {
   ArrowDownToLine,
   ArrowLeft,
@@ -17,7 +23,7 @@ import {
   FlaskConical,
   LoaderCircle,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
 import { BrandLogo } from '../../shared/BrandLogo';
 import { Button } from '../../shared/ui';
@@ -66,6 +72,8 @@ const starterMessages: Message[] = [
 ];
 
 type WorkspaceProps = {
+  rail: RailSettings;
+  content?: ((open: (from: WaitScreen) => void) => ReactNode) | undefined;
   screen: Screen;
   layouts: Layouts;
   scenario: Scenario;
@@ -114,7 +122,7 @@ function PreviewTitle() {
   );
 }
 
-function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
+function Session({ rail, content, screen, layouts, scenario, onNavigate }: WorkspaceProps) {
   const { locale, t } = useLanguage();
   const hr = locale === 'hr';
   const [connected, setConnected] = useState(false);
@@ -188,20 +196,21 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
   const trialBusy = preparing || trial.stage === 'generating' || trial.stage === 'checking';
   const published = trial.stage === 'published';
   const runTimer = useRef<number | undefined>(undefined);
-  const [timers] = useState(() => new Map<number, number>());
+  const [timers] = useState(() => new Map<number, { timer: number; finish: () => void }>());
   function cancelTimer(target: number) {
-    window.clearTimeout(timers.get(target));
+    window.clearTimeout(timers.get(target)?.timer);
     timers.delete(target);
   }
   function schedule(callback: () => void, delay: number) {
     cancelTimer(id);
-    timers.set(
-      id,
-      window.setTimeout(() => {
-        timers.delete(id);
-        callback();
-      }, delay),
-    );
+    const finish = () => {
+      cancelTimer(id);
+      callback();
+    };
+    timers.set(id, { timer: window.setTimeout(finish, delay), finish });
+  }
+  function openCompleted() {
+    if (active.activityDone) timers.get(id)?.finish();
   }
   const refreshTimer = useRef<number | undefined>(undefined);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -209,7 +218,7 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
   useEffect(
     () => () => {
       window.clearTimeout(runTimer.current);
-      timers.forEach((timer) => window.clearTimeout(timer));
+      timers.forEach(({ timer }) => window.clearTimeout(timer));
       timers.clear();
       window.clearTimeout(refreshTimer.current);
     },
@@ -241,10 +250,37 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
     }, 900);
   }
 
+  function openExample(from: WaitScreen) {
+    const next = newDraft(
+      ++nextId.current,
+      from === 'replyWait' ? exampleConversation(hr) : starterMessages,
+    );
+    if (from === 'setupWait') next.trial = { stage: 'setup' };
+    if (from === 'reviewWait') next.trial = { stage: 'review', configuration: tourTrial(locale) };
+    setDrafts((current) => switchDraft(current, next));
+    navigate(from === 'replyWait' ? 'chat' : 'trial');
+  }
+  function showCompletion(callback: () => void) {
+    change({ activityDone: true });
+    schedule(() => {
+      change({ activityDone: false });
+      callback();
+    }, finishDuration);
+  }
+  const activityProps = {
+    onOpen: openCompleted,
+    settings: rail,
+    done: active.activityDone,
+    start: active.activityStart,
+  };
   function openTrial() {
     if (trial.stage === 'unprepared') {
-      setTrial({ stage: 'preparing' });
-      schedule(() => setTrial({ stage: 'setup' }), 2200);
+      change({
+        trial: { stage: 'preparing' },
+        activityStart: performance.now(),
+        activityDone: false,
+      });
+      schedule(() => showCompletion(() => setTrial({ stage: 'setup' })), runDuration);
     }
     if (screen === 'chat' && layouts.author === 'side') setInlineTrial(true);
     else navigate('trial');
@@ -276,28 +312,34 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
       attachments: [],
       draftMessage: '',
       turn: 'running',
+      activityStart: performance.now(),
+      activityDone: false,
     });
-    schedule(() => {
-      change({
-        messages: [
-          ...sent,
-          {
-            role: 'Assistant',
-            text: skipTables
-              ? 'I’ll skip the table structure check. Set up a trial to review the updated checks.'
-              : restoreTables
-                ? 'I’ll include the table structure check.'
-                : 'I’ve updated the draft workflow. You can review the example output or choose your own reference in trial setup.',
-            files,
-          },
-        ],
-        comparisonChoice: undefined,
-        checkTables: skipTables || restoreTables ? !skipTables : checkTables,
-        failedTrial: false,
-        trialReady: true,
-        turn: 'idle',
-      });
-    }, 2000);
+    schedule(
+      () =>
+        showCompletion(() => {
+          change({
+            messages: [
+              ...sent,
+              {
+                role: 'Assistant',
+                text: skipTables
+                  ? 'I’ll skip the table structure check. Set up a trial to review the updated checks.'
+                  : restoreTables
+                    ? 'I’ll include the table structure check.'
+                    : 'I’ve updated the draft workflow. You can review the example output or choose your own reference in trial setup.',
+                files,
+              },
+            ],
+            comparisonChoice: undefined,
+            checkTables: skipTables || restoreTables ? !skipTables : checkTables,
+            failedTrial: false,
+            trialReady: true,
+            turn: 'idle',
+          });
+        }),
+      runDuration,
+    );
   }
 
   function publish(override: boolean) {
@@ -338,14 +380,19 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
 
   function startTrial(configuration: TrialConfiguration) {
     cancelTimer(id);
-    setTrial({ stage: 'generating', configuration });
+    change({
+      trial: { stage: 'generating', configuration },
+      activityStart: performance.now(),
+      activityDone: false,
+    });
     if (screen === 'trial') window.requestAnimationFrame(() => heading.current?.focus());
     schedule(() => {
       setTrial({ stage: 'checking', configuration });
-      schedule(() => {
-        setTrial({ stage: 'review', configuration });
-      }, 1200);
-    }, 1400);
+      schedule(
+        () => showCompletion(() => setTrial({ stage: 'review', configuration })),
+        runDuration - 2400,
+      );
+    }, 2400);
   }
 
   function returnToTrialSetup() {
@@ -428,7 +475,7 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
         </Button>
       </div>
     ) : preparing ? (
-      <TrialLoading stage="preparing" onStop={cancelPreparation} />
+      <DemoActivity {...activityProps} screen="setupWait" onStop={cancelPreparation} />
     ) : trial.stage === 'setup' ? (
       <TrialSetup
         summary={demoRules(hr)}
@@ -453,7 +500,7 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
         onReturn={closeTrialSetup}
       />
     ) : trial.stage === 'generating' || trial.stage === 'checking' ? (
-      <TrialLoading stage={trial.stage} onStop={returnToTrialSetup} />
+      <DemoActivity {...activityProps} screen="reviewWait" onStop={returnToTrialSetup} />
     ) : (
       <Trial
         reviewHint={
@@ -463,6 +510,7 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
         }
         configuration={trial.configuration}
         checks={checks}
+        rules={<WorkflowRules summary={demoRules(hr, checks[0])} />}
         published={published}
         onPublish={publish}
         onRefine={refineChecks}
@@ -551,7 +599,9 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
             aria-label={screen === 'result' ? 'Workflow results' : undefined}
             tabIndex={screen === 'result' ? 0 : undefined}
           >
-            {screen === 'settings' ? (
+            {content ? (
+              content(openExample)
+            ) : screen === 'settings' ? (
               <Settings
                 layout={layouts.settings}
                 onReplay={() => navigate('tour')}
@@ -598,6 +648,7 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
                   <TrialHeader
                     heading={heading}
                     stage={stage}
+                    completed={trialBusy && active.activityDone}
                     current={currentStep}
                     onBack={backAction.onClick}
                   />
@@ -632,7 +683,10 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
                     previousSetup={selected.id === runWorkflow.id ? submitted : null}
                     inputPreference={inputPreference}
                     onInputPreferenceChange={(preference) =>
-                      setInputPreferences((current) => ({ ...current, [selected.id]: preference }))
+                      setInputPreferences((current) => ({
+                        ...current,
+                        [selected.id]: preference,
+                      }))
                     }
                     onRun={startRun}
                   />
@@ -758,6 +812,10 @@ function Session({ screen, layouts, scenario, onNavigate }: WorkspaceProps) {
                       messages={messages}
                       attachments={attachments}
                       turn={turn}
+                      replyStatus={<DemoActivity {...activityProps} screen="replyWait" />}
+                      replyAction={
+                        active.activityDone ? <OpenReply open={openCompleted} /> : undefined
+                      }
                       trialRunning={trialBusy}
                       onSend={send}
                       onStop={() => {

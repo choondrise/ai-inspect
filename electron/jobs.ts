@@ -3,12 +3,18 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 import { Api, Problem, digest, ConnectionProblem, requireLimits, requireServer } from './network';
 import { readSelected, type LocalFile } from './files';
+import { updateProgress } from './jobProgress';
 import { filename } from '../src/desktop/workflow';
 import type { Project, Status } from '../src/desktop/contract';
 
 const hash = z.hash('sha256');
 const identity = z.object({ id: z.uuid(), scriptHash: hash });
-const state = z.object({ id: z.uuid(), state: z.string(), failure: z.string().nullish() });
+const state = z.object({
+  id: z.uuid(),
+  state: z.string(),
+  failure: z.string().nullish(),
+  progress: z.unknown().optional(),
+});
 const ready = z.object({
   id: z.uuid(),
   resultHash: hash,
@@ -119,13 +125,13 @@ export class Jobs {
   constructor(readonly api: Api) {}
   stop() {
     if (this.status.stage !== 'idle') {
-      this.status = { stage: 'stopping' };
+      this.status = { ...this.status, stage: 'stopping' };
       this.controller?.abort();
     }
   }
-  async operation<T>(stage: Status['stage'], run: (signal: AbortSignal) => Promise<T>) {
+  async operation<T>(stage: Status['stage'] | Status, run: (signal: AbortSignal) => Promise<T>) {
     if (this.status.stage !== 'idle') throw new Problem('An operation is already active.');
-    this.status = { stage };
+    this.status = typeof stage === 'string' ? { stage } : stage;
     this.controller = new AbortController();
     try {
       return await run(this.controller.signal);
@@ -174,6 +180,7 @@ export class Jobs {
       .parse(await this.api.call('/v2/uploads', { body, signal }));
     const base = '/v2/uploads/' + job.id;
     let sent = 0;
+    signal.throwIfAborted();
     this.status = { stage: 'uploading', percent: 0 };
     for (const [index, { file }] of files.entries()) {
       const item = inputs[index]!;
@@ -184,6 +191,7 @@ export class Jobs {
             signal,
           }),
         );
+        signal.throwIfAborted();
         sent += bytes.length;
         this.status = { stage: 'uploading', percent: Math.floor((100 * sent) / total) };
       });
@@ -230,9 +238,11 @@ export class Jobs {
   async submit(start: Start) {
     return this.operation('checking', async (signal) => {
       const server = requireServer(await this.api.call('/health', { signal }));
+      signal.throwIfAborted();
       if (server.activeJob || server.signingIn)
         throw new ConnectionProblem('busy', server.revision);
       const requestKey = randomUUID();
+      let runStartedAt = Date.now();
       let id: string | undefined,
         started = false;
       try {
@@ -282,16 +292,21 @@ export class Jobs {
           id = job.id;
           signal.throwIfAborted();
           started = true;
+          runStartedAt = Date.now();
           await this.api
             .call('/jobs/' + id + '/start', { body: { scriptHash: job.scriptHash }, signal })
             .catch(() => signal.throwIfAborted());
         }
-        this.status = { stage: 'running' };
+        signal.throwIfAborted();
+        this.status = { stage: 'running', runStartedAt };
         for (let attempt = 0; attempt < 3600; attempt++) {
           const data = await this.poll(id, signal);
+          signal.throwIfAborted();
           const current = state.parse(data);
           if (current.id !== id) throw new Problem(unknownStatus);
-          if (['ready', 'approved'].includes(current.state)) return verifyResult(data);
+          this.status = updateProgress(this.status, current.progress);
+          if (['ready', 'approved'].includes(current.state))
+            return { ...verifyResult(data), status: this.status };
           if (current.state === 'awaiting_input') {
             const question = z
               .object({
@@ -301,7 +316,7 @@ export class Jobs {
               })
               .parse(data)
               .conversation.at(-1)!;
-            return { id, question };
+            return { id, question, status: this.status };
           }
           if (current.state === 'uploaded') {
             started = false;

@@ -1,7 +1,6 @@
-import { ArrowLeft, ArrowRight, FlaskConical, LoaderCircle, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FlaskConical, Plus } from 'lucide-react';
 import type { ComponentProps, ReactNode, Ref } from 'react';
 import { useLanguage } from '../../shared/language';
-import { StopReply } from '../../shared/StopReply';
 import { Button } from '../../shared/ui';
 import { AuthoringProgress } from './AuthoringProgress';
 
@@ -118,8 +117,30 @@ export function trialTitle(stage: Stage) {
   }
 }
 
-export function TrialHeader({ stage, current, ...header }: HeadingProps & { stage: Stage }) {
-  const { t } = useLanguage();
+export function TrialHeader({
+  stage,
+  current,
+  completed = false,
+  ...header
+}: HeadingProps & { stage: Stage; completed?: boolean }) {
+  const { t, locale } = useLanguage();
+  const hr = locale === 'hr';
+  const finishedTitle =
+    stage === 'preparing'
+      ? hr
+        ? 'Proba je pripremljena'
+        : 'Trial setup ready'
+      : hr
+        ? 'Usporedba je dovršena'
+        : 'Comparison complete';
+  const finishedDescription =
+    stage === 'preparing'
+      ? hr
+        ? 'Odaberite datoteke za probu.'
+        : 'You can now select files for the trial.'
+      : hr
+        ? 'Rezultati su spremni za pregled.'
+        : 'The results are ready for review.';
   const published = stage === 'published';
   const review = stage === 'review';
   return (
@@ -127,49 +148,22 @@ export function TrialHeader({ stage, current, ...header }: HeadingProps & { stag
       {...header}
       current={current ?? (published ? 'Publish' : review ? 'Review trial' : 'Trial setup')}
       backLabel={t(published ? 'Workflow catalog' : review ? 'Trial setup' : 'Authoring')}
-      title={t(trialTitle(stage))}
-      description={t(
-        published
-          ? 'The workflow is available in the catalog.'
-          : review
-            ? 'Check the outputs and comparison results before publishing.'
-            : stage === 'generating' || stage === 'checking'
-              ? 'Running trial and checking results…'
-              : stage === 'preparing'
-                ? 'Preparing the automation and checks for this draft.'
-                : 'Choose test inputs and a reference for each expected output.',
-      )}
+      title={completed ? finishedTitle : t(trialTitle(stage))}
+      description={
+        completed
+          ? finishedDescription
+          : t(
+              published
+                ? 'The workflow is available in the catalog.'
+                : review
+                  ? 'Check the outputs and comparison results before publishing.'
+                  : stage === 'generating' || stage === 'checking'
+                    ? 'Running trial and checking results…'
+                    : stage === 'preparing'
+                      ? 'Preparing the automation and checks for this draft.'
+                      : 'Choose test inputs and a reference for each expected output.',
+            )
+      }
     />
-  );
-}
-
-export function TrialLoading({ stage, onStop }: { stage: LoadingStage; onStop: () => void }) {
-  const { t, locale } = useLanguage();
-  const preparing = stage === 'preparing';
-  const checking = stage === 'checking';
-  const title = checking
-    ? locale === 'hr'
-      ? 'Usporedba s referentnim datotekama…'
-      : 'Checking against references…'
-    : t(preparing ? 'Preparing workflow and checks…' : 'Generating outputs…');
-  const stop = <StopReply onStop={onStop} />;
-  return (
-    <section className="trial-layout" aria-label={t('Trial progress')}>
-      <div className="result-state" role="status">
-        <LoaderCircle className="spinner" size={27} aria-hidden="true" />
-        <h3>{title}</h3>
-        <p>
-          {t(
-            preparing
-              ? 'Drafting workflow and checks…'
-              : checking
-                ? 'Comparing the generated files with your selected references.'
-                : 'Running the draft workflow with your test files.',
-          )}
-        </p>
-        {preparing && stop}
-      </div>
-      {!preparing && <div className="form-actions">{stop}</div>}
-    </section>
   );
 }

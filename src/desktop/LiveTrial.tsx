@@ -9,7 +9,8 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Button } from '../shared/ui';
 import { Trial } from '../features/workflows/Authoring';
 import { TrialSetup, type TrialConfiguration } from '../features/workflows/TrialSetup';
-import { TrialHeader, TrialLoading } from '../features/workflows/AuthoringLayout';
+import { LiveActivity } from './LiveActivity';
+import { TrialHeader } from '../features/workflows/AuthoringLayout';
 import { AppDialog } from '../features/workflows/AppDialog';
 import { publishForm, type SavedCard, type Execution } from './workflow';
 import type { Task } from './useOperation';
@@ -146,6 +147,7 @@ export function LiveTrial({
       }
     >
       <TrialHeader
+        completed={(preparing || running) && task.completed}
         busy={task.pending}
         onBack={complete ? catalog : review ? reset : back}
         stage={
@@ -161,10 +163,7 @@ export function LiveTrial({
         }
       />
       {preparing || running ? (
-        <TrialLoading
-          stage={preparing ? 'preparing' : 'generating'}
-          onStop={() => void window.inspect.stop({})}
-        />
+        <LiveActivity task={task} screen={preparing ? 'setupWait' : 'reviewWait'} />
       ) : (
         <>
           {task.kind !== 'pick' && <Feedback task={task} />}

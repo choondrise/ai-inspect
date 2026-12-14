@@ -30,6 +30,8 @@ export function newDraft(id: number, messages: Message[] = [], failedTrial = fal
     inlineTrial: false,
     trialReady: messages.length > 0,
     trial: { stage: 'unprepared' } as TrialState,
+    activityStart: 0,
+    activityDone: false,
     chatSession: 0,
   };
 }

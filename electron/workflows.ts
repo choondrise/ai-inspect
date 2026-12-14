@@ -112,7 +112,15 @@ export class Workflows {
         question: job.question.id,
         ...(source ? { preparing: source } : {}),
       });
-      return { id: job.id, outputs: [], summary: job.question.question, question: job.question.id };
+      return {
+        execution: {
+          id: job.id,
+          outputs: [],
+          summary: job.question.question,
+          question: job.question.id,
+        },
+        status: job.status,
+      };
     }
     const execution = source ? this.prepared(job, source) : this.finish(job);
     this.turns.set(job.id, {
@@ -121,7 +129,7 @@ export class Workflows {
       prepared: !!source,
       context: context + '\nAssistant: ' + execution.summary,
     });
-    return execution;
+    return { execution, status: job.status };
   }
   async suggest(id: string, hash: string, path: string) {
     const card = (await this.jobs.api.catalog()).custom.find(
@@ -153,7 +161,7 @@ export class Workflows {
         await api.call('/v1/workflows/' + op.id + '/metadata', { body: op.details, put: true });
         return { notice: 'Changes saved.' };
       case 'chat':
-        return { execution: await this.chat(op) };
+        return this.chat(op);
       case 'execute': {
         const card = (await api.catalog()).custom.find(
           (c) => c.id === op.id && c.definitionHash === op.definitionHash,
@@ -190,6 +198,7 @@ export class Workflows {
             context: prior.context + '\nAssistant: ' + job.question.question,
           });
           return {
+            status: job.status,
             execution: {
               id: job.id,
               outputs: [],
@@ -198,7 +207,7 @@ export class Workflows {
             },
           };
         }
-        return { execution: this.prepared(job, op.id) };
+        return { execution: this.prepared(job, op.id), status: job.status };
       }
       case 'trial': {
         const candidate = this.candidates.get(op.id);
@@ -229,7 +238,16 @@ export class Workflows {
           requiresComparison: !!rules.length,
         });
         if ('question' in job) throw new Problem('Unexpected clarification.');
-        const checked = review.parse(await api.call('/jobs/' + job.id + '/review-workflow'));
+        const checked = await this.jobs.operation(job.status, async (signal) => {
+          try {
+            const data = await api.call('/jobs/' + job.id + '/review-workflow', { signal });
+            signal.throwIfAborted();
+            return review.parse(data);
+          } catch (error) {
+            if (signal.aborted) throw new Problem('The job finished before it could be stopped.');
+            throw error;
+          }
+        });
         if (
           checked.pairs.length !== card.outputs.length ||
           job.outputs.length !== card.outputs.length ||
@@ -243,7 +261,7 @@ export class Workflows {
         )
           throw new Problem('Trial files changed. Run a new trial.');
         this.reviews.set(job.id, { candidate: card.id, reviewHash: checked.reviewHash });
-        return { execution: { ...this.finish(job), review: checked } };
+        return { execution: { ...this.finish(job), review: checked }, status: job.status };
       }
       case 'publish': {
         const decision = this.reviews.get(op.id);

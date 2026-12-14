@@ -1,9 +1,36 @@
 import { z } from 'zod';
-import { layoutOptions, type Layouts, type Screen } from '../workflows/model';
+import { layoutOptions, type Layouts, type Screen as BaseScreen } from '../workflows/model';
 
-export type Decision = keyof Layouts;
+import { animationOptions } from './waitOptions';
+import {
+  approvedRail,
+  railPreset,
+  type WaitScreen,
+  type RailSettings,
+} from '../../shared/railSettings';
+import { approvedLayouts } from '../workflows/model';
+export type Screen = BaseScreen | WaitScreen;
+type Choices = Layouts & Pick<RailSettings, WaitScreen>;
+export type Decision = keyof Choices;
 
 export const screens: Record<Screen, { title: string; caption: string; decision?: Decision }> = {
+  replyWait: {
+    title: 'Chat response',
+    caption: 'Choose an animation to see the next chat update.',
+    decision: 'replyWait',
+  },
+  setupWait: {
+    title: 'Preparing trial',
+    caption:
+      'Choose +1 min to see a simulated retry. Scroll back through earlier updates or collapse the history.',
+    decision: 'setupWait',
+  },
+  reviewWait: {
+    title: 'Checking results',
+    caption:
+      'Hollow dots show planned steps. Jump to +1 min to see the simulated comparison and its history.',
+    decision: 'reviewWait',
+  },
   welcome: {
     title: 'Welcome',
     caption: 'Connect to a simulated server to start the guided tour. No credentials are needed.',
@@ -45,6 +72,9 @@ export const screens: Record<Screen, { title: string; caption: string; decision?
 };
 
 export const decisions = {
+  reviewWait: { label: 'Review animation', options: animationOptions },
+  setupWait: { label: 'Setup animation', options: animationOptions },
+  replyWait: { label: 'Chat animation', options: animationOptions },
   welcome: {
     label: 'Welcome layout',
     options: [
@@ -88,10 +118,13 @@ export const decisions = {
     ],
   },
 } as const satisfies {
-  [K in Decision]: { label: string; options: readonly { value: Layouts[K]; label: string }[] };
+  [K in Decision]: { label: string; options: readonly { value: Choices[K]; label: string }[] };
 };
 
-export { approvedLayouts as defaults } from '../workflows/model';
+export const defaults: Choices = {
+  ...approvedLayouts,
+  ...approvedRail,
+};
 export const savedChoices = z.strictObject({
   welcome: layoutOptions.welcome.exactOptional(),
   tour: layoutOptions.tour.exactOptional(),
@@ -99,6 +132,9 @@ export const savedChoices = z.strictObject({
   catalog: layoutOptions.catalog.exactOptional(),
   setup: layoutOptions.setup.exactOptional(),
   author: layoutOptions.author.exactOptional(),
+  reviewWait: railPreset.exactOptional(),
+  setupWait: railPreset.exactOptional(),
+  replyWait: railPreset.exactOptional(),
 });
 export type Picks = z.infer<typeof savedChoices>;
 
@@ -106,6 +142,11 @@ export const groups: { label: string; shortcut: string; screens: [Screen, ...Scr
   { label: 'Getting started', shortcut: 'Start', screens: ['welcome', 'tour', 'settings'] },
   { label: 'Run workflows', shortcut: 'Run', screens: ['catalog', 'setup', 'result'] },
   { label: 'Author workflows', shortcut: 'Author', screens: ['chat', 'trial'] },
+  {
+    label: 'Waiting feedback',
+    shortcut: 'Wait',
+    screens: ['replyWait', 'setupWait', 'reviewWait'],
+  },
 ];
 
 export const rules: { id: string; title: string; rule: string; screen: Screen }[] = [

@@ -33,9 +33,26 @@ export const commands = z.discriminatedUnion('action', [
 export type Command = z.infer<typeof commands>;
 export type FileChoice = { id: string; name: string; modified: number };
 export type Selections = Partial<Record<Role, FileChoice>>;
+export const progressStage = z.enum([
+  'initializing',
+  'reading-documents',
+  'planning',
+  'processing-documents',
+  'repairing',
+  'checking-result',
+  'comparing',
+  'summarizing',
+  'reading-images',
+  'trial',
+  'responding',
+]);
+export type ProgressStage = z.infer<typeof progressStage>;
+export type ProgressEvent = { seq: number; stage: ProgressStage; at: number };
 export type Status = {
   stage: 'idle' | 'checking' | 'uploading' | 'running' | 'downloading' | 'stopping';
   percent?: number;
+  progress?: ProgressEvent[];
+  runStartedAt?: number;
 };
 export const accountState = z.strictObject({
   state: z.enum(['ready', 'failed', 'expired', 'cancelled', 'unavailable', 'signedOut', 'waiting']),

@@ -1,3 +1,5 @@
+import { LiveActivity } from './LiveActivity';
+import { OpenReply } from '../shared/ActivityPanel';
 import { TrialInputs } from './TrialInputs';
 import { useState, type ReactNode } from 'react';
 import { Chat } from '../features/workflows/Authoring';
@@ -119,6 +121,8 @@ export function Author({
           attachments={attachments}
           busy={task.pending}
           turn={task.kind === 'chat' ? 'running' : 'idle'}
+          replyStatus={<LiveActivity task={task} screen="replyWait" />}
+          replyAction={task.completed ? <OpenReply open={task.openCompleted} /> : undefined}
           trialRunning={false}
           onDraftChange={(draftMessage) => update({ ...draft, draftMessage })}
           onSend={send}
@@ -134,7 +138,7 @@ export function Author({
           }
           filesFor={(_, i) => answers[i] && <Results task={task} result={answers[i]} />}
           feedback={
-            task.kind === 'pick' ? null : (
+            task.kind === 'pick' || task.kind === 'chat' ? null : (
               <>
                 <Feedback task={task} />
                 {signIn}
