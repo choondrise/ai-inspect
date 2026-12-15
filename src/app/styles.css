@@ -906,6 +906,7 @@ svg {
 }
 select,
 input[type='date'],
+.support-dialog input,
 textarea {
   color: var(--ink);
   background: var(--white);

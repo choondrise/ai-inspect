@@ -62,6 +62,9 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Fast checks
         run: npm run fast
+      - name: Verify the bilingual public site and its release checks
+        run: |
+          node --test release/*.test.mjs
       - name: Build offline review
         run: |
           npm run build
@@ -69,6 +72,10 @@ jobs:
           sha256sum 'AI Inspect - Design Review.html' package-lock.json
       - name: Install Chromium
         run: npx --no-install playwright install --with-deps chromium
+      - name: Review the privacy and support pages
+        run: |
+          node release/build.mjs
+          node release/check-pages.mjs
       - name: Desktop build and isolated window smoke
         run: |
           node node_modules/electron/install.js
@@ -131,6 +138,18 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run windows:test-build
       - run: ./scripts/smoke-windows.ps1
+      - name: Capture the Windows interface with isolated fictional data
+        run: |
+          node node_modules/electron/install.js
+          node scripts/store-screenshots.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: listing-images-${{ github.sha }}
+          path: dist/screenshots/*/*.png
+          if-no-files-found: error
+          retention-days: 7
+      - name: Verify Windows SDK packaging with an isolated test identity
+        run: npm run msix:test
 
   required-ci:
     name: Required CI
@@ -148,3 +167,46 @@ jobs:
           printf 'Inspect preceding job logs and reports for this exact candidate.\n'
           test "$FULL_SUITE_RESULT" = success
           test "$WINDOWS_RESULT" = success
+
+  store-candidate:
+    name: Prepare unsigned MSIX for Microsoft ingestion
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: required-ci
+    runs-on: windows-2025
+    timeout-minutes: 15
+    environment: microsoft-store
+    env:
+      AI_INSPECT_PACKAGE_NAME: ${{ vars.AI_INSPECT_PACKAGE_NAME }}
+      AI_INSPECT_PUBLISHER: ${{ vars.AI_INSPECT_PUBLISHER }}
+      AI_INSPECT_PUBLISHER_DISPLAY_NAME: ${{ vars.AI_INSPECT_PUBLISHER_DISPLAY_NAME }}
+      AI_INSPECT_PRIVACY_URL: ${{ vars.AI_INSPECT_PRIVACY_URL }}
+      AI_INSPECT_SUPPORT_EMAIL: ${{ vars.AI_INSPECT_SUPPORT_EMAIL }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 22.22.1
+      - name: Verify tagged release source
+        run: |
+          Write-Output "$env:GITHUB_SHA $env:ImageOS $env:ImageVersion $env:RUNNER_ARCH"
+          node --version
+          npm --version
+          git merge-base --is-ancestor HEAD origin/main
+          if ($LASTEXITCODE -ne 0) { throw 'The tagged commit must be on main' }
+      - run: npm ci --ignore-scripts
+      - name: Validate public configuration
+        run: node --input-type=module -e "import { packageIdentity } from './scripts/msix.mjs'; import { supportConfig } from './scripts/support-config.mjs'; packageIdentity('store',process.env); supportConfig(process.env,true)"
+      - run: npm run windows:test-build
+      - run: ./scripts/smoke-windows.ps1
+      - run: npm run msix:store
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: store-ingestion-${{ github.sha }}
+          path: |
+            dist/msix/AI-Inspect-store-x64.msix
+            dist/msix/AI-Inspect-store-x64.msix.json
+          if-no-files-found: error
+          retention-days: 7

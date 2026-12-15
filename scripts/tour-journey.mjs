@@ -35,6 +35,10 @@ export async function tourJourney(browser, scan) {
   await click('Return to review');
   await click('Hrvatski');
   assert.equal(await app.locator('.review-welcome').getAttribute('lang'), 'hr');
+  await click('Pomoć i privatnost');
+  await dialog.getByRole('heading', { name: 'Kako se koriste vaši podaci' }).waitFor();
+  assert.equal(await app.locator('.review-welcome').evaluate((node) => node.inert), true);
+  await page.keyboard.press('Escape');
   await click('Poveži se s probnim poslužiteljem');
   await dialog.getByRole('heading', { name: walkthroughHr[walkthrough[0].title].title }).waitFor();
   await click('Dalje');
@@ -64,6 +68,15 @@ export async function tourJourney(browser, scan) {
   await click('Simulate sign-in');
   await page.getByText('Signed in', { exact: true }).waitFor();
   await scan(page, 'Settings');
+  await click('Help and privacy');
+  await dialog.getByText('Preview only. These addresses are examples.').waitFor();
+  assert.equal(await dialog.getByLabel('Developer email').inputValue(), 'support@example.invalid');
+  assert.equal(
+    await dialog.getByLabel(/Privacy policy/).inputValue(),
+    'https://example.invalid/privacy',
+  );
+  await scan(page, 'Help and privacy');
+  await click('Close');
   assert.match(await app.innerText(), /Powered by "Code Inspect" Intelligence/);
   await click('Replay walkthrough');
   await dialog.waitFor();

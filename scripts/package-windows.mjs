@@ -10,6 +10,9 @@ import { PNG } from 'pngjs';
 import { copyFile, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import assert from 'node:assert/strict';
+import { squareLogo } from './msix.mjs';
+import { payload, revision } from './windows-payload.mjs';
+import { supportConfig } from './support-config.mjs';
 
 // Each ICO entry holds a PNG scaled from the approved artwork.
 function icon(source) {
@@ -19,16 +22,7 @@ function icon(source) {
   header.writeUInt16LE(sizes.length, 4);
   let offset = header.length;
   const images = sizes.map((size, index) => {
-    const output = new PNG({ width: size, height: size });
-    for (let y = 0; y < size; y++)
-      for (let x = 0; x < size; x++) {
-        const pixel =
-          4 *
-          (Math.floor(((y + 0.5) * source.height) / size) * source.width +
-            Math.floor(((x + 0.5) * source.width) / size));
-        source.data.copy(output.data, 4 * (y * size + x), pixel, pixel + 4);
-      }
-    const image = PNG.sync.write(output);
+    const image = squareLogo(source, size);
     const i = 6 + index * 16;
     header.writeUInt8(size % 256, i);
     header.writeUInt8(size % 256, i + 1);
@@ -79,4 +73,13 @@ await flipFuses(exe, { version: FuseVersion.V1, ...switches });
 const actual = await getCurrentFuseWire(exe);
 for (const [id, value] of Object.entries(switches))
   assert.equal(actual[id], value ? FuseState.ENABLE : FuseState.DISABLE);
+await writeFile(
+  'dist/windows-build.json',
+  JSON.stringify({
+    version,
+    revision: revision(version, false),
+    support: supportConfig(process.env),
+    files: await payload(out),
+  }),
+);
 console.log('Verified Windows test binary and Electron fuses', exe);

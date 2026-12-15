@@ -50,6 +50,24 @@ async function checkWindow(app) {
       return { canceled: true, filePaths: [] };
     };
   });
+  const help = page.getByRole('button', { name: 'Pomoć i privatnost' });
+  await help.click();
+  const support = page.getByRole('dialog', { name: 'Pomoć i privatnost' });
+  await support.getByRole('heading', { name: 'Kako se koriste vaši podaci' }).waitFor();
+  if (process.env.AI_INSPECT_SUPPORT_EMAIL) {
+    assert.equal(
+      await support.getByLabel('E-adresa autora aplikacije').inputValue(),
+      process.env.AI_INSPECT_SUPPORT_EMAIL,
+    );
+    assert.equal(
+      await support.getByLabel(/Pravila privatnosti/).inputValue(),
+      process.env.AI_INSPECT_PRIVACY_URL,
+    );
+  } else {
+    await support.getByText(/U ovoj inačici/).waitFor();
+  }
+  await page.keyboard.press('Escape');
+  assert.equal(await help.evaluate((node) => document.activeElement === node), true);
   const configure = page.getByRole('button', { name: 'Postavi vezu' });
   await configure.click();
   await configure.waitFor();

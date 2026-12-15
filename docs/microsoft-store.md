@@ -1,8 +1,8 @@
 # Publishing AI Inspect to the Microsoft Store
 
-Use this checklist for the first Windows 11 x64 pilot. The proposed release is a **free MSIX app for a private audience**. Confirm pricing and audience before submission. The client needs a dedicated AI Inspect server even after installing through the Store. [Short connection codes](pilot.md) are future work. Plan for the current connection file during certification.
+Use this checklist for the first Windows 11 x64 pilot. The proposed release is an **MSIX app with a public, discoverable listing**. Code Inspect will offer the download for free. The client needs a dedicated AI Inspect server even after installing through the Store. [Short connection codes](pilot.md) are future work. Plan for the current connection file during certification.
 
-**Current status.** The repository produces a Windows test folder. Store packaging, publisher verification, reviewer provisioning and release approval remain open. You can start steps 1 and 2 now.
+**Current status.** Publisher verification is underway. Identity, installation acceptance, reviewer access, approved disclosures and submission remain outstanding.
 
 ## 1. Prepare the Croatian business and email
 
@@ -26,24 +26,28 @@ Open the app’s **Product management → Product identity** page. Give engineer
 
 ## 4. Build the MSIX release candidate
 
-Engineering owns this step. From a clean checkout with the project toolchain, the current Windows build starts with
+Use the [Windows SDK MakeAppx tool](https://learn.microsoft.com/en-us/windows/msix/package/create-app-package-with-makeappx-tool), SDK 10.0.26100.0, Node 22.22.1 and Windows 11 x64. Start from a clean checkout.
 
 ```sh
-npm ci
+npm ci --ignore-scripts
 npm run windows:test-build
+npm run msix:test
 ```
 
-[The packaging script](../scripts/package-windows.mjs) builds Electron, packages the x64 application under `dist/windows` and checks its security fuses. **It stops before MSIX creation.** The personal ZIP, standalone executable and offline HTML are unsuitable for this submission.
+The test MSIX has a separate identity. Packaging unpacks the result and hashes every staged file. Only expected runtime files, the application archive, generated logos and manifest are included. For installation tests use a test certificate trusted only on a disposable test PC. Never distribute it. CI captures fictional listing images in English and Croatian on Windows.
 
-1. Add a reproducible Windows packaging stage using a pinned version of Microsoft’s Windows App CLI. Follow its [Electron packaging guide](https://learn.microsoft.com/en-us/windows/apps/dev-tools/winapp-cli/guides/electron-packaging), using our existing packaged Electron directory in place of its Forge output. Stage only the application files. Exclude test fixtures, documents, connection files and server code.
-2. Prepare a reviewed package manifest with the exact `Identity/Name`, `Identity/Publisher` and `Properties/PublisherDisplayName` from Partner Center. Set the executable to `AI Inspect.exe`, architecture to x64 and a tested Windows minimum version. Include English and Croatian resources and derive the required image assets from the [approved logo](../assets/branding/ai-inspect-logo.png).
-3. Assign an increasing four-part package version. Start with a positive major number and reserve the final component as zero, for example `1.0.0.0`. Record its mapping to the app version and source commit. Follow Microsoft’s [package requirements](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-package-requirements).
-4. Declare the [restricted capability](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations) `runFullTrust` for the Win32 Electron process. Explain the native file dialogs, user-selected folders, protected local settings and HTTPS communication with the configured server. Verify operation under a standard Windows user. Review every extra capability before requesting it.
-5. Use [`winapp pack`](https://learn.microsoft.com/en-us/windows/apps/dev-tools/winapp-cli/usage) with the staged directory and reviewed manifest. Produce a Store upload package and a separately test-signed build for isolated Windows testing. Microsoft [signs Store-delivered MSIX packages](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app). This route avoids buying a public signing certificate for Store delivery. Direct downloads still require their own signing arrangements.
+### Store candidate controls
+
+1. Configure the GitHub environment `microsoft-store` with human reviewers, restrict release tags and protect main. Set public variables `AI_INSPECT_PACKAGE_NAME`, `AI_INSPECT_PUBLISHER` including the CN prefix, `AI_INSPECT_PUBLISHER_DISPLAY_NAME`, `AI_INSPECT_SUPPORT_EMAIL` and `AI_INSPECT_PRIVACY_URL`. Verify contact delivery. Use a canonical public HTTPS privacy URL without credentials, query, port or fragment.
+2. After human approval and integration, push the authorized release tag matching package.json, for example `v0.2.0`. The Store job requires the tagged revision on main and passing checks. It builds with the configured contact details, verifies the Windows window and runs `npm run msix:store`. For a local rehearsal at the clean tagged revision use the same environment variables before both the Windows build and Store packaging steps.
+3. Download the seven-day `store-ingestion-<commit>` artifact. Verify the SHA-256 of `AI-Inspect-store-x64.msix` against its adjacent JSON record and CI log. App 0.2.0 maps to 1.2.0.0. The Store major is one higher than the app major and the fourth component is reserved. The package targets Windows 11 x64 and declares only [runFullTrust](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/app-capability-declarations) for the Electron desktop process, native file dialogs, OS-protected settings and pinned HTTPS access. [Microsoft signs MSIX packages for Store delivery](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app). There is no automatic submission, signing of standalone downloads or deployment.
+4. Check listing images from this same commit. Check branding, upload only representative views and discard test artifacts when review is complete. Never include credentials, client documents or server source in a public artifact.
 
 Run the [project checks](desktop.md) and Windows App Certification Kit. On a clean Windows 11 x64 machine test installation, Start menu and taskbar branding, connection import and rejection, first-run tour, replay, Croatian, report creation, saving, sign-in, cancellation, restart, upgrade and uninstall. Verify encrypted settings survive an update. Save hashes and results without secrets.
 
 ## 5. Prepare disclosures and reviewer access
+
+See the [listing and certification notes](store-listing.md) and [support site and reporting procedure](store-support.md).
 
 - Publish a public HTTPS privacy policy and support page. Cover local settings, selected files and folders, prompts, outputs, data sent to the dedicated server and AI provider, retention, deletion, security and contact options. Check actual behavior against these statements. Review consent before transferring personal information to outside services. See [Store policy 10.5](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies-and-code-of-conduct#105-personal-information).
 - Disclose live AI authoring in both Store metadata and Partner Center. Before submission, verify content safeguards and provide an accessible way to report inappropriate output to the developer. Assign someone to review and act on reports. Avoid automatically including client files in reports. See [Store policy 11.16](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies-and-code-of-conduct#1116-live-generative-ai-content).
@@ -53,11 +57,11 @@ Run the [project checks](desktop.md) and Windows App Certification Kit. On a cle
 
 Open the reserved app and [start a new submission](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/create-app-submission).
 
-1. **Pricing and availability.** Choose [Croatia](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/market-selection) and other intended Store markets. Confirm the client’s Store region. Select [Free](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability) if approved. Disclose any separate server or subscription costs.
-2. **Visibility.** For the pilot, choose **Private audience**, create a known user group and enter the testers’ personal Microsoft account addresses. Confirm they can use the Store on their devices. Work or school accounts alone cannot acquire a private release. A public direct-link listing allows access beyond invited users. Microsoft prevents switching back to private after a public submission. Review [visibility choices](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options) before submitting.
+1. **Pricing and availability.** Choose [Croatia](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/market-selection) and other intended Store markets. Confirm the client’s Store region. Select [Free](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability). Disclose any separate server or subscription costs.
+2. **Visibility.** Select **Public audience** and the discoverable listing. Explain the required separate server before download, keep connection credentials private and provide a way to ask for access. Microsoft prevents switching to a private audience after public submission. Review [visibility choices](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options) before submitting.
 3. **Properties and age ratings.** Select the appropriate productivity category, supply support and privacy URLs, declare requirements and complete the [age-rating questionnaire](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/age-ratings) based on actual functionality.
 4. **Packages.** Upload the MSIX, review identity, version and supported-device checks and resolve every validation error. Give the requested justification for restricted capabilities.
-5. **Store listings.** Prepare English and Croatian descriptions explaining the dedicated server requirement, optional AI account, human review and supported document workflows. Capture four real Windows app views with fictional data, for example Workflows, run setup, results and authoring. Use [desktop PNG screenshots](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images) at least 1366 × 768. Remove identifying details.
+5. **Store listings.** Prepare English and Croatian descriptions explaining the dedicated server requirement, optional AI account, human review and supported document workflows. Review the four Windows captures with fictional data covering Welcome, Workflows, run setup and authoring. Use [desktop PNG screenshots](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/screenshots-and-images) at least 1366 × 768. Remove identifying details.
 6. **Submission options.** Select manual publication for the pilot. In [Notes for certification](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/manage-submission-options), give reviewers the isolated access instructions, test inputs, expected output and support contact. Have someone else follow those steps from a clean profile first.
 
 ### Suggested reviewer journey
@@ -68,4 +72,4 @@ Open **Configure connection** and import the supplied review file. Finish or ski
 
 After owner approval, choose **Submit to the Store**. Microsoft allows up to **three business days** for [MSIX certification](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-certification-process). Account checks and resubmissions add time. A manual hold waits for **Publish now**. Once publication proceeds, Microsoft reports an average of around 15 minutes for listing visibility, varying by location.
 
-Check **In the Store**, then send the private listing link to the approved testers. Verify installation through the Store with an invited account and rejection with an unrelated account. Repeat the Windows journey and verify the delivered signature and version. Keep server authorization separate from Store membership. For updates, retain the previous working source and compatible server release, test the Store upgrade and prepare a higher-version corrective package if rollback is needed. Record the [release evidence](integration.md) and obtain explicit approval before widening the audience.
+Check **In the Store**, then verify installation with an ordinary Store account and confirm an unconfigured installation cannot access a client server. Repeat the Windows journey and verify the delivered signature and version. Keep server authorization separate from Store membership. For updates, retain the previous working source and compatible server release, test the Store upgrade and prepare a higher-version corrective package if rollback is needed. Record the [release evidence](integration.md) and obtain explicit approval before publishing.

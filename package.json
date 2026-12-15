@@ -1,6 +1,6 @@
 {
   "name": "ai-inspect",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -22,6 +22,8 @@
     "desktop:welcome": "npm run desktop:build && node scripts/welcome.mjs",
     "desktop:practice": "node scripts/smoke-practice.mjs",
     "desktop:smoke": "node scripts/smoke-desktop.mjs",
+    "msix:test": "node scripts/package-msix.mjs test",
+    "msix:store": "node scripts/package-msix.mjs store",
     "windows:test-build": "npm run desktop:build && node scripts/package-windows.mjs"
   },
   "dependencies": {
