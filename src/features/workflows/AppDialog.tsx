@@ -10,10 +10,16 @@ import { createPortal } from 'react-dom';
 
 const DialogHost = createContext<HTMLDivElement | null>(null);
 
-export function AppWindow({ children }: { children: ReactNode }) {
+export function AppWindow({
+  children,
+  className = 'app-preview',
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   return (
-    <div className="app-preview">
+    <div className={className} spellCheck={false}>
       <DialogHost value={host}>{children}</DialogHost>
       <div ref={setHost} />
     </div>
@@ -42,7 +48,7 @@ export function AppDialog({
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current;
-    const body = host?.parentElement?.querySelector<HTMLElement>('.window-body');
+    const body = host?.parentElement?.querySelector<HTMLElement>('.window-body, .review-welcome');
     if (!dialog || !body) return;
     const trigger = document.activeElement;
     body.inert = true;

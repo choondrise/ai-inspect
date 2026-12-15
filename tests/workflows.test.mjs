@@ -62,3 +62,17 @@ test('trial files are distinguishable from the examples', () => {
     assert.notDeepEqual(trial.create(), demoOutput(kind, '2026-11-27', 0).create());
   }
 });
+
+test('assistant examples allow unambiguous renames and preserve exact assignments', async () => {
+  const { exampleMatches } = await import('../src/features/workflows/exampleMatches.ts');
+  assert.deepEqual(
+    [...exampleMatches(['new.docx', 'same.docx'], ['same.docx', 'old.docx'])],
+    [
+      ['new.docx', 'old.docx'],
+      ['same.docx', 'same.docx'],
+    ],
+  );
+  assert.equal(exampleMatches(['a.docx', 'b.docx'], ['x.docx']).size, 0);
+  assert.equal(exampleMatches(['a.docx'], ['x.docx', 'y.docx']).size, 0);
+  assert.equal(exampleMatches(['a.docx'], ['x.xlsx']).size, 0);
+});

@@ -4,6 +4,8 @@ function send(command: Command): Promise<Reply> {
   return ipcRenderer.invoke('desktop:command', command) as Promise<Reply>;
 }
 const bridge: Bridge = {
+  language: ({ locale }) => send({ action: 'language', locale }),
+  workflow: ({ operation }) => send({ action: 'workflow', operation }),
   catalog: () => send({ action: 'catalog' }),
   configure: () => send({ action: 'configure' }),
   file: ({ role }) => send({ action: 'file', role }),

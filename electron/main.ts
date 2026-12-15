@@ -1,3 +1,4 @@
+import { dialogText } from './dialogLanguage';
 import { app, BrowserWindow, dialog, ipcMain, protocol, session, Menu } from 'electron';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -55,6 +56,7 @@ else
         minHeight: 500,
         icon: join(__dirname, 'icon.png'),
         webPreferences: {
+          spellcheck: false,
           sandbox: true,
           contextIsolation: true,
           nodeIntegration: false,
@@ -95,9 +97,12 @@ else
         if (main.active && !finishClose) {
           const response = dialog.showMessageBoxSync(win, {
             type: 'warning',
-            message: 'An operation is in progress.',
-            detail: 'Closing will request cancellation. Processing may continue on the server.',
-            buttons: ['Stay', 'Stop and close'],
+            message: dialogText(win, 'An operation is in progress.'),
+            detail: dialogText(
+              win,
+              'Closing will request cancellation. Processing may continue on the server.',
+            ),
+            buttons: [dialogText(win, 'Stay'), dialogText(win, 'Stop and close')],
             defaultId: 0,
             cancelId: 0,
           });

@@ -1,3 +1,4 @@
+import { operation, type SavedCard, type Execution } from './workflow';
 import { z } from 'zod';
 export const project = z.enum(['PIREKO', 'WE_KR']);
 export type Project = z.infer<typeof project>;
@@ -15,9 +16,12 @@ export const card = z.strictObject({
   version: z.string().trim().min(1).max(32).optional(),
   description: z.string().min(1).max(2000),
 });
-export type Card = z.infer<typeof card>;
+export type Card = z.infer<typeof card> &
+  Partial<Pick<import('../features/workflows/model').WorkflowDetails, 'icon' | 'iconColor'>>;
 export const commands = z.discriminatedUnion('action', [
+  z.strictObject({ action: z.literal('language'), locale: z.enum(['en', 'hr']) }),
   z.strictObject({ action: z.literal('catalog') }),
+  z.strictObject({ action: z.literal('workflow'), operation }),
   z.strictObject({ action: z.literal('configure') }),
   z.strictObject({ action: z.literal('file'), role }),
   z.strictObject({ action: z.literal('folder'), project, choose: z.boolean() }),
@@ -29,12 +33,59 @@ export const commands = z.discriminatedUnion('action', [
 export type Command = z.infer<typeof commands>;
 export type FileChoice = { id: string; name: string; modified: number };
 export type Selections = Partial<Record<Role, FileChoice>>;
+export const progressStage = z.enum([
+  'initializing',
+  'reading-documents',
+  'planning',
+  'processing-documents',
+  'repairing',
+  'checking-result',
+  'comparing',
+  'summarizing',
+  'reading-images',
+  'trial',
+  'responding',
+]);
+export type ProgressStage = z.infer<typeof progressStage>;
+export type ProgressEvent = { seq: number; stage: ProgressStage; at: number };
 export type Status = {
   stage: 'idle' | 'checking' | 'uploading' | 'running' | 'downloading' | 'stopping';
   percent?: number;
+  trialCase?: { index: number; count: number };
+  progress?: ProgressEvent[];
+  runStartedAt?: number;
 };
+export const accountState = z.strictObject({
+  state: z.enum(['ready', 'failed', 'expired', 'cancelled', 'unavailable', 'signedOut', 'waiting']),
+  url: z
+    .string()
+    .regex(/^https:\/\/(?:auth\.openai\.com|chatgpt\.com)\/[a-zA-Z0-9_/-]{1,120}$/)
+    .optional(),
+  code: z
+    .string()
+    .regex(/^[A-Za-z0-9-]{4,32}$/)
+    .optional(),
+});
 export type Reply = {
+  connection?: 'unconfigured' | 'online' | 'busy' | 'maintenance' | 'incompatible' | 'offline';
+  endpoint?: string;
+  revision?: string;
+  metadataSupported?: boolean;
+  deletionSupported?: boolean;
+  account?: z.infer<typeof accountState>;
+  accountSupported?: boolean;
+  comparisonSupported?: boolean;
+  trialCasesSupported?: boolean;
+  repairSupported?: boolean;
+  failedRun?: string;
   error?: string;
+  custom?: SavedCard[];
+  authoring?: boolean;
+  picked?: FileChoice[];
+  execution?: Execution;
+  additionalExecutions?: Execution[];
+  failedCase?: number;
+  notice?: string;
   catalog?: Card[];
   busy?: boolean;
   files?: Selections;
@@ -54,3 +105,4 @@ declare global {
     inspect: Bridge;
   }
 }
+export type Repair = { failed: string; files: FileChoice[]; card: SavedCard };

@@ -1,0 +1,59 @@
+.desktop .guided-run {
+  overflow-wrap: anywhere;
+}
+.desktop .guided-run .setup-fields {
+  grid-template-columns: minmax(0, 1fr);
+}
+.desktop .guided-run .run-picker {
+  display: flex;
+  gap: var(--s2);
+}
+.desktop .guided-run .run-picker > .button:first-child {
+  min-width: 0;
+  white-space: normal;
+  text-align: left;
+  flex: 1;
+  justify-content: space-between;
+  padding-inline: var(--s2);
+  border-color: var(--line-strong);
+}
+.desktop .guided-run .run-picker > .button[aria-invalid='true'] {
+  border-color: var(--error);
+}
+.desktop .guided-run .run-picker svg {
+  flex: none;
+}
+.desktop .guided-run .setup-actions {
+  max-height: 35vh;
+  overflow-y: auto;
+  padding-inline: var(--s1);
+  padding-block-end: var(--s1);
+}
+.desktop .guided-run .setup-actions > [role] {
+  margin-inline-end: auto;
+}
+.desktop .guided-run .attachments > li {
+  height: auto;
+  min-height: var(--compact);
+}
+.desktop .guided-run .attachments > li > span:last-child {
+  white-space: normal;
+}
+.desktop .app-main.app-main-result .result-tools {
+  justify-content: space-between;
+  margin-bottom: 0;
+}
+.desktop .app-main-result .file-result > div {
+  flex: 1 1 10rem;
+}
+.desktop .app-main-result .run-feedback {
+  position: sticky;
+  inset-block-end: 0;
+  background: var(--white);
+  border-block-start: 1px solid var(--line);
+  padding-block: var(--s3);
+  margin-block-start: var(--s4);
+}
+.desktop .run-feedback > :first-child:not(:only-child) {
+  margin-inline-end: auto;
+}

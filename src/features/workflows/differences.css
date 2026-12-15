@@ -1,0 +1,46 @@
+.difference-list {
+  margin-block-start: var(--s3);
+  display: grid;
+  gap: var(--s3);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
+}
+.difference-list > button {
+  justify-self: start;
+}
+.difference-values {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--s2);
+  margin: var(--s2) 0 0;
+}
+.difference-values > div {
+  padding: var(--s3);
+  background: var(--subtle);
+  border-radius: var(--radius-sm);
+}
+.difference-values dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+.difference-values dd {
+  margin: var(--s1) 0 0;
+  white-space: pre-wrap;
+  font-size: var(--base);
+}
+.difference-values mark {
+  background: var(--selected);
+  color: var(--accent-dark);
+  font-weight: 700;
+}
+.difference-values > div:last-child mark {
+  background: var(--pdf-surface);
+  color: var(--error);
+}
+.checks > li[data-failed='true'] > .check-icon,
+.checks > li[data-failed='true'] > .tag {
+  color: var(--error);
+}
+.checks > li[data-failed='true'] > .tag {
+  background: var(--pdf-surface);
+}

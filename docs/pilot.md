@@ -33,8 +33,9 @@ The owner installs the Windows client personally and configures one dedicated se
 - Use the client's existing ChatGPT or Codex subscription for interactive authoring on the dedicated server. Verify account eligibility and device login with the client. Keep credentials outside the renderer and repository. No automatic switch to paid API usage. Application access and Codex sign-in are separate. See [Codex authentication](https://developers.openai.com/codex/auth/) and [app server](https://developers.openai.com/codex/app-server/).
 - Support clarification turns, attachments, stopping, file-free replies and downloadable examples. The assistant may define additional run fields including text, numbers, dates, choices and booleans. Validate field definitions and submitted values against the workflow contract.
 - Prepare the script, outputs and checks only on Set up trial. Isolate generated code. Trial comparisons and published runs must be deterministic and independent of AI availability. Keep existing reference pairing, single-example publication and explicit critical mismatch override. One example cannot prove generalization.
+- On a compatible server, configure up to ten [independent test cases](desktop.md#independent-test-cases) for the same draft. Each case can contain several input files. Publish all reviewed cases together. Repairs must replay the approved examples before testing the failed run.
 - On publication retain the approved test inputs, paired expected outputs and checks with the workflow version for regression tests. Retain the approved examples separately from temporary run files. Keep them on the client's server and out of Git. Do not retain the whole conversation as a test fixture.
-- Expire temporary generated results after 24 hours. Closing the app discards unfinished chats and unsaved edits. Do not offer recovery at next launch. Explicit Save changes updates presentation metadata. Publish persists approved automation and examples. Verify server cleanup separately from clearing the UI.
+- Expire routine results after 24 hours and unpublished trials after 48 hours. Follow the [storage policy](desktop.md#storage-and-downloads). Closing the app discards unfinished chats and unsaved edits. Do not offer recovery at next launch. Explicit Save changes updates presentation metadata. Publish persists approved automation and examples. Verify server cleanup separately from clearing the UI.
 
 ## Server integration findings
 
@@ -54,7 +55,16 @@ Check server capabilities before enabling TXT input, workflow metadata editing o
 ## Later versions
 
 - Allow a separate saved folder for each input role within a workflow. Preserve the existing shared folder as the default when upgrading.
-- Add a one-time application login code for self-service installation.
+- Deliver [short-code onboarding](#short-code-onboarding) after the Store launch.
 - Allow conversational modification of existing automation logic, including owner-created workflows, through a new trial and explicit publication. Keep the current version active during editing.
 - Add duplication, version history, rollback, archiving and a deliberate deletion policy covering retained examples.
-- Support multiple independent test cases per workflow and regression runs against previously approved examples. Multiple files in one trial remain a single test case.
+
+## Short-code onboarding
+
+Future work. Keep the existing installation file flow for the pilot. The desired self-service rollout requires a live Microsoft Store listing for AI Inspect. After the administrator runs install and doctor on the dedicated VPS, a proposed invite command issues a short code. The client installs AI Inspect from the Store, enters that code and confirms the destination. No server address or file is required. ChatGPT sign-in remains separate and optional for running existing workflows.
+
+Each invitation is single use and expires exactly seven days after issuance. Redemption must be atomic, including simultaneous attempts. Allow cancellation and replacement, reject expired or already used codes, and show how to request a new one. The week-long lifetime applies to the invitation only.
+
+Plan a trusted Choondrise service to resolve a code to the right server and its verified identity. Keep documents and permanent credentials off this service. Before implementation, review code entropy and online guessing over the full week, attempts across many clients, throttling, secure storage of short-code verifiers and redaction from logs. Verify server identity before exchanging the invitation for a device credential. Store it with Electron’s encrypted settings. Preserve any working connection after failed setup. Proposed device management includes listing and revoking individual installations. Device limits remain open.
+
+Before launch, test fresh Store installation, misdirected and expired codes, parallel redemption, offline recovery, replacement, revocation and reconnection after restart. Provide a disposable review environment for certification. Allow up to three business days for [Microsoft MSIX certification](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-certification-process) after submission and time for any resubmissions.

@@ -107,7 +107,7 @@
       "stop and resume",
       "sent attachments move above their message",
       "opposite bubble alignment, wrapping, and person avatar",
-      "visible drafting status, typing animation, reduced motion, and cleanup when a turn ends",
+      "red Stop square replacing Send, dots without visible typing text, reduced motion, and cleanup when a turn ends",
       "pinned composer, header trial action, and chat top fade",
       "auto-scroll after reply, Enter to send, and Shift+Enter for a new line",
       "live trial panel",

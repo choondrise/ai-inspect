@@ -1,3 +1,5 @@
+import { waitJourney } from './wait-journey.mjs';
+import { tourJourney } from './tour-journey.mjs';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
@@ -59,6 +61,7 @@ async function devCheck() {
     await server.listen();
     const page = await browser.newPage();
     await page.goto(server.resolvedUrls.local[0]);
+    await page.getByRole('button', { name: 'Run', exact: true }).click();
     await page.getByRole('heading', { name: 'Workflow catalog' }).waitFor();
     await page.getByRole('button', { name: 'New workflow' }).click();
     await page.getByRole('textbox', { name: 'Message' }).waitFor();
@@ -72,9 +75,26 @@ async function checkSidebar(page, nav) {
   const divider = nav.getByRole('separator', { name: 'Resize workspace sidebar' });
   const click = (name) => nav.getByRole('button', { name, exact: true }).click();
   const width = () => nav.evaluate((node) => node.offsetWidth);
+  const centers = () =>
+    nav.evaluate((node) => {
+      const origin = node.getBoundingClientRect();
+      return Array.from(
+        node.querySelectorAll('button:not(.draft-list button) svg:first-child, .status-dot'),
+        (icon) => {
+          const rect = icon.getBoundingClientRect();
+          return [rect.x + rect.width / 2 - origin.x, rect.y + rect.height / 2 - origin.y];
+        },
+      );
+    });
   const initial = await width();
   for (const mode of ['Fit', 'Real size']) {
     await page.getByRole('button', { name: mode, exact: true }).click();
+    const open = await centers();
+    assert.equal(open.length, 6);
+    await click('Collapse sidebar');
+    assert.deepEqual(await centers(), open, mode + ' collapsed icons stay in place');
+    await click('Expand sidebar');
+    assert.deepEqual(await centers(), open, mode + ' expanded icons stay in place');
     await divider.scrollIntoViewIfNeeded();
     const box = await divider.boundingBox();
     const start = box.x + box.width / 2;
@@ -112,12 +132,8 @@ async function checkSidebar(page, nav) {
   await click('Collapse sidebar');
   await click('History');
   assert.equal(await width(), max);
-  const captionStyle = (name) =>
-    nav.getByText(name, { exact: true }).evaluate((node) => {
-      const style = getComputedStyle(node);
-      return [style.fontFamily, style.fontSize, style.fontWeight, style.color];
-    });
-  assert.deepEqual(await captionStyle('Drafts'), await captionStyle('Workspace'));
+  assert.equal(await nav.getByText('Drafts', { exact: true }).count(), 0);
+  assert.equal(await nav.locator('.sidebar-heading .lucide-menu').count(), 1);
   await click('History');
   await divider.press('Home');
   assert.equal(await width(), initial);
@@ -141,6 +157,7 @@ async function journeys() {
   const click = (name) => role('button', name).click();
   const nav = page.getByRole('navigation', { name: 'AI Inspect workspace' });
   const catalog = () => nav.getByRole('button', { name: 'Workflows' }).click();
+  await click('Run');
   await click('Compact');
   await click('Real size');
   await scan(page, 'Catalog');
@@ -272,10 +289,29 @@ async function journeys() {
   assert.equal(await radio('Spreadsheet').isChecked(), true);
   assert.equal(await radio('Purple').isChecked(), true);
   await nameInput.fill('Discard me');
+  await click('Delete workflow');
+  const confirmation = role('dialog', 'Delete workflow?');
+  await confirmation.getByText('“Daily summary”', { exact: true }).waitFor();
+  assert.equal(
+    await role('button', 'Cancel').evaluate((node) => node === document.activeElement),
+    true,
+  );
+  await scan(page, 'Delete workflow');
+  await page.keyboard.press('Escape');
+  assert.equal(await nameInput.inputValue(), 'Discard me');
   await click('Cancel');
   await click('Run Daily summary');
   await role('heading', 'Daily summary').waitFor();
   await catalog();
+  await click('Edit Daily summary');
+  await click('Delete workflow');
+  await click('Delete');
+  await card.waitFor({ state: 'detached' });
+  await click('Refresh workflows');
+  await page.getByText('Workflows are up to date.').waitFor();
+  assert.equal(await role('button', 'Run Daily handover note').count(), 0);
+  assert.equal(await role('button', 'Run Daily summary').count(), 0);
+  await role('button', 'Run Weekly inspection report').waitFor();
   await click('New workflow');
   const message = role('textbox', 'Message');
   await message.fill('First draft');
@@ -345,11 +381,27 @@ async function journeys() {
   await click('History');
   await click('Live trial panel');
   await click('Record choice');
-  await page.getByText('3 of 3 decisions recorded', { exact: true }).waitFor();
+  await page.getByText('3 of 9 decisions recorded', { exact: true }).waitFor();
   await scan(page, 'Side panel');
   await click('Recorded · Reopen');
   await click('Dedicated review');
   await scan(page, 'Authoring');
+  const flag = role('button', 'Report response').last();
+  await flag.click();
+  const report = role('dialog', 'Report response');
+  assert.deepEqual(
+    await report
+      .getByRole('textbox')
+      .evaluateAll((fields) => fields.map((field) => [field.readOnly, field.value])),
+    [
+      [true, 'support@example.invalid'],
+      [true, 'AI Inspect · Inappropriate AI content'],
+    ],
+  );
+  assert.equal(await report.locator('a,form,textarea,[type=file]').count(), 0);
+  await scan(page, 'Report response');
+  await page.keyboard.press('Escape');
+  assert.equal(await flag.evaluate((node) => document.activeElement === node), true);
   await click('Set up trial');
   await role('form', 'Trial setup').waitFor();
   await click('Generate and compare outputs');
@@ -393,7 +445,29 @@ async function journeys() {
     buffer: Buffer.from('Synthetic'),
   });
   await click('Use examples for unmatched outputs');
-  await click('Generate and compare outputs');
+  await click('Add test case');
+  assert.equal(await role('button', 'Case 2').getAttribute('aria-pressed'), 'true');
+  await click('Case 1');
+  await click('Run all cases');
+  await page.getByText('Choose at least one test file.').waitFor();
+  assert.equal(await role('button', 'Case 2').getAttribute('aria-pressed'), 'true');
+  await page.getByLabel('Trial input files').setInputFiles({
+    name: 'Third.xlsx',
+    mimeType: 'application/octet-stream',
+    buffer: Buffer.from('Another synthetic input'),
+  });
+  await click('Use examples for unmatched outputs');
+  await click('Add test case');
+  await click('Remove case');
+  await click('Case 1');
+  await role('button', 'Remove Second.xlsx').waitFor();
+  assert.equal(await role('button', 'Remove Third.xlsx').count(), 0);
+  await scan(page, 'Multiple test cases');
+  await click('Run all cases');
+  await page.getByText('2 of 2 cases passed', { exact: true }).waitFor();
+  await click('Case 2');
+  await page.getByText('Third.xlsx', { exact: true }).waitFor();
+  await scan(page, 'Review multiple cases');
   await click('Approve and publish workflow');
   await click('View workflow catalog');
   await click('Run Progress review report');
@@ -404,10 +478,18 @@ async function journeys() {
     await page.getByRole('list', { name: 'Output files' }).getByRole('listitem').count(),
     2,
   );
+  await catalog();
+  await click('Edit Progress review report');
+  await click('Delete workflow');
+  await click('Delete');
+  await role('button', 'Run Weekly inspection report').waitFor();
+  assert.equal(await role('button', 'Run Progress review report').count(), 0);
   assert.deepEqual(errors, []);
 }
 try {
   await devCheck();
+  await waitJourney(browser, scan);
+  await tourJourney(browser, scan);
   await journeys();
 } finally {
   await browser.close();

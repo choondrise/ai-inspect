@@ -9,6 +9,8 @@ import {
   Columns3,
   LayoutGrid,
   Maximize,
+  Maximize2,
+  Minimize2,
   Monitor,
 } from 'lucide-react';
 import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
@@ -17,13 +19,23 @@ import {
   decisions,
   defaults,
   groups,
+  savedChoices,
   screens,
   type Decision,
   type Picks,
 } from '../features/review/content';
 import { PreviewViewport } from '../features/review/PreviewViewport';
 import { BusinessRules, Questions } from '../features/review/ReferencePages';
-import type { Scenario, Screen } from '../features/workflows/model';
+import { WaitPreview } from '../features/review/WaitPreview';
+
+import {
+  currentChoices,
+  waitTimes,
+  captions,
+  type TimeChoice,
+} from '../features/review/waitOptions';
+import type { Screen } from '../features/review/content';
+import type { Scenario } from '../features/workflows/model';
 import { Workspace } from '../features/workflows/Workspace';
 import { BrandLogo } from '../shared/BrandLogo';
 import { Button, ReviewBoundary, Segmented } from '../shared/ui';
@@ -48,23 +60,18 @@ const scenarioOptions: { value: Scenario; label: string }[] = [
   { value: 'issue', label: 'Issue' },
 ];
 
-const storageKey = 'ai-inspect-design-review-v1';
+const storageKey = 'ai-inspect-design-review-v2';
+
+const decisionKeys = savedChoices.keyof().options;
+const shortcuts = groups.map((group) => ({ value: group.screens[0], label: group.shortcut }));
 
 function readPicks(): Picks {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
-    if (typeof value !== 'object' || value === null) return {};
-    return {
-      ...('catalog' in value && (value.catalog === 'list' || value.catalog === 'tiles')
-        ? { catalog: value.catalog }
-        : {}),
-      ...('setup' in value && (value.setup === 'single' || value.setup === 'guided')
-        ? { setup: value.setup }
-        : {}),
-      ...('author' in value && (value.author === 'side' || value.author === 'review')
-        ? { author: value.author }
-        : {}),
-    };
+    const saved = localStorage.getItem(storageKey);
+    const raw = saved ?? localStorage.getItem('ai-inspect-design-review-v1');
+    if (!raw || raw.length > 1024) return {};
+    const parsed = savedChoices.safeParse(currentChoices(JSON.parse(raw), saved === null));
+    return parsed.success ? parsed.data : {};
   } catch {
     return {};
   }
@@ -76,11 +83,16 @@ function clampRail(width: number) {
 
 export function App() {
   const [tab, setTab] = useState<Tab>('designs');
-  const [screen, setScreen] = useState<Screen>('catalog');
+  const [screen, setScreen] = useState<Screen>('welcome');
   const [scenario, setScenario] = useState<Scenario>('example');
+  const [time, setTime] = useState<TimeChoice>('start');
+  const [replay, setReplay] = useState(0);
+
+  const waiting = screen === 'replyWait' || screen === 'setupWait' || screen === 'reviewWait';
   const [picks, setPicks] = useState<Picks>(readPicks);
   const [draft, setDraft] = useState<Picks>({});
   const [collapsed, setCollapsed] = useState<string[]>([]);
+  const [expanded, setExpanded] = useState(false);
   const [size, setSize] = useState<Size>('laptop');
   const [view, setView] = useState<'fit' | 'real'>('fit');
   const [railWidth, setRailWidth] = useState(260);
@@ -91,8 +103,10 @@ export function App() {
   const drag = useRef(false);
 
   const active = screens[screen];
+  const activeGroup = groups.find((group) => group.screens.includes(screen));
   const dimensions = sizes.find((preset) => preset.value === size) ?? sizes[1];
   const layouts = { ...defaults, ...picks, ...draft };
+  const rail = layouts;
   const reviewedCount = Object.keys(picks).length;
 
   function openPreview(next: Screen) {
@@ -102,6 +116,8 @@ export function App() {
 
   function storePicks(next: Picks) {
     setPicks(next);
+    setCopyFallback('');
+    setCopyStatus('');
     try {
       localStorage.setItem(storageKey, JSON.stringify(next));
     } catch {
@@ -121,10 +137,11 @@ export function App() {
   }
 
   async function copyChoices() {
-    const lines = (Object.keys(decisions) as Decision[]).map((id) => {
+    const lines = decisionKeys.map((id) => {
       const current = decisions[id].options.find((option) => option.value === picks[id]);
       return `- ${decisions[id].label}: ${current?.label ?? 'Undecided'}`;
     });
+
     const text = ['AI Inspect · Design choices', ...lines].join('\n');
     try {
       await navigator.clipboard.writeText(text);
@@ -166,7 +183,7 @@ export function App() {
       <a className="skip" href="#preview-main">
         Skip to review content
       </a>
-      <header className="topbar">
+      <header className="topbar" hidden={expanded}>
         <div className="brand">
           <BrandLogo />
           <span>
@@ -203,26 +220,38 @@ export function App() {
           aria-labelledby="tab-designs"
           hidden={tab !== 'designs'}
           className="review-grid"
+          data-expanded={expanded}
           style={{ '--rail': `${railWidth}px` } as CSSProperties}
         >
           <aside className="review-rail">
             <div className="rail-controls">
               <h2>Preview controls</h2>
               <Segmented
-                label="Audience"
-                options={[
-                  { value: 'run', label: 'Run' },
-                  { value: 'author', label: 'Author' },
-                ]}
-                value={screen === 'chat' || screen === 'trial' ? 'author' : 'run'}
-                onChange={(value) => setScreen(value === 'author' ? 'chat' : 'catalog')}
+                label="Preview section"
+                options={shortcuts}
+                value={activeGroup?.screens[0] ?? screen}
+                onChange={setScreen}
               />
-              <Segmented
-                label="Preview state"
-                options={scenarioOptions}
-                value={scenario}
-                onChange={setScenario}
-              />
+              {waiting ? (
+                <>
+                  <Segmented
+                    label="Simulated elapsed time"
+                    options={waitTimes}
+                    value={time}
+                    onChange={(value) => {
+                      setTime(value);
+                      setReplay((n) => n + 1);
+                    }}
+                  />
+                </>
+              ) : (
+                <Segmented
+                  label="Preview state"
+                  options={scenarioOptions}
+                  value={scenario}
+                  onChange={setScenario}
+                />
+              )}
             </div>
             <nav className="screen-nav" aria-label="Preview screens">
               {groups.map((group, index) => {
@@ -270,8 +299,14 @@ export function App() {
             </nav>
             <div className="rail-summary">
               <div>
-                <strong>{reviewedCount} of 3 decisions recorded</strong>
-                <progress value={reviewedCount} max={3} aria-label="Design choices recorded" />
+                <strong>
+                  {reviewedCount} of {decisionKeys.length} decisions recorded
+                </strong>
+                <progress
+                  value={reviewedCount}
+                  max={decisionKeys.length}
+                  aria-label="Design choices recorded"
+                />
               </div>
               <Button
                 onClick={() => {
@@ -329,10 +364,10 @@ export function App() {
               <div>
                 <div className="screen-path">
                   <Monitor size={15} /> Desktop preview <ChevronRight size={13} />{' '}
-                  {screen === 'chat' || screen === 'trial' ? 'Author workflows' : 'Run workflows'}
+                  {activeGroup?.label}
                 </div>
                 <h1>{active.title}</h1>
-                <p>{active.caption}</p>
+                <p>{waiting ? captions[layouts[screen]] : active.caption}</p>
               </div>
               <button type="button" className="text-button related" onClick={() => setTab('rules')}>
                 Business rules <ArrowUpRight size={15} />
@@ -358,6 +393,19 @@ export function App() {
               <span className="hint preset-width">
                 {dimensions.width} × {dimensions.height} px
               </span>
+              <Button className="expand-preview" onClick={() => setExpanded(!expanded)}>
+                {expanded ? (
+                  <>
+                    <Minimize2 size={16} />
+                    Return to review
+                  </>
+                ) : (
+                  <>
+                    <Maximize2 size={16} />
+                    Expand preview
+                  </>
+                )}
+              </Button>
             </div>
             {active.decision && (
               <div className="decision-strip">
@@ -369,10 +417,20 @@ export function App() {
                   onChange={(value) => {
                     const decision = active.decision;
                     if (!decision) return;
+                    if (waiting) {
+                      setTime('start');
+                      setReplay((n) => n + 1);
+                    }
+                    if (layouts[decision] === value) return;
                     if (picks[decision]) reopenDecision(decision);
                     setDraft((current) => ({ ...current, [decision]: value }));
                   }}
                 />
+                {waiting && (
+                  <Button tone="quiet" onClick={() => setReplay((n) => n + 1)}>
+                    Replay
+                  </Button>
+                )}
                 {picks[active.decision] ? (
                   <Button
                     tone="quiet"
@@ -397,7 +455,21 @@ export function App() {
               <ReviewBoundary>
                 <Workspace
                   key={scenario}
-                  screen={screen}
+                  screen={waiting ? (screen === 'replyWait' ? 'chat' : 'trial') : screen}
+                  rail={rail}
+                  content={
+                    waiting
+                      ? (open) => (
+                          <WaitPreview
+                            key={screen + time + replay}
+                            screen={screen}
+                            settings={rail}
+                            time={time}
+                            open={() => open(screen)}
+                          />
+                        )
+                      : undefined
+                  }
                   layouts={layouts}
                   scenario={scenario}
                   onNavigate={setScreen}

@@ -1,26 +1,24 @@
-import {
-  QueryClient,
-  QueryClientProvider,
-  useQuery,
-  useMutation,
-  useIsMutating,
-} from '@tanstack/react-query';
-import { StrictMode, useState } from 'react';
+import { LanguageProvider } from './LanguageProvider';
+import { useLanguage } from '../shared/language';
+import { AppWindow } from '../features/workflows/AppDialog';
+import { WorkspaceSidebar } from '../features/workflows/WorkspaceSidebar';
+import { Walkthrough } from '../features/workflows/TourPlayer';
+import { approvedLayouts } from '../features/workflows/model';
+import { LiveCatalog } from './LiveCatalog';
+import { hasContent } from '../features/workflows/drafts';
+import type { SavedCard } from './workflow';
+import { Author, blank, type Conversation } from './Author';
+import { Preferences, Setup } from './Preferences';
+import { useConnection } from './useConnection';
+import { Account, type AccountAccess } from './Account';
+import { RunCustom } from './RunCustom';
+import { useOperation } from './useOperation';
+
+import { QueryClient, QueryClientProvider, useIsMutating } from '@tanstack/react-query';
+import { StrictMode, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import {
-  FolderOpen,
-  Layers3,
-  ChevronRight,
-  FileText,
-  RefreshCw,
-  Search,
-  Settings,
-  Unplug,
-} from 'lucide-react';
-import { Button } from '../shared/ui';
-import { Sidebar } from '../shared/Sidebar';
 import { Report } from './Report';
-import type { Card, Project } from './contract';
+import type { Card, Reply } from './contract';
 import '../app/styles.css';
 import './desktop.css';
 
@@ -36,207 +34,213 @@ const client = new QueryClient({
   },
 });
 function DesktopApp() {
-  const [active, select] = useState<Card>();
-  const [query, search] = useState('');
-  const [methods, remember] = useState<Partial<Record<Project, 'files' | 'folder'>>>({});
-  const pending = useIsMutating() > 0;
-  const catalog = useQuery({ queryKey: ['catalog'], queryFn: () => window.inspect.catalog({}) });
-  const configure = useMutation({
-    mutationFn: () => window.inspect.configure({}),
-    onSuccess: (reply) => {
-      if (reply.catalog) {
-        client.setQueryData(['catalog'], reply);
-        remember({});
-        search('');
-      }
-    },
-  });
-  const error =
-    configure.data?.error ??
-    catalog.data?.error ??
-    (catalog.isError || configure.isError ? 'Connection failed.' : undefined);
-  const busy = catalog.isFetching || configure.isPending;
-  const cards =
-    catalog.data?.catalog?.filter((c) =>
-      [c.name, c.description, c.source ?? 'Server']
-        .join(' ')
-        .toLowerCase()
-        .includes(query.trim().toLowerCase()),
-    ) ?? [];
-  function refresh() {
-    configure.reset();
-    void catalog.refetch();
+  const { t } = useLanguage();
+  const [settings, showSettings] = useState(false);
+  const [author, showAuthor] = useState(false);
+  const [custom, choose] = useState<SavedCard>();
+  const [tour, showTour] = useState(false);
+  const [drafts, setDrafts] = useState<Conversation[]>([blank(0)]);
+  const serial = useRef(0);
+  const draft = drafts[0]!;
+  function open(next: Conversation) {
+    if (task.pending) return;
+    select(undefined);
+    choose(undefined);
+    task.reset();
+    showSettings(false);
+    showAuthor(true);
+    setDrafts([next, ...drafts.filter((d) => d.id !== next.id && hasContent(d))]);
+  }
+  function fresh() {
+    open(blank(++serial.current));
   }
 
-  const connection = busy
-    ? 'Connecting…'
-    : error
-      ? 'Server unavailable'
-      : catalog.data?.busy
-        ? 'Server busy'
-        : 'Server connected';
+  const [active, select] = useState<Card>();
+  const [query, search] = useState('');
+  const [methods, remember] = useState<Partial<Record<string, 'files' | 'folder'>>>({});
+  const pending = useIsMutating() > 0;
+  const catalog = useConnection((first) => {
+    if (first) showTour(true);
+    back();
+    setDrafts([blank(++serial.current)]);
+    remember({});
+    search('');
+  });
+  const task = useOperation(catalog.observe);
+  const { busy, error, label: connection, refresh } = catalog;
+  const enabled = catalog.data?.authoring && !error;
+  function accountChanged(next: AccountAccess) {
+    catalog.onAccess(next);
+    if (next === 'ready' && task.loginRequired) task.reset();
+  }
   function back() {
     select(undefined);
-    refresh();
+    choose(undefined);
+    showAuthor(false);
+    task.reset();
+    showSettings(false);
   }
-  return (
-    <div className="desktop">
-      <div className="window-body">
-        <Sidebar>
-          {(collapsed) => (
-            <>
-              <button
-                type="button"
-                aria-current="page"
-                aria-label="Workflows"
-                title={collapsed ? 'Workflows' : undefined}
-                disabled={pending || busy}
-                onClick={back}
-              >
-                <Layers3 size={17} />
-                {!collapsed && 'Workflows'}
-              </button>
-              {!active && (
-                <button
-                  type="button"
-                  title="Configure connection"
-                  aria-label="Configure connection"
-                  disabled={busy}
-                  onClick={() => configure.mutate()}
-                >
-                  <Settings size={17} />
-                  {!collapsed && 'Connection'}
-                </button>
-              )}
-              <div className="app-nav-footer" role="status" title={connection}>
-                <span
-                  className="status-dot"
-                  data-state={busy || catalog.data?.busy ? 'busy' : error ? 'offline' : 'online'}
-                />
-                <span className={collapsed ? 'sr-only' : undefined}>{connection}</span>
-              </div>
-            </>
-          )}
-        </Sidebar>
-        {active ? (
-          <Report
-            card={active}
-            savedFolder={catalog.data?.folders?.[active.project] ?? ''}
-            mode={methods[active.project] ?? 'files'}
-            onMode={(mode) => remember({ ...methods, [active.project]: mode })}
-            back={back}
-          />
-        ) : (
-          <main className="app-main">
-            <div className="app-heading">
-              <h2>Workflows</h2>
-            </div>
-            {error ? (
-              <div className="empty">
-                <Unplug />
-                <h3>Connection unavailable</h3>
-                <p role="alert">{error}</p>
-                <div className="desktop-buttons">
-                  <Button disabled={busy} onClick={() => configure.mutate()}>
-                    Configure connection
-                  </Button>
-                  <Button tone="primary" disabled={busy} onClick={refresh}>
-                    Retry
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <>
-                <div className="catalog-tools">
-                  <label className="search">
-                    <Search size={17} />
-                    <input
-                      aria-label="Search workflows"
-                      type="search"
-                      placeholder="Search workflows"
-                      value={query}
-                      onChange={(e) => search(e.target.value)}
-                    />
-                  </label>
-                  <div className="catalog-actions">
-                    <span className="hint">
-                      {cards.length} {cards.length === 1 ? 'workflow' : 'workflows'}
-                    </span>
-                    <Button
-                      disabled={busy}
-                      aria-label="Refresh workflows"
-                      title="Refresh workflows"
-                      className="button-icon"
-                      onClick={refresh}
-                    >
-                      <RefreshCw size={17} className={busy ? 'spinner' : ''} />
-                    </Button>
-                  </div>
-                </div>
-                {catalog.data?.busy && (
-                  <p role="status">Another workflow is running. Refresh when it finishes.</p>
-                )}
-                <div className="catalog">
-                  {cards.map((card) => (
-                    <article key={card.project} className="workflow">
-                      <span className="workflow-icon">
-                        <FileText />
-                      </span>
-                      <div className="workflow-description">
-                        <div className="workflow-name">
-                          <h3>{card.name}</h3>
-                          <span className="tag">{card.source ?? 'Server'}</span>
-                        </div>
-                        <p>{card.description}</p>
-                        <small>
-                          Excel + Word → Word{card.version && <span> · v{card.version}</span>}
-                        </small>
-                      </div>
-                      <Button
-                        disabled={busy || catalog.data?.busy}
-                        aria-label={'Run ' + card.name}
-                        onClick={() => select(card)}
-                      >
-                        Run <ChevronRight size={16} />
-                      </Button>
-                    </article>
-                  ))}
-                </div>
-                {!cards.length &&
-                  (busy ? (
-                    <p role="status">Loading workflows…</p>
-                  ) : (
-                    <div className="empty" role="status">
-                      <FolderOpen size={24} />
-                      <h3>
-                        {query.trim()
-                          ? 'No matching workflows'
-                          : 'No inspection workflows available.'}
-                      </h3>
-                      {query.trim() && (
-                        <>
-                          <p>Try a different search.</p>
-                          <Button onClick={() => search('')}>Clear search</Button>
-                        </>
-                      )}
-                    </div>
-                  ))}
-              </>
-            )}
+  if (!catalog.data?.catalog && !settings && !active && !custom && !author) {
+    return (
+      <AppWindow className="desktop">
+        {!catalog.data && busy ? (
+          <main className="app-main" role="status">
+            {t('Connecting…')}
           </main>
+        ) : (
+          <Setup {...catalog.setup} />
         )}
+      </AppWindow>
+    );
+  }
+  const preferences = (
+    <Preferences
+      {...catalog.setup}
+      checked={catalog.checked}
+      access={catalog.access}
+      onAccess={accountChanged}
+      back={() => showSettings(false)}
+      onReplay={() => showTour(true)}
+    />
+  );
+  return (
+    <AppWindow className="desktop">
+      {tour && (
+        <div className="tour-host">
+          <Walkthrough
+            layouts={approvedLayouts}
+            exit={() => {
+              showTour(false);
+              showSettings(false);
+            }}
+            settings={preferences}
+          />
+        </div>
+      )}
+      <div className="window-body" hidden={tour}>
+        <WorkspaceSidebar
+          settings={settings}
+          active={author && !settings}
+          busy={task.kind === 'chat' || task.kind === 'prepare'}
+          connection={{
+            label: connection,
+            tone: catalog.tone,
+            locked: pending || busy,
+            authoring: !!enabled,
+          }}
+          navigate={(next) => {
+            if (next === 'settings') showSettings(true);
+            else if (next === 'chat') {
+              if (hasContent(draft)) open(draft);
+              else fresh();
+            } else back();
+          }}
+          drafts={drafts}
+          onSelect={(item) => open(drafts.find((d) => d.id === item.id)!)}
+          onRename={(id, title) =>
+            setDrafts(drafts.map((d) => (d.id === id ? { ...d, title } : d)))
+          }
+          onDelete={(id) => {
+            const rest = drafts.filter((d) => d.id !== id);
+            setDrafts(rest.length ? rest : [blank(++serial.current)]);
+            task.reset();
+          }}
+        />
+        {settings && !tour && preferences}
+        <div className="workspace-content" hidden={settings}>
+          {author ? (
+            <Author
+              trialCasesSupported={!!catalog.data?.trialCasesSupported}
+              comparisonSupported={!!catalog.data?.comparisonSupported}
+              key={draft.id}
+              task={task}
+              signIn={
+                catalog.data?.accountSupported && catalog.access === 'signedOut' ? (
+                  <Account
+                    disabled={busy || task.pending || !!catalog.data.busy}
+                    onAccess={accountChanged}
+                  />
+                ) : null
+              }
+              draft={draft}
+              update={(next) =>
+                setDrafts((current) => current.map((d) => (d.id === next.id ? next : d)))
+              }
+              fresh={fresh}
+              back={back}
+              published={() => {
+                const rest = drafts.slice(1);
+                setDrafts([blank(draft.id), ...rest]);
+                search('');
+                refresh();
+              }}
+            />
+          ) : custom ? (
+            <RunCustom
+              mode={methods[custom.id] ?? 'files'}
+              onMode={(mode) => remember({ ...methods, [custom.id]: mode })}
+              restored={() => {
+                back();
+                refresh();
+              }}
+              supported={!!catalog.data?.repairSupported}
+              onFix={(failed, files) =>
+                open({
+                  ...blank(++serial.current),
+                  title: t('Fix with AI') + ' · ' + custom.name,
+                  repair: { failed, files, card: custom },
+                })
+              }
+              task={task}
+              card={custom}
+              back={back}
+            />
+          ) : active ? (
+            <Report
+              card={active}
+              observe={catalog.observe}
+              onFolder={(name) =>
+                client.setQueryData<Reply>(
+                  ['catalog'],
+                  (current) =>
+                    current
+                      ? { ...current, folders: { ...current.folders, [active.project]: name } }
+                      : current,
+                  { updatedAt: catalog.checked },
+                )
+              }
+              savedFolder={catalog.data?.folders?.[active.project] ?? ''}
+              mode={methods[active.project] ?? 'files'}
+              onMode={(mode) => remember({ ...methods, [active.project]: mode })}
+              back={back}
+            />
+          ) : !catalog.data?.catalog || error ? (
+            <Setup {...catalog.setup} />
+          ) : (
+            <LiveCatalog
+              data={catalog.data}
+              query={query}
+              search={search}
+              task={task}
+              busy={busy}
+              pending={pending}
+              refresh={refresh}
+              fresh={fresh}
+              select={select}
+              choose={choose}
+            />
+          )}
+        </div>
       </div>
-      <footer className="app-footer">
-        <span>AI Inspect · v{__APP_VERSION__}</span>
-        <span>Powered by "Code Inspect" Intelligence</span>
-      </footer>
-    </div>
+    </AppWindow>
   );
 }
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={client}>
-      <DesktopApp />
+      <LanguageProvider>
+        <DesktopApp />
+      </LanguageProvider>
     </QueryClientProvider>
   </StrictMode>,
 );

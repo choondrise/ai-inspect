@@ -25,10 +25,13 @@ export function newDraft(id: number, messages: Message[] = [], failedTrial = fal
     attachments: [] as Attachment[],
     turn: 'idle' as Turn,
     checkTables: true,
+    comparisonChoice: undefined as import('./comparison').Rule[] | undefined,
     failedTrial,
     inlineTrial: false,
     trialReady: messages.length > 0,
     trial: { stage: 'unprepared' } as TrialState,
+    activityStart: 0,
+    activityDone: false,
     chatSession: 0,
   };
 }

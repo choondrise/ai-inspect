@@ -1,10 +1,20 @@
 # AI Inspect
 
-AI Inspect includes an [Electron development build](docs/desktop.md) for running inspection reports and an independent offline design review for the full workflow and authoring experience.
+AI Inspect includes an [Electron development build](docs/desktop.md) for inspection reports, saved workflows, authoring and reviewed publication. The independent offline design review uses simulated operations.
+
+Run `npm run desktop:welcome` to [test first launch](docs/desktop.md#first-launch-and-settings) with a disposable profile. Your regular desktop settings stay separate.
+
+See the [Microsoft Store publishing guide](docs/microsoft-store.md) for publisher registration, MSIX preparation and certification.
 
 ## Design review
 
-Open `AI Inspect - Design Review.html` directly from disk. The review shell contains Designs, Business rules, and Questions. The embedded desktop screens use fictional files and simulated state. The exported Word example is a synthetic document generated in the browser.
+Run `npm run build` to generate the single file from source. Open `AI Inspect - Design Review.html` directly from disk. Choose **Expand preview** for a larger view, then **Connect to demo server** to start the walkthrough. Skip or finish to open Workflows. Use **Settings → Replay walkthrough** to repeat it. **Issue** simulates a failed first connection with a retry.
+
+Choose **English** or **Hrvatski** on Welcome or in Settings. All 40 walkthrough steps use that language, including replay.
+
+Use **Return to review** to compare the Welcome, Guided tour and App settings alternatives. Record a choice for each and use **Copy choices** to share the decisions.
+
+The review shell contains Designs, Business rules, and Questions. The embedded desktop screens use fictional files and simulated state. The exported Word example is a synthetic document generated in the browser.
 
 The window presets set both width and height. **Fit** shows the entire window at its original proportions. **Real size** shows it at 100%, with scrolling when it exceeds the preview area.
 
@@ -20,7 +30,7 @@ File icons use green for Excel, the app’s blue for Word, red for PDF, light gr
 
 Sending a chat message places its attachments above that message and clears them from the composer. User messages appear on the right, and assistant messages appear on the left. Assistant files appear below the reply as individual downloads for up to three files or as one ZIP for larger batches. Ask the demo assistant for a batch to see the ZIP. Publishing resets the chat.
 
-The composer stays at the bottom, and **Set up trial** is in the authoring header. Use **Enter** to send or **Shift+Enter** for a new line. The chat shows **Drafting workflow…** until the assistant replies, then scrolls to the latest reply.
+The composer stays at the bottom, and **Set up trial** is in the authoring header. Use **Enter** to send or **Shift+Enter** for a new line. While a reply is in progress, three dots animate and a red square replaces Send. Stop cancels the turn. Send returns when the turn ends.
 
 Preparation starts when you select **Set up trial**. You can leave authoring while the assistant works. Use **Refine checks in chat** and try “Skip the table structure check” to simulate a revision. Critical mismatches require a separate confirmation to publish.
 

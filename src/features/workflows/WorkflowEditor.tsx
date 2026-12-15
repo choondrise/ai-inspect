@@ -1,6 +1,7 @@
+import { useLanguage } from '../../shared/language';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ClipboardCheck, FileText, FolderOpen, Images, Layers3, Sheet } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { Button } from '../../shared/ui';
@@ -38,12 +39,16 @@ export function WorkflowEditor({
   workflow,
   onClose,
   onSave,
+  deletion,
 }: {
   workflow: Workflow;
   onClose: () => void;
   onSave: (workflow: Workflow) => void;
+  deletion?: { name: string; shared: boolean; confirm: () => void } | undefined;
 }) {
+  const { t, message } = useLanguage();
   const id = useId();
+  const [confirming, setConfirming] = useState(false);
   const {
     register,
     handleSubmit,
@@ -64,6 +69,33 @@ export function WorkflowEditor({
     onSave({ ...workflow, ...details });
   }
 
+  if (confirming && deletion) {
+    const cancel = () => setConfirming(false);
+    return (
+      <AppDialog
+        key="confirm"
+        className="workflow-editor"
+        label={id}
+        description={id + '-warning'}
+        onClose={cancel}
+      >
+        <h2 id={id}>{t('Delete workflow?')}</h2>
+        <p id={id + '-warning'}>
+          <strong>“{deletion.name}”</strong>{' '}
+          {deletion.shared
+            ? t('will be removed for everyone on this server. You cannot undo this in the app.')
+            : t('will be removed from this preview until you reload it.')}
+        </p>
+        <div className="form-actions">
+          <Button onClick={cancel}>{t('Cancel')}</Button>
+          <Button className="delete-workflow" onClick={deletion.confirm}>
+            {t('Delete')}
+          </Button>
+        </div>
+      </AppDialog>
+    );
+  }
+
   return (
     <AppDialog className="workflow-editor" label={id} onClose={onClose}>
       <form
@@ -72,15 +104,15 @@ export function WorkflowEditor({
           void handleSubmit(save)(event);
         }}
       >
-        <h2 id={id}>Edit workflow</h2>
+        <h2 id={id}>{t('Edit workflow')}</h2>
         <div className="editor-fields">
           {(errors.name || errors.description) && (
             <div role="alert" className="field-error">
-              Complete the highlighted fields to save your changes.
+              {t('Complete the highlighted fields to save your changes.')}
             </div>
           )}
           <div className="stacked-label">
-            <label htmlFor={id + '-name'}>Name</label>
+            <label htmlFor={id + '-name'}>{t('Name')}</label>
             <input
               id={id + '-name'}
               type="text"
@@ -92,12 +124,12 @@ export function WorkflowEditor({
             />
             {errors.name && (
               <span className="field-error" id={id + '-name-error'}>
-                {errors.name.message}
+                {message(errors.name.message)}
               </span>
             )}
           </div>
           <div className="stacked-label">
-            <label htmlFor={id + '-description'}>Description</label>
+            <label htmlFor={id + '-description'}>{t('Description')}</label>
             <textarea
               id={id + '-description'}
               rows={3}
@@ -109,20 +141,25 @@ export function WorkflowEditor({
             />
             {errors.description && (
               <span className="field-error" id={id + '-description-error'}>
-                {errors.description.message}
+                {message(errors.description.message)}
               </span>
             )}
           </div>
           {(['icon', 'iconColor'] as const).map((field) => (
             <fieldset className="appearance-picker" key={field}>
               <legend>
-                {field === 'icon' ? 'Icon' : 'Icon color'}{' '}
-                <span aria-hidden="true">{field === 'icon' ? icon : iconColor}</span>
+                {field === 'icon' ? t('Icon') : t('Icon color')}{' '}
+                <span aria-hidden="true">{t(field === 'icon' ? icon : iconColor)}</span>
               </legend>
               <div>
                 {workflowDetails.shape[field].options.map((option) => (
-                  <label key={option} title={option}>
-                    <input type="radio" {...register(field)} value={option} aria-label={option} />
+                  <label key={option} title={t(option)}>
+                    <input
+                      type="radio"
+                      {...register(field)}
+                      value={option}
+                      aria-label={t(option)}
+                    />
                     <WorkflowIcon workflow={{ ...workflow, icon, iconColor, [field]: option }} />
                   </label>
                 ))}
@@ -131,9 +168,19 @@ export function WorkflowEditor({
           ))}
         </div>
         <div className="form-actions setup-actions">
-          <Button onClick={onClose}>Cancel</Button>
+          {deletion && (
+            <Button
+              className="delete-workflow"
+              tone="quiet"
+              aria-haspopup="dialog"
+              onClick={() => setConfirming(true)}
+            >
+              {t('Delete workflow')}
+            </Button>
+          )}
+          <Button onClick={onClose}>{t('Cancel')}</Button>
           <Button type="submit" tone="primary">
-            Save changes
+            {t('Save changes')}
           </Button>
         </div>
       </form>

@@ -46,7 +46,7 @@ Steps 1 through 5 have a [development build](desktop.md). Linux Electron ran bot
 - Exercise the client's [Codex login](https://developers.openai.com/codex/auth/) on the server. Test a clarification, text-only turn, incremental attachments, Stop, examples, more than three files as an archive and independent draft threads. Verify session-only draft rename, delete, switch, close and reset on publication. Expired login or quota must leave deterministic workflows usable. No paid fallback.
 - Only Set up trial begins reusable preparation. Freeze a candidate version and checks, accept independent test inputs and expected files, pair each output, then run in isolation. Provide reproducible comparisons, explain mismatches and invalidate stale results after edits. Authoring may use AI. Trials, comparison and published execution must pass with AI disabled. Explicitly record allowed overrides. Never override unsafe execution or invalid files.
 - Require the server to bind publication to the reviewed candidate, inputs, paired references, checks and decision. Retain the approved evidence, then refresh and run with changed inputs after restart. Test duplicate publication. Existing preparation and activation alone do not demonstrate this flow.
-- Test temporary result expiry after 24 hours and retained examples separately. Establish retention and cleanup for abandoned uploads, inputs and conversations. Hiding a thread does not delete server records. Log sanitized correlation IDs and failures. Rehearse manual updates and rollback.
+- Test temporary result expiry after 24 hours and retained examples separately. Check [storage and downloads](desktop.md#storage-and-downloads), including idle uploads, cancelled operations, repair references and older published versions. Hiding a thread does not delete server records. Log sanitized correlation IDs and failures. Rehearse manual updates and rollback.
 
 ## Evidence required
 
@@ -55,3 +55,42 @@ Run desktop and server gates, contract tests against an isolated service and ins
 ### Windows test handoff
 
 The [personal test build](desktop.md#windows-11-x64-personal-test) supports a separate synthetic practice run without live provisioning. Record Windows version, ZIP SHA-256, native dialog results, folder isolation, close and cancellation behavior, saved report checks and any failures. Recheck on Windows with the live service once provisioning is authorized. The local fixture does not establish live network acceptance or signing.
+
+### Live Linux verification, 2026-12-13
+
+Desktop `d82acd2` connected to VPS revision `fec06a3` with OS-protected settings.
+The default Linux profile loaded both projects after relaunch. A separate sandboxed
+Electron profile used synthetic inputs and automated native dialog responses.
+PIREKO used a saved folder and WE-KR used individual selections. Both runs for
+27 November 2026 produced Word downloads identical byte for byte to the corresponding
+synthetic practice references. Catalog refresh, missing folder recovery, saved folder
+persistence and compact layout passed. The broker was idle before and after the runs.
+
+These references test integration with the existing generator. Human review of
+report accuracy, live Windows testing, interruption and cancellation checks remain open.
+
+### Client account onboarding
+
+The pilot VPS already had a signed-in ChatGPT account. A fresh client server cannot
+assume this. The installation credential connects Electron to the broker and never
+signs the client into ChatGPT. Before enabling authoring for a new client, arrange a
+server-side Codex login with the client's own subscription. Confirm account readiness
+without logging identities, codes or tokens. Verify a text turn and synthetic document
+turn. Leave saved workflows and reports usable without that login or after expiry.
+Never substitute a billed API key.
+
+The development client supports [device authorization](desktop.md#connecting-chatgpt-on-a-dedicated-server), cancellation and expiry. Before acceptance, verify a fresh login on a clean server, denial, revoked access, quota exhaustion and reauthentication. Account switching and sign-out remain operator tasks. Keep account tokens on the dedicated server.
+
+### Live workflows and trial evidence, 13 December 2026
+
+Server release `340b894` passed the private gates and CI with matching package hashes. Both services passed activation checks. The prior installation remains available for rollback. The live subscription answered a text question, converted synthetic TXT to uppercase and prepared a reusable procedure. The isolated deterministic trial matched a separate changed input and reference exactly. No synthetic workflow was published on the live server.
+
+The private desktop journey with `--authoring` uses real HTTPS, SQLite, transfers and publication with a fixture executor. It covers rejected credentials, signed-out authoring, Stop, clarifications, switching drafts, seven inputs, 48 outputs, ZIP integrity, validation, mismatch review, corrected references, publication, metadata edits, relaunch and Save all with partial and full collisions. The report journey uses the actual generator. Both use sandboxed Linux Electron with native picker selections supplied by the harness. Unit tests cover connection loss, cancellation races and verified download retries. No resubmission follows a disconnect.
+
+Remaining acceptance includes the client's fresh Codex sign-in, a client-approved live publication, Windows exercises, long-running storage monitoring, typed non-file options for custom workflows and independent report review. No automatic pairing or semantic similarity percentage is claimed. The installation cannot infer correctness from a single matching example.
+
+### PIREKO authoring regression
+
+Run the private server's disposable Electron journey with `--pireko` and the built desktop. Keep real documents out of fixtures. Attach both November reports and DRA progress in Authoring. Choose Set up trial, uncheck the finished 27 November report, and prepare with the 20 November Word and workbook. The server copies only selected inputs. Repairs retain their existing contract.
+
+Check missing fields, incremental uploads, cancelling input selection, saving the assistant example, reviewing a mismatch, cancelling override and returning to setup. Uploading another file preserves an existing selection. Explicitly choose the finished report in the reference dropdown, remove it and select it again. Exact names take priority when matching assistant files. A renamed file can be used when precisely one unmatched example and one output share its format. Ambiguous pairs need manual upload. Verify the review, saved bytes, publication without override and a rerun with just two inputs. The isolated fixture tests the application contract with a scripted model. Live publication for this case requires an exact custom reference match.

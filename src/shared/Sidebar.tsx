@@ -1,4 +1,5 @@
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { useLanguage } from './language';
+import { Menu } from 'lucide-react';
 import { useId, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 const minimum = 10.25;
 const maximum = 19;
@@ -11,23 +12,22 @@ export function Sidebar({
 }: {
   children: (collapsed: boolean, expand: () => void) => ReactNode;
 }) {
+  const { t } = useLanguage();
   const [width, setWidth] = useState(minimum);
   const [collapsed, setCollapsed] = useState(false);
   const drag = useRef({ x: 0, width: 0, scale: 1 });
   const toggle = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const label = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
-  const ToggleIcon = collapsed ? PanelLeftOpen : PanelLeftClose;
+  const label = collapsed ? t('Expand sidebar') : t('Collapse sidebar');
   return (
     <nav
       id={id}
       className="app-nav"
       data-collapsed={collapsed}
       style={{ '--workspace-width': collapsed ? '4rem' : width + 'rem' } as CSSProperties}
-      aria-label="AI Inspect workspace"
+      aria-label={t('AI Inspect workspace')}
     >
       <div className="sidebar-heading">
-        {!collapsed && <span className="nav-caption">Workspace</span>}
         <button
           type="button"
           ref={toggle}
@@ -36,21 +36,22 @@ export function Sidebar({
           aria-expanded={!collapsed}
           onClick={() => setCollapsed(!collapsed)}
         >
-          <ToggleIcon size={17} />
+          <Menu size={18} aria-hidden="true" />
         </button>
+        {!collapsed && <span className="nav-caption">{t('Workspace')}</span>}
       </div>
       {children(collapsed, () => setCollapsed(false))}
       {!collapsed && (
         <div
           role="separator"
           aria-controls={id}
-          aria-label="Resize workspace sidebar"
+          aria-label={t('Resize workspace sidebar')}
           aria-orientation="vertical"
           aria-valuemin={minimum}
           aria-valuemax={maximum}
           aria-valuenow={width}
           aria-valuetext={width + ' rem'}
-          title="Drag to resize sidebar"
+          title={t('Drag to resize sidebar')}
           className="workspace-splitter"
           tabIndex={0}
           onPointerDown={(event) => {

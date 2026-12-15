@@ -175,6 +175,9 @@ async function example(page, { inputs, expected }) {
   assert.equal(await page.locator('.catalog-tiles').count(), 1);
   await button('Record choice').click();
   await page.reload();
+  await button('Run setup').click();
+  await button('Single screen').click();
+  await button('Run').click();
   await button('Recorded · Reopen').waitFor();
   await button('Copy choices').click();
   await page.getByText(/Choices copied\.|Select the text below/).waitFor();
@@ -183,7 +186,7 @@ async function example(page, { inputs, expected }) {
     assert.match(await clipboard.inputValue(), /Catalog layout: Compact tiles/);
   else await text('Choices copied.');
   await button('Recorded · Reopen').click();
-  await text('0 of 3 decisions recorded');
+  await text('0 of 9 decisions recorded');
   await button('Searchable list').click();
   assert.equal(await page.locator('.catalog-tiles').count(), 0);
 
@@ -227,8 +230,8 @@ async function example(page, { inputs, expected }) {
     await page.clock.runFor(50);
     const fit = await frame.boundingBox();
     const stage = await page.locator('.preview-scroll').boundingBox();
-    const footer = await page.locator('.app-footer').boundingBox();
-    assert.ok(fit && stage && footer);
+    const workspace = await page.locator('.window-body').boundingBox();
+    assert.ok(fit && stage && workspace);
     assert.ok(
       fit.width <= stage.width && fit.height <= stage.height,
       `${preset.label} fits on both axes`,
@@ -238,8 +241,8 @@ async function example(page, { inputs, expected }) {
       'Fit preserves proportions',
     );
     assert.ok(
-      Math.abs(footer.y + footer.height - (fit.y + fit.height)) < 2,
-      'The footer anchors to the full window height',
+      Math.abs(workspace.y + workspace.height - (fit.y + fit.height)) < 2,
+      'The workspace extends to the full window height',
     );
   }
   const screenshotDirectory = process.env.AI_INSPECT_SCREENSHOTS;
@@ -367,17 +370,17 @@ async function empty(page, { inputs, expected }) {
   await folder.selectOption('');
   await button('Choose files').click();
   await button('Guided steps').click();
-  const footer = page.locator('.app-footer');
-  async function distanceToFooter(label) {
+  const workspace = page.locator('.window-body');
+  async function distanceToWindowEdge(label) {
     const action = await button(label).boundingBox();
-    const bottom = await footer.boundingBox();
+    const bottom = await workspace.boundingBox();
     assert.ok(action && bottom);
-    return bottom.y - (action.y + action.height);
+    return bottom.y + bottom.height - (action.y + action.height);
   }
-  const continueDistance = await distanceToFooter('Review run details');
+  const continueDistance = await distanceToWindowEdge('Review run details');
   assert.ok(
     continueDistance >= 0 && continueDistance < 40,
-    'Review run details sits just above the footer',
+    'Review run details sits just above the window edge',
   );
   await button('Review run details').click();
   await text(expected.fileError);
@@ -410,12 +413,12 @@ async function empty(page, { inputs, expected }) {
   await button('Review run details').click();
   for (const action of ['Back to input files', 'Run workflow']) {
     assert.ok(
-      Math.abs((await distanceToFooter(action)) - continueDistance) < 1,
+      Math.abs((await distanceToWindowEdge(action)) - continueDistance) < 1,
       `${action} is anchored at the same height as Review run details`,
     );
   }
   await button('Back to input files').click();
-  assert.ok(Math.abs((await distanceToFooter('Review run details')) - continueDistance) < 1);
+  assert.ok(Math.abs((await distanceToWindowEdge('Review run details')) - continueDistance) < 1);
   await button('Review run details').click();
   await button('Run workflow').click();
   await text(expected.dateError);
@@ -447,6 +450,10 @@ async function empty(page, { inputs, expected }) {
     await message.evaluate((element) => getComputedStyle(element).outlineStyle),
     'solid',
   );
+  assert.equal(await message.evaluate((el) => el.spellcheck), false);
+  await message.fill('Test');
+  assert.equal(await message.evaluate((el) => getComputedStyle(el).outlineStyle), 'none');
+  await message.fill('');
   const initialField = await message.boundingBox();
   const initialSend = await send.boundingBox();
   const initialAttachment = await attachFiles.boundingBox();
@@ -516,7 +523,7 @@ async function empty(page, { inputs, expected }) {
   await page.getByRole('textbox', { name: 'Message' }).fill(inputs.prompt);
   await button('Send').click();
   await button('Stop').click();
-  await page.clock.runFor(2100);
+  await page.clock.runFor(5000);
   assert.equal(await button('Set up trial').isEnabled(), false);
 }
 
@@ -535,7 +542,7 @@ async function issue(page, { inputs, expected }) {
   await button('Review inputs').click();
   assert.equal(await field('Report date').inputValue(), inputs.reportDate);
   await submitReport(page, inputs.reportDate);
-  await button('Cancel run').click();
+  await button('Stop').click();
   await page.clock.runFor(950);
   await heading(expected.cancelled);
   await button('Review inputs').click();
@@ -569,9 +576,11 @@ async function issue(page, { inputs, expected }) {
     assert.ok((light + 0.05) / (dark + 0.05) >= 3, `${kind} icon contrast`);
   }
   await button('Set up trial').click();
-  await text('Preparing workflow and checks…');
+  await text('Building the workflow');
   await checkProgress(page, 'Trial setup');
-  await page.clock.runFor(2300);
+  await page.clock.runFor(4000);
+  await page.getByRole('heading', { name: 'Trial setup ready' }).waitFor();
+  await page.clock.runFor(1000);
   await heading('Trial setup');
   await checkProgress(page, 'Trial setup');
   const trialSetup = page.getByRole('form', { name: 'Trial setup' });
@@ -614,27 +623,30 @@ async function issue(page, { inputs, expected }) {
   await button('Generate and compare outputs').click();
   const trialResults = page.getByRole('region', { name: 'Trial results' });
   const progress = page.getByRole('region', { name: 'Trial progress' });
-  await progress.getByRole('heading', { name: 'Generating outputs…' }).waitFor();
+  await progress.getByText('Receiving test files', { exact: true }).waitFor();
   assert.equal(await trialResults.count(), 0);
   assert.equal(await button('Approve and publish workflow').count(), 0);
-  await button('Cancel trial').click();
-  await page.clock.runFor(2800);
+  await button('Stop').click();
+  await page.clock.runFor(5000);
   assert.equal(await trialResults.count(), 0);
   assert.equal(await selectedInputs.getByRole('listitem').count(), 2);
   await text('1 of 1 outputs matched');
 
   await button('Generate and compare outputs').click();
-  await progress.getByRole('heading', { name: 'Generating outputs…' }).waitFor();
+  await progress.getByText('Receiving test files', { exact: true }).waitFor();
   const workspaceBack = page.locator('.app-main .back');
   await workspaceBack.getByText('Authoring', { exact: true }).click();
   assert.equal(await button('Send').isEnabled(), false);
-  await page.clock.runFor(1500);
+  await page.clock.runFor(2600);
   await button('View trial progress').click();
-  await progress.getByRole('heading', { name: 'Checking against references…' }).waitFor();
+  await progress.getByText('Comparing results', { exact: true }).waitFor();
   assert.equal(await trialResults.count(), 0);
-  await page.clock.runFor(1250);
+  await page.clock.runFor(1400);
+  await page.getByRole('heading', { name: 'Comparison complete' }).waitFor();
+  await page.clock.runFor(1000);
   await heading('Review trial');
   await checkProgress(page, 'Review trial');
+  await checkTrialRuleRow(trialResults);
   await checkTrialFilePair(
     trialResults,
     expected.assistantReference,
@@ -647,6 +659,12 @@ async function issue(page, { inputs, expected }) {
   await reviewInputs.locator('[data-file-kind="word"]').waitFor();
   await text(expected.mismatchChecks);
   await text(expected.mismatch);
+  await trialResults.getByText('Body / Table 1 · Row 4 · Column 2 / Paragraph 1').waitFor();
+  assert.deepEqual(await trialResults.locator('.difference-values dd').allTextContents(), [
+    'Progress 75%',
+    'Progress 50%',
+  ]);
+  await button('Fix with AI').waitFor();
   await button('Override and publish').click();
   await button('Cancel').click();
   assert.equal(await button('Publish anyway').count(), 0);
@@ -671,7 +689,7 @@ async function issue(page, { inputs, expected }) {
   const messageField = page.getByRole('textbox', { name: 'Message' });
   const conversation = page.getByRole('log', { name: 'Conversation' });
   const composer = page.locator('.composer');
-  const footer = page.locator('.app-footer');
+  const workspace = page.locator('.window-body');
   const headerTrial = page.locator('.author-heading').getByRole('button', { name: 'Set up trial' });
   await headerTrial.waitFor();
   assert.match(
@@ -680,34 +698,30 @@ async function issue(page, { inputs, expected }) {
       .evaluate((element) => getComputedStyle(element, '::after').backgroundImage),
     /linear-gradient/,
   );
-  async function composerDistanceToFooter() {
-    const [bar, bottom] = await Promise.all([composer.boundingBox(), footer.boundingBox()]);
+  async function composerDistanceToWindowEdge() {
+    const [bar, bottom] = await Promise.all([composer.boundingBox(), workspace.boundingBox()]);
     assert.ok(bar && bottom);
-    return bottom.y - bar.y - bar.height;
+    return bottom.y + bottom.height - bar.y - bar.height;
   }
-  const composerGap = await composerDistanceToFooter();
-  assert.ok(composerGap >= 0 && composerGap < 40, 'The composer sits just above the footer');
+  const composerGap = await composerDistanceToWindowEdge();
+  assert.ok(composerGap >= 0 && composerGap < 40, 'The composer sits just above the window edge');
   await messageField.fill(inputs.interruptPrompt);
   await messageField.press('Enter');
-  const typing = conversation.getByRole('status').filter({ hasText: 'Drafting workflow…' });
-  const dots = typing.locator('.typing-indicator > span');
+  const typing = conversation.locator('.activity');
+  const dots = typing.locator('[data-phase=current] .activity-dot');
   await typing.waitFor();
-  assert.equal(await typing.getByText('Drafting workflow…', { exact: true }).isVisible(), true);
+  assert.match(await typing.innerText(), /Reading your request/);
+  assert.equal(await composer.getByRole('button', { name: 'Send', exact: true }).count(), 0);
+  const stopIcon = composer.getByRole('button', { name: 'Stop', exact: true }).locator('svg');
+  assert.equal(await stopIcon.evaluate((el) => getComputedStyle(el).fill), 'rgb(180, 35, 50)');
   assert.equal(await headerTrial.isEnabled(), false);
-  assert.equal(await dots.count(), 3);
-  const animation = await dots.evaluateAll((elements) =>
-    elements.map((element) => {
-      const { animationName, animationDelay } = getComputedStyle(element);
-      return { animationName, animationDelay };
-    }),
-  );
-  assert.ok(animation.every((dot) => dot.animationName === 'typing-bounce'));
-  assert.equal(new Set(animation.map((dot) => dot.animationDelay)).size, 3);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await dots.count(), 1);
   assert.equal(
-    await dots.first().evaluate((element) => getComputedStyle(element).animationName),
-    'none',
+    await dots.evaluate((el) => getComputedStyle(el, '::after').animationName),
+    'rail-beacon',
   );
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  assert.equal(await dots.evaluate((el) => getComputedStyle(el, '::after').animationName), 'none');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const sentTurn = conversation
     .locator('.message-user')
@@ -724,7 +738,7 @@ async function issue(page, { inputs, expected }) {
   const bubbleBounds = await sentTurn.locator('.message-bubble').boundingBox();
   assert.ok(fileBounds && bubbleBounds && fileBounds.y + fileBounds.height <= bubbleBounds.y);
   await button('Stop').click();
-  await page.clock.runFor(2100);
+  await page.clock.runFor(5000);
   await text('Turn stopped. You can continue the conversation.');
   assert.equal(await typing.count(), 0);
   const longIdentifier = inputs.longIdentifier.repeat(6);
@@ -739,7 +753,9 @@ async function issue(page, { inputs, expected }) {
     element.scrollTop = 0;
   });
   assert.equal(await conversation.evaluate((element) => element.scrollTop), 0);
-  await page.clock.runFor(2100);
+  await page.clock.runFor(4000);
+  await text('Reply ready');
+  await page.clock.runFor(1000);
   assert.equal(await typing.count(), 0);
   const scroll = await conversation.evaluate((element) => ({
     top: element.scrollTop,
@@ -749,7 +765,7 @@ async function issue(page, { inputs, expected }) {
     scroll.top > 0 && Math.abs(scroll.remaining) < 2,
     'The reply scrolls the transcript to the bottom',
   );
-  assert.ok(Math.abs((await composerDistanceToFooter()) - composerGap) < 1);
+  assert.ok(Math.abs((await composerDistanceToWindowEdge()) - composerGap) < 1);
   const followupTurn = conversation
     .locator('.message-user')
     .filter({ hasText: inputs.correctionPrompt });
@@ -789,9 +805,9 @@ async function issue(page, { inputs, expected }) {
   assert.match(readStoredZipEntry(report, 'word/document.xml'), /Weekly inspection report/);
   await button('Live trial panel').click();
   await headerTrial.click();
-  await text('Preparing workflow and checks…');
+  await text('Building the workflow');
   await checkProgress(page, 'Trial setup');
-  await page.clock.runFor(2300);
+  await page.clock.runFor(5000);
   await chooseTrialFiles('Add test files', inputs.testFiles);
   await chooseTrialFiles('Add expected files', [expected.followupReference]);
   await text('1 of 2 outputs matched');
@@ -823,10 +839,10 @@ async function issue(page, { inputs, expected }) {
     .selectOption({ label: inputs.uploadedReference });
   assert.equal(await trialSetup.getByRole('checkbox', { name: 'Table structure' }).count(), 0);
   await button('Generate and compare outputs').click();
-  await progress.getByRole('heading', { name: 'Generating outputs…' }).waitFor();
-  await page.clock.runFor(1500);
-  await progress.getByRole('heading', { name: 'Checking against references…' }).waitFor();
-  await page.clock.runFor(1250);
+  await progress.getByText('Receiving test files', { exact: true }).waitFor();
+  await page.clock.runFor(2600);
+  await progress.getByText('Comparing results', { exact: true }).waitFor();
+  await page.clock.runFor(2400);
   await checkTrialFilePair(
     trialResults,
     expected.assistantReference,
@@ -862,6 +878,45 @@ async function issue(page, { inputs, expected }) {
   await button(`Run ${expected.published}`).waitFor();
 }
 
+async function checkTrialRuleRow(results) {
+  const rules = results.locator('.checks .workflow-rules');
+  const title = rules.getByText('Workflow rules', { exact: true });
+  const show = rules.getByRole('button', { name: 'Show details' });
+  const next = results.locator('.checks > li').nth(1).locator('strong').first();
+  await show.waitFor();
+  assert.equal(await show.getAttribute('aria-expanded'), 'false');
+  assert.equal(await rules.getByText('Automatically applied').isVisible(), false);
+  assert.ok(
+    await rules.evaluate((node) => {
+      const style = getComputedStyle(node);
+      return (
+        style.borderWidth === '0px' &&
+        style.padding === '0px' &&
+        style.backgroundColor === 'rgba(0, 0, 0, 0)'
+      );
+    }),
+    'The rules row has no nested panel',
+  );
+  const [label, toggle, other] = await Promise.all([
+    title.boundingBox(),
+    show.boundingBox(),
+    next.boundingBox(),
+  ]);
+  assert.ok(label && toggle && other);
+  assert.ok(
+    Math.abs(label.x - other.x) < 1 && Math.abs(toggle.x - label.x) < 1,
+    'Result labels and details align',
+  );
+  assert.ok(toggle.y >= label.y + label.height - 1, 'Show details sits below Workflow rules');
+  await show.press('Enter');
+  const hide = rules.getByRole('button', { name: 'Hide details' });
+  assert.equal(await hide.getAttribute('aria-expanded'), 'true');
+  const finding = rules.getByText(/All expected fields are present/);
+  await finding.waitFor();
+  await hide.press('Space');
+  assert.equal(await finding.isVisible(), false);
+}
+
 async function checkTrialFilePair(results, output, reference, kind) {
   const pairs = results.getByRole('list', { name: 'Compared outputs and references' });
   const pair = pairs.getByRole('listitem').filter({
@@ -881,7 +936,7 @@ async function assistantBatch(page, { inputs, expected }) {
   const field = page.getByRole('textbox', { name: 'Message' });
   await field.fill(inputs.prompt);
   await field.press('Enter');
-  await page.clock.runFor(2100);
+  await page.clock.runFor(5000);
   const reply = page
     .getByRole('log', { name: 'Conversation' })
     .locator('.message-assistant')
@@ -899,7 +954,7 @@ async function assistantBatch(page, { inputs, expected }) {
   assert.equal(entries.size, expected.count);
   assert.ok(entries.has(expected.first) && entries.has(expected.word));
   await button('Set up trial').click();
-  await page.clock.runFor(2300);
+  await page.clock.runFor(5000);
   await button('Show unmatched only').click();
   await button('Use examples for unmatched outputs').click();
   assert.equal(await page.locator('.trial-pairs li').count(), 0);
@@ -988,15 +1043,17 @@ async function largeBatch(page, { inputs, expected }) {
   assert.equal(bundle.get(expected.first.name)?.toString(), expected.first.text);
   assert.equal(bundle.get(expected.last.name)?.toString(), expected.last.text);
   assert.equal((await downloadResult(page, expected.first.name)).toString(), expected.first.text);
-  const footer = page.locator('.app-footer');
-  const footerBefore = await footer.boundingBox();
+  const workspace = page.locator('.window-body');
+  const workspaceBefore = await workspace.boundingBox();
   const scrollDistance = await results.evaluate((element) => {
     element.scrollTop = element.scrollHeight;
     return element.scrollTop;
   });
   assert.ok(scrollDistance > 0, 'The output list scrolls within the app');
-  const footerAfter = await footer.boundingBox();
-  assert.ok(footerBefore && footerAfter && Math.abs(footerAfter.y - footerBefore.y) < 1);
+  const workspaceAfter = await workspace.boundingBox();
+  assert.ok(
+    workspaceBefore && workspaceAfter && Math.abs(workspaceAfter.y - workspaceBefore.y) < 1,
+  );
   const resultViewport = await results.boundingBox();
   const lastRow = await rows.last().boundingBox();
   assert.ok(resultViewport && lastRow && lastRow.y >= resultViewport.y);
@@ -1121,14 +1178,14 @@ async function overrideTrial(page, { inputs, expected }) {
   await button('Author').click();
   const nav = page.getByRole('navigation', { name: 'AI Inspect workspace' });
   await button('Set up trial').click();
-  await button('Cancel preparation').click();
+  await button('Stop').click();
   await checkProgress(page, 'Authoring');
-  await page.clock.runFor(2300);
+  await page.clock.runFor(5000);
   assert.equal(await page.getByRole('form', { name: 'Trial setup' }).count(), 0);
   await button('Set up trial').click();
   await nav.getByText('Workflows').click();
   await nav.locator('.spinner').waitFor();
-  await page.clock.runFor(2300);
+  await page.clock.runFor(5000);
   await nav.getByText('Authoring').click();
   await button('Set up trial').click();
   await heading('Trial setup');
@@ -1140,7 +1197,7 @@ async function overrideTrial(page, { inputs, expected }) {
   });
   await button('Use examples for unmatched outputs').click();
   await button('Generate and compare outputs').click();
-  await page.clock.runFor(2800);
+  await page.clock.runFor(5000);
   await button('Override and publish').click();
   await button('Publish anyway').click();
   await text(expected.published);
@@ -1153,14 +1210,27 @@ async function overrideTrial(page, { inputs, expected }) {
   await message.press('Enter');
   await nav.getByText('Workflows').click();
   await nav.locator('.spinner').waitFor();
-  await page.clock.runFor(2100);
+  await page.clock.runFor(5000);
   await nav.getByText('Authoring').click();
   await button('Set up trial').click();
-  await text('Preparing workflow and checks…');
+  await text('Building the workflow');
   await checkProgress(page, 'Trial setup');
-  await page.clock.runFor(2300);
-  assert.equal(await page.locator('.trial-required li').count(), 3);
-  await button('Refine checks in chat').click();
+  await page.clock.runFor(5000);
+  assert.equal(await button('Show details').getAttribute('aria-expanded'), 'false');
+  assert.equal(await button('Refine rules in chat').isVisible(), false);
+  const body = page.getByRole('checkbox', { name: 'Word body', exact: true });
+  assert.ok(await body.isChecked());
+  await button('Compare exact file bytes').click();
+  assert.ok(!(await body.isChecked()));
+  await button('Restore assistant suggestions').click();
+  assert.ok(await body.isChecked());
+  await button('About comparison').focus();
+  await page.getByRole('tooltip').waitFor();
+  await page.keyboard.press('Escape');
+  await page.getByRole('tooltip').waitFor({ state: 'hidden' });
+  await button('Show details').click();
+  await button('Hide details').waitFor();
+  await button('Refine rules in chat').click();
   assert.match(await message.inputValue(), /change the automatic checks/);
 }
 
@@ -1206,6 +1276,10 @@ try {
       await page.clock.pauseAt(clockStart + 100);
       await page.goto(pathToFileURL(artifact).href);
       await controls(page).button(fixture.scenario).click();
+      // Legacy fixtures exercise the alternate single-screen layout.
+      await controls(page).button('Run setup').click();
+      await controls(page).button('Single screen').click();
+      await controls(page).button('Run').click();
       await run(page, fixture);
       assert.deepEqual(network, [], 'No external HTTP requests');
       assert.deepEqual(errors, [], 'No browser errors');

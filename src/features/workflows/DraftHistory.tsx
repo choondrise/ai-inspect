@@ -1,3 +1,4 @@
+import { useLanguage } from '../../shared/language';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ChevronDown, ChevronRight, History, MoreHorizontal } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -19,6 +20,7 @@ function DraftDialog({
   onDelete,
   onClose,
 }: Actions & { draft: Draft; onClose: () => void }) {
+  const { t, message } = useLanguage();
   const label = useId();
   const [deleting, setDeleting] = useState(false);
   const {
@@ -31,12 +33,14 @@ function DraftDialog({
   });
   return (
     <AppDialog key={String(deleting)} className="draft-dialog" label={label} onClose={onClose}>
-      <h2 id={label}>{deleting ? 'Delete draft?' : 'Rename draft'}</h2>
+      <h2 id={label}>{deleting ? t('Delete draft?') : t('Rename draft')}</h2>
       {deleting ? (
         <>
-          <p>“{draftTitle(draft)}” and its trial will be removed. This cannot be undone.</p>
+          <p>
+            “{draftTitle(draft)}” {t('and its trial will be removed. This cannot be undone.')}
+          </p>
           <div>
-            <Button onClick={onClose}>Cancel</Button>
+            <Button onClick={onClose}>{t('Cancel')}</Button>
             <Button
               className="delete-draft"
               onClick={() => {
@@ -44,7 +48,7 @@ function DraftDialog({
                 onDelete(draft.id);
               }}
             >
-              Delete draft
+              {t('Delete draft')}
             </Button>
           </div>
         </>
@@ -58,7 +62,7 @@ function DraftDialog({
           }
         >
           <label>
-            Draft name
+            {t('Draft name')}
             <input
               {...register('title')}
               aria-invalid={Boolean(errors.title)}
@@ -67,16 +71,16 @@ function DraftDialog({
           </label>
           {errors.title && (
             <p role="alert" id={label + '-error'}>
-              {errors.title.message}
+              {message(errors.title.message)}
             </p>
           )}
           <div>
             <Button tone="quiet" className="delete-draft" onClick={() => setDeleting(true)}>
-              Delete draft
+              {t('Delete draft')}
             </Button>
-            <Button onClick={onClose}>Cancel</Button>
+            <Button onClick={onClose}>{t('Cancel')}</Button>
             <Button tone="primary" type="submit">
-              Save changes
+              {t('Save changes')}
             </Button>
           </div>
         </form>
@@ -99,6 +103,7 @@ export function DraftHistory({
   active: boolean;
   onSelect: (draft: Draft) => void;
 }) {
+  const { t } = useLanguage();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<number>();
   const id = useId();
@@ -109,8 +114,8 @@ export function DraftHistory({
       <button
         className="history-toggle"
         type="button"
-        aria-label="History"
-        title={collapsed ? 'History' : undefined}
+        aria-label={t('History')}
+        title={collapsed ? t('History') : undefined}
         aria-expanded={open && !collapsed}
         aria-controls={id}
         onClick={() => {
@@ -119,11 +124,14 @@ export function DraftHistory({
         }}
       >
         <History size={17} />
-        {!collapsed && <>History {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</>}
+        {!collapsed && (
+          <>
+            {t('History')} {open ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+          </>
+        )}
       </button>
       <div className="draft-list" hidden={collapsed || !open} id={id}>
-        <p className="nav-caption">Drafts</p>
-        {!entries.length && <p>No drafts yet</p>}
+        {!entries.length && <p>{t('No drafts yet')}</p>}
         {entries.map((item) => {
           const name = draftTitle(item);
           return (
@@ -138,8 +146,8 @@ export function DraftHistory({
               </button>
               <button
                 type="button"
-                title="Rename or delete draft"
-                aria-label={'Manage ' + name}
+                title={t('Rename or delete draft')}
+                aria-label={t('Manage') + ' ' + name}
                 onClick={() => setEditing(item.id)}
               >
                 <MoreHorizontal size={16} />

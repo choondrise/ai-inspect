@@ -1,6 +1,6 @@
 {
   "name": "ai-inspect",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,19 +13,23 @@
     "boundaries": "depcruise --config .dependency-cruiser.cjs src",
     "test": "node --import tsx --experimental-test-isolation=none --experimental-test-coverage --test-coverage-include=\"src/features/workflows/*\" --test-coverage-lines=70 --test tests/*.test.mjs",
     "fast": "npm run format:check && npm run typecheck && npm run lint && npm run boundaries && npm test",
-    "journeys": "node scripts/journeys.mjs",
+    "journeys": "node --import tsx scripts/journeys.mjs",
     "slow": "npm run build && npm run smoke && npm run journeys",
     "security:static": "eslint --config security.config.mjs src scripts tests --max-warnings 0 electron",
     "policy": "node scripts/policy.mjs",
     "desktop:build": "npm run typecheck && node scripts/build-desktop.mjs",
     "desktop": "npm run desktop:build && electron .",
+    "desktop:welcome": "npm run desktop:build && node scripts/welcome.mjs",
     "desktop:practice": "node scripts/smoke-practice.mjs",
     "desktop:smoke": "node scripts/smoke-desktop.mjs",
+    "msix:test": "node scripts/package-msix.mjs test",
+    "msix:store": "node scripts/package-msix.mjs store",
     "windows:test-build": "npm run desktop:build && node scripts/package-windows.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.2.2",
     "@tanstack/react-query": "5.108.7",
+    "fflate": "0.8.4",
     "lucide-react": "0.468.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
