@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pages } from './site.mjs';
+import { contactPreview, pages } from './site.mjs';
 
 const fixture = {
   AI_INSPECT_PUBLISHER_DISPLAY_NAME: 'Synthetic & Co',
@@ -48,4 +48,15 @@ test('incomplete or unsafe public details cannot generate a publishable site', (
     { AI_INSPECT_PRIVACY_URL: 'https://synthetic-website.hr/?token=do-not-log' },
   ])
     assert.throws(() => pages({ ...fixture, ...override }));
+});
+
+test('configured drafts keep the review warning and never use unapproved disclosures', () => {
+  for (const [, page] of contactPreview(fixture)) {
+    assert.match(page, /Synthetic &amp; Co/);
+    assert.match(page, /mailto:team@synthetic-website.hr/);
+    assert.match(page, /noindex,nofollow/);
+    assert.match(page, /class="draft"/);
+    assert.doesNotMatch(page, /approved English copy|Javne informacije|never-render-this/);
+  }
+  assert.throws(() => contactPreview({ ...fixture, AI_INSPECT_PUBLISHER_DISPLAY_NAME: '' }));
 });

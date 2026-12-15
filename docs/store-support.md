@@ -12,6 +12,8 @@ node release/check-pages.mjs
 
 Open `dist/site/index.html` to inspect the marked draft. The last command requires Playwright Chromium. It checks both languages, offline navigation, asset sizes, responsive layout, keyboard access and axe. The public pages use a dedicated static template because they must work without the application or JavaScript.
 
+For a local preview with the configured contact, put the first three variables below in an ignored `.env.store` file. Run `node --env-file=.env.store release/build.mjs --preview-contact` and then `node release/check-pages.mjs`. The output stays marked as a draft. The desktop preview can use the same file with `node --env-file=.env.store scripts/build-desktop.mjs`. Set the three matching public variables separately in the protected Store environment before release.
+
 For an approved build, set the following **public** values outside Git and run `node release/build.mjs --publish-ready` in a clean checkout. Use the same contact settings for the Store build. The generator inserts plain text only. Never supply secrets, private server information or client names.
 
 | Variable                          | Value                                                                  |

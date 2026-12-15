@@ -48,7 +48,7 @@ const file = (text, privacy) =>
       ? 'privatnost.html'
       : 'hr.html';
 
-function page(text, privacy, info) {
+function page(text, privacy, info, draft) {
   const other = text === english ? croatian : english;
   const title = privacy ? text.privacy : text.support;
   const description = privacy ? text.privacyIntro : text.supportIntro;
@@ -65,7 +65,7 @@ function page(text, privacy, info) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-  ${info ? '' : '<meta name="robots" content="noindex,nofollow">'}
+  ${!draft ? '' : '<meta name="robots" content="noindex,nofollow">'}
   <title>${title} | AI Inspect</title>
   <meta name="description" content="${escape(description)}">
   <link rel="icon" href="logo.png">
@@ -86,7 +86,7 @@ function page(text, privacy, info) {
   </header>
   <main id="content" tabindex="-1">
     <div class="wrap">
-      ${info ? '' : `<p class="draft">${text.draft}</p>`}
+      ${!draft ? '' : `<p class="draft">${text.draft}</p>`}
       <h1>${title}</h1>
       <p class="intro">${description}</p>
       <div class="layout">
@@ -116,7 +116,18 @@ function page(text, privacy, info) {
 
 export function pages(publicEnvironment) {
   const info = publicEnvironment && publicInfo(publicEnvironment);
+  return render(info, !publicEnvironment);
+}
+
+// Review the configured mailbox without implying that disclosures are approved.
+export function contactPreview(env) {
+  const { email } = supportConfig(env, true);
+  const publisher = details.shape.publisher.parse(env.AI_INSPECT_PUBLISHER_DISPLAY_NAME);
+  return render({ email, publisher }, true);
+}
+
+function render(info, draft) {
   return [english, croatian].flatMap((text) =>
-    [false, true].map((privacy) => [file(text, privacy), page(text, privacy, info)]),
+    [false, true].map((privacy) => [file(text, privacy), page(text, privacy, info, draft)]),
   );
 }

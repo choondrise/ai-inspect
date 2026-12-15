@@ -2,6 +2,14 @@
 
 Use the approved name in both languages. These are drafts for a public listing. Verify server availability, separate costs, access instructions and the support contacts before submission. Leave the first release's What's new field empty. Enter website addresses in their designated fields. See [Microsoft's listing guidance](https://learn.microsoft.com/windows/apps/publish/publish-your-app/msix/add-and-edit-store-listing-info).
 
+## Partner Center fields
+
+- Publisher display name is **Code Inspect**. Match the verified Partner Center identity before packaging.
+- Choose **Free** for the public download. Server access and AI subscriptions are separate.
+- Planned support URL is `https://www.codeinspect.hr/ai-inspect/`.
+- Planned privacy URL is `https://www.codeinspect.hr/ai-inspect/privacy.html`.
+- Verify both pages are live before submission. Use the monitored mailbox from `AI_INSPECT_SUPPORT_EMAIL`.
+
 ## English
 
 ### Short description
@@ -10,7 +18,7 @@ Run document workflows on your organisation’s AI Inspect server. Create new on
 
 ### Description
 
-AI Inspect requires access to a dedicated AI Inspect server. Before installing, ask your administrator for a connection file. Internet access is required. Server services and AI subscriptions may cost extra.
+AI Inspect is free to download. You need access to a dedicated AI Inspect server. Before installing, ask your administrator for a connection file. Internet access is required. Server services and AI subscriptions may cost extra.
 
 Turn recurring document work into a repeatable process. For example, choose an Excel workbook and a previous Word report, confirm the date and run your organisation’s reporting workflow. Save the result where you choose and check it before sharing.
 
@@ -32,7 +40,7 @@ Pokrećite postupke obrade dokumenata na poslužitelju AI Inspect svoje organiza
 
 ### Opis
 
-Za uporabu aplikacije AI Inspect potreban je pristup namjenskom poslužitelju AI Inspect. Prije instalacije zatražite datoteku za povezivanje od administratora. Potrebna je internetska veza. Usluge poslužitelja i pretplate za umjetnu inteligenciju mogu se dodatno naplaćivati.
+Aplikaciju AI Inspect možete besplatno preuzeti. Za uporabu je potreban pristup namjenskom poslužitelju AI Inspect. Prije instalacije zatražite datoteku za povezivanje od administratora. Potrebna je internetska veza. Usluge poslužitelja i pretplate za umjetnu inteligenciju mogu se dodatno naplaćivati.
 
 Pojednostavnite poslove s dokumentima koje često ponavljate. Primjerice, odaberite radnu knjigu programa Excel i prethodni izvještaj u Wordu, potvrdite datum i pokrenite postupak izrade izvještaja svoje organizacije. Spremite rezultat na željeno mjesto i provjerite ga prije dijeljenja.
 

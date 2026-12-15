@@ -1,6 +1,6 @@
 # Publishing AI Inspect to the Microsoft Store
 
-Use this checklist for the first Windows 11 x64 pilot. The proposed release is an **MSIX app with a public, discoverable listing**. Confirm pricing before submission. The client needs a dedicated AI Inspect server even after installing through the Store. [Short connection codes](pilot.md) are future work. Plan for the current connection file during certification.
+Use this checklist for the first Windows 11 x64 pilot. The proposed release is an **MSIX app with a public, discoverable listing**. Code Inspect will offer the download for free. The client needs a dedicated AI Inspect server even after installing through the Store. [Short connection codes](pilot.md) are future work. Plan for the current connection file during certification.
 
 **Current status.** Publisher verification is underway. Identity, installation acceptance, reviewer access, approved disclosures and submission remain outstanding.
 
@@ -57,7 +57,7 @@ See the [listing and certification notes](store-listing.md) and [support site an
 
 Open the reserved app and [start a new submission](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/create-app-submission).
 
-1. **Pricing and availability.** Choose [Croatia](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/market-selection) and other intended Store markets. Confirm the client’s Store region. Select [Free](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability) if approved. Disclose any separate server or subscription costs.
+1. **Pricing and availability.** Choose [Croatia](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/market-selection) and other intended Store markets. Confirm the client’s Store region. Select [Free](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/price-and-availability). Disclose any separate server or subscription costs.
 2. **Visibility.** Select **Public audience** and the discoverable listing. Explain the required separate server before download, keep connection credentials private and provide a way to ask for access. Microsoft prevents switching to a private audience after public submission. Review [visibility choices](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options) before submitting.
 3. **Properties and age ratings.** Select the appropriate productivity category, supply support and privacy URLs, declare requirements and complete the [age-rating questionnaire](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/age-ratings) based on actual functionality.
 4. **Packages.** Upload the MSIX, review identity, version and supported-device checks and resolve every validation error. Give the requested justification for restricted capabilities.

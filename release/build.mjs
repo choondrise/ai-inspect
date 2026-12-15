@@ -1,15 +1,18 @@
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
-import { pages } from './site.mjs';
+import { contactPreview, pages } from './site.mjs';
 
 const args = process.argv.slice(2);
-if (args.length > 1 || (args.length && args[0] !== '--publish-ready'))
-  throw new Error('Usage: node release/build.mjs [--publish-ready]');
+if (args.length > 1 || (args.length && !['--preview-contact', '--publish-ready'].includes(args[0])))
+  throw new Error('Usage: node release/build.mjs [--preview-contact | --publish-ready]');
 
-const approved = args.length === 1;
+const approved = args[0] === '--publish-ready';
 const output = approved ? 'dist/public-site' : 'dist/site';
-const files = pages(approved ? process.env : undefined);
+const files =
+  args[0] === '--preview-contact'
+    ? contactPreview(process.env)
+    : pages(approved ? process.env : undefined);
 files.push(['site.css', await readFile('release/site.css')]);
 
 // Reuse the approved square mark at a small size for the header and favicon.
