@@ -159,7 +159,7 @@ export const rules: { id: string; title: string; rule: string; screen: Screen }[
   {
     id: 'BR-02',
     title: 'Confirm the inputs',
-    rule: 'Choose the workbook and template manually, or confirm the most recently modified matching files from a saved local folder. Each suggestion can be replaced. The workflow remembers the input method and folder when you return to setup.',
+    rule: 'Choose files manually or assign a folder to each input. A shared folder works for different file types. Check the newest matching files and replace any suggestion before running.',
     screen: 'setup',
   },
   {
@@ -171,7 +171,7 @@ export const rules: { id: string; title: string; rule: string; screen: Screen }[
   {
     id: 'BR-04',
     title: 'Review Word output',
-    rule: 'Produce one Word file with updated Excel data. Show the generated file for download. Review the saved file in Word and update any template images manually before use.',
+    rule: 'Produce one Word file with updated Excel data. The desktop save dialog remembers the last successful destination for each workflow, including Save all. Review the saved file in Word and update any template images manually before use.',
     screen: 'result',
   },
   {

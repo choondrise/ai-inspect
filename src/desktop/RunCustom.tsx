@@ -17,6 +17,7 @@ import type { FileChoice } from './contract';
 const selected = z.object({ name: z.string(), id: z.uuid(), modified: z.number() });
 export function RunCustom({
   card,
+  folders,
   mode,
   onMode,
   task,
@@ -30,6 +31,7 @@ export function RunCustom({
   supported: boolean;
   onFix: (failed: string, files: FileChoice[]) => void;
   card: SavedCard;
+  folders: string[];
   task: Task;
   back: () => void;
   restored: () => void;
@@ -39,20 +41,21 @@ export function RunCustom({
   const [confirm, ask] = useState(false);
   const title = useId();
   const [result, setResult] = useState<Execution>();
-  const [folder, setFolder] = useState('');
+
   const uniqueTypes =
     new Set(card.inputs.map((input) => input.name.split('.').at(-1)?.toLowerCase())).size ===
     card.inputs.length;
-  function suggest(choose: boolean) {
+  function suggest(choose: boolean, slot?: number) {
     task.run(
-      { kind: 'suggest', id: card.id, definitionHash: card.definitionHash, choose },
+      { kind: 'suggest', id: card.id, definitionHash: card.definitionHash, choose, slot },
       (r) => {
-        if (r.picked && r.folder) {
-          setFolder(r.folder);
+        if (r.picked && slot !== undefined && r.picked[0])
+          setValue(`files.${slot}`, r.picked[0], { shouldValidate: true });
+        else if (r.picked) {
           setValue('files', r.picked, { shouldValidate: true });
         }
       },
-      () => setValue('files', []),
+      () => (slot === undefined ? setValue('files', []) : unregister(`files.${slot}`)),
     );
   }
   const slots = [
@@ -139,7 +142,7 @@ export function RunCustom({
       busy={task.pending}
       back={back}
       slots={fields}
-      method={uniqueTypes ? { mode, onChange: change } : undefined}
+      method={{ mode, onChange: change }}
       onSubmit={() => void handleSubmit(run, () => setStep(1))()}
       onReturn={() => {
         task.reset();
@@ -188,19 +191,23 @@ export function RunCustom({
         </>
       }
     >
-      {!uniqueTypes ? (
-        <p className="hint">
-          {t('Some inputs share a file type. Choose each file to confirm its role.')}
-        </p>
-      ) : (
-        mode === 'folder' && (
-          <FolderActions folder={folder} find={() => suggest(false)} choose={() => suggest(true)} />
-        )
+      {mode === 'folder' && (
+        <FolderActions
+          folders={folders}
+          shared={uniqueTypes}
+          find={() => suggest(false)}
+          choose={() => suggest(true)}
+        />
       )}
       <div className="file-list">
         {fields.map(({ name, label, file, invalid }, i) => (
           <RunFile
             key={label}
+            folder={
+              mode === 'folder'
+                ? { name: folders[i] ?? '', choose: () => suggest(true, i) }
+                : undefined
+            }
             label={label}
             file={file}
             expected={name}

@@ -1,3 +1,4 @@
+import { InputHeading, type FolderChoice } from '../features/workflows/InputHeading';
 import { ArrowLeft, ChevronDown, FolderOpen, LoaderCircle, X } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
 import { FileTypeIcon } from '../features/workflows/FileTypeIcon';
@@ -112,11 +113,13 @@ export function GuidedRun({
 }
 
 export function FolderActions({
-  folder,
+  folders,
+  shared,
   find,
   choose,
 }: {
-  folder: string;
+  folders: string[];
+  shared: boolean;
   find: () => void;
   choose: () => void;
 }) {
@@ -124,9 +127,19 @@ export function FolderActions({
   return (
     <div className="folder-choice">
       <FolderOpen size={19} />
-      <Button onClick={find}>{t('Find latest files')}</Button>
-      <Button onClick={choose}>{t('Choose folder')}</Button>
-      {folder && <span>{folder}</span>}
+      <Button
+        disabled={
+          (!shared || folders.some(Boolean)) && (!folders.length || folders.some((name) => !name))
+        }
+        onClick={find}
+      >
+        {t('Find latest files')}
+      </Button>
+      {shared ? (
+        <Button onClick={choose}>{t('Choose folder')}</Button>
+      ) : (
+        <span>{t('Use separate folders for inputs of the same type.')}</span>
+      )}
     </div>
   );
 }
@@ -138,6 +151,7 @@ export function RunFile({
   pick,
   error,
   remove,
+  folder,
 }: {
   file: FileChoice | undefined;
   label: string;
@@ -145,15 +159,13 @@ export function RunFile({
   pick: () => void;
   error: string | undefined;
   remove?: () => void;
+  folder?: FolderChoice | undefined;
 }) {
   const { t, locale } = useLanguage();
   const id = useId();
   return (
     <div className="file-field">
-      <span className="field-name">
-        <FileTypeIcon filename={file?.name ?? expected} />
-        {label}
-      </span>
+      <InputHeading label={label} filename={file?.name ?? expected} folder={folder} />
       <div className="run-picker">
         <Button
           aria-label={label}

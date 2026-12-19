@@ -20,7 +20,7 @@ The review now uses two-dimensional window presets. Fit preserves each window’
 
 After an unsuccessful attempt to continue, required controls show a red border and an error message. Each border clears as soon as its value is valid. This covers workflow files, saved folders, dates, chat messages, trial inputs and each unmatched output reference.
 
-Run setup remembers the input method and saved folder per workflow during the current preview session. Run workflow submits the displayed inputs, and a ready result can be saved directly. The golden suite checks those return trips and actions. Input and output files use vertical lists, and the suite verifies that a validation message under one input does not resize its neighbor.
+Run setup remembers the input method and individual input folders per workflow during the current preview session. Run workflow submits the displayed inputs, and a ready result can be saved directly. The golden suite checks those return trips and actions. Input and output files use vertical lists, and the suite verifies that a validation message under one input does not resize its neighbor.
 
 The setup action bar stays at the bottom of the window while the fields scroll. Two synthetic review-pack workflows cover one input with multiple outputs and multiple inputs with multiple outputs. Each output has its own Save action. Save all downloads a ZIP when there are multiple outputs. Golden checks compare ZIP entries with individual downloads and verify all 48 entries in the batch archive. The existing weekly inspection workflow produces one Word file. The results screen lists the generated files for download and leaves document inspection to the external tools. The golden suite checks that the result has no inline preview.
 

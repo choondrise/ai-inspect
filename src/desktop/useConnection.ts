@@ -36,6 +36,13 @@ export function useConnection(onInstalled: (first: boolean) => void) {
   }
   function observe(reply: Reply) {
     if (reply.account?.state === 'signedOut') setAccess('signedOut');
+    if (reply.folders)
+      client.setQueryData<Reply>(
+        ['catalog'],
+        (current) =>
+          current ? { ...current, folders: { ...current.folders, ...reply.folders } } : current,
+        { updatedAt: catalog.dataUpdatedAt },
+      );
     const connection = reply.connection;
     if (connection && reply.error)
       client.setQueryData<Reply>(['catalog'], (current) =>

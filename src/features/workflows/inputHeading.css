@@ -1,0 +1,26 @@
+.input-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-width: 0;
+}
+.input-heading .field-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.input-heading .button {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--compact);
+  padding-block: var(--s1);
+}
+.input-heading .button span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.input-heading svg {
+  flex: none;
+}

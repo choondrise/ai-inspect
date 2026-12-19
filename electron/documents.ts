@@ -1,9 +1,10 @@
 import { exampleMatches } from '../src/features/workflows/exampleMatches';
 import { dialogText } from './dialogLanguage';
-import { app, dialog, type BrowserWindow } from 'electron';
+import type { OutputFolders } from './folders';
+import { dialog, type BrowserWindow } from 'electron';
 import { randomUUID } from 'node:crypto';
 import { lstat } from 'node:fs/promises';
-import { basename, extname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import { zipSync } from 'fflate';
 import { suggestFiles, display, saveVerified, type LocalFile } from './files';
 import { digest, Problem } from './network';
@@ -16,6 +17,7 @@ export class Documents {
   constructor(
     private win: BrowserWindow,
     private jobs: Reports,
+    private outputs: OutputFolders,
   ) {}
   async suggest(folder: string, slots: { name: string }[]) {
     const files = await suggestFiles(folder, slots);
@@ -113,7 +115,7 @@ export class Documents {
       return references;
     });
   }
-  async download(job: Result, index?: number, archive = false): Promise<Reply> {
+  async download(job: Result, index?: number, archive = false, workflow?: string): Promise<Reply> {
     if (!job.outputs.length) throw new Problem('No files available.');
     if (index !== undefined || archive) {
       const item = index === undefined ? undefined : job.outputs[index];
@@ -121,17 +123,22 @@ export class Documents {
       const name = archive ? 'Examples.zip' : item!.name;
       const { filePath } = await dialog.showSaveDialog(this.win, {
         title: dialogText(this.win, 'Save as'),
-        defaultPath: join(app.getPath('documents'), name),
+        defaultPath: join(await this.outputs.start(workflow), name),
         filters: [{ name: dialogText(this.win, 'Result'), extensions: [extname(name).slice(1)] }],
       });
       if (!filePath) return {};
       if (archive) await this.archive(job, filePath);
       else await this.jobs.download(job, index!, filePath);
-      return { saved: true, notice: 'Document saved.' };
+      const remembered = await this.outputs.remember(workflow, dirname(filePath));
+      return {
+        saved: true,
+        notice: remembered ? 'Document saved.' : 'Saved, but the folder could not be remembered.',
+      };
     }
     const folder = (
       await dialog.showOpenDialog(this.win, {
         title: dialogText(this.win, 'Choose folder'),
+        defaultPath: await this.outputs.start(workflow),
         properties: ['openDirectory'],
       })
     ).filePaths[0];
@@ -147,6 +154,8 @@ export class Documents {
         if (error instanceof Problem) break;
       }
     }
+    if (saved.length === job.outputs.length && !(await this.outputs.remember(workflow, folder)))
+      return { saved: true, notice: 'Saved, but the folder could not be remembered.' };
     return {
       saved: saved.length === job.outputs.length,
       notice:

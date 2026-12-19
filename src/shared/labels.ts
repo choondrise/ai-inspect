@@ -94,6 +94,12 @@ export const LABELS = {
   'Choose files': 'Odaberi datoteke',
   'Use saved folder': 'Koristi spremljenu mapu',
   'Find latest files': 'Pronađi najnovije datoteke',
+  'Use separate folders for inputs of the same type.':
+    'Za ulaze iste vrste odaberite zasebne mape.',
+  'Choose a folder for each input first.': 'Najprije odaberite mapu za svaki ulaz.',
+  'Use different folders for inputs of the same type, or choose files manually.':
+    'Za ulaze iste vrste odaberite zasebne mape ili ručno odaberite datoteke.',
+  'Saved, but the folder could not be remembered.': 'Spremljeno, ali mapu nije moguće zapamtiti.',
   'Choose folder': 'Odaberi mapu',
   'We suggest the most recently modified workbook and Word template. You can replace either file.':
     'Predlažemo zadnju izmijenjenu radnu knjigu i predložak programa Word. Obje datoteke možete zamijeniti.',

@@ -24,7 +24,12 @@ export const commands = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('workflow'), operation }),
   z.strictObject({ action: z.literal('configure') }),
   z.strictObject({ action: z.literal('file'), role }),
-  z.strictObject({ action: z.literal('folder'), project, choose: z.boolean() }),
+  z.strictObject({
+    action: z.literal('folder'),
+    project,
+    choose: z.boolean(),
+    slot: z.int().min(0).max(1).optional(),
+  }),
   z.strictObject({ action: z.literal('run'), project, ...runForm.shape }),
   z.strictObject({ action: z.literal('stop') }),
   z.strictObject({ action: z.literal('status') }),
@@ -89,8 +94,8 @@ export type Reply = {
   catalog?: Card[];
   busy?: boolean;
   files?: Selections;
-  folder?: string;
-  folders?: Partial<Record<Project, string>>;
+  folders?: Record<string, string[]>;
+  folderSlot?: number | undefined;
   status?: Status;
   output?: string;
   saved?: boolean;

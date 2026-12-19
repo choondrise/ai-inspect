@@ -1,7 +1,7 @@
 import { _electron as electron } from 'playwright';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, readFile, readdir } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { mkdtemp, rm, readFile, readdir, mkdir, copyFile } from 'node:fs/promises';
+import { join, resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 assert.ok(process.argv[2], 'Pass the extracted practice folder as an argument.');
 const kit = resolve(process.argv[2]);
@@ -114,6 +114,14 @@ try {
       },
       { folder, dest, excel: join(folder, workbook), word: join(folder, 'Prior report.docx') },
     );
+    if (project === 'WE-KR')
+      await app.evaluate(({ dialog }) => {
+        const save = dialog.showSaveDialog;
+        dialog.showSaveDialog = async (w, opt) => {
+          globalThis.suggestedPath = opt.defaultPath;
+          return save(w, opt);
+        };
+      });
     await click('Run Practice - ' + project);
     assert.equal(await button('Run workflow').count(), 0);
     await click('Review run details');
@@ -176,6 +184,16 @@ try {
       assert.equal(await button('Word template').getAttribute('aria-description'), null);
       await click('Find latest files');
       await button('Word template').filter({ hasText: 'Prior report.docx' }).waitFor();
+      const separate = join(root, 'Weekly tables');
+      await mkdir(separate);
+      await copyFile(join(folder, workbook), join(separate, workbook));
+      await app.evaluate(({ dialog }, dir) => {
+        dialog.showOpenDialog = async () => ({ filePaths: [dir], canceled: false });
+      }, separate);
+      await click('Choose folder · Excel workbook');
+      await button('Choose folder · Excel workbook').filter({ hasText: 'Weekly tables' }).waitFor();
+      await shot('split-inputs');
+      await button('Word template').filter({ hasText: 'Prior report.docx' }).waitFor();
       await click('Review run details');
       assert.equal(await page.getByLabel('Report date').inputValue(), '2026-11-27');
     }
@@ -184,6 +202,8 @@ try {
     await shot('result');
     await click('Save');
     await page.getByText('Document saved.').waitFor();
+    if (project === 'WE-KR')
+      assert.notEqual(dirname(await app.evaluate(() => globalThis.suggestedPath)), root);
     const example = (await readdir(join(kit, 'Practice'))).find(
       (n) => n.includes('_' + project + '_') && n.endsWith('.docx'),
     );
@@ -198,7 +218,8 @@ try {
   await launch();
   await click('Run Practice - PIREKO');
   await click('Use saved folder');
-  await page.getByText('PIREKO', { exact: true }).waitFor();
+  await button('Choose folder · Excel workbook').filter({ hasText: 'Weekly tables' }).waitFor();
+  await button('Choose folder · Word template').filter({ hasText: 'PIREKO' }).waitFor();
   await click('Find latest files');
   await button('Word template').filter({ hasText: 'Prior report.docx' }).waitFor();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(720, 500));
@@ -208,7 +229,20 @@ try {
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     true,
   );
+  await click('Review run details');
+  await page.getByLabel('Report date').fill('2026-11-27');
+  await click('Run workflow');
+  await page.getByText('Files ready').waitFor();
+  await app.evaluate(({ dialog }) => {
+    dialog.showSaveDialog = async (_w, opt) => {
+      globalThis.suggestedPath = opt.defaultPath;
+      return { canceled: true };
+    };
+  });
+  await click('Save');
+  await page.getByRole('button', { name: 'Save', exact: true }).waitFor();
   await click('Back to workflows');
+  assert.equal(dirname(await app.evaluate(() => globalThis.suggestedPath)), root);
   await page.getByText('Server connected').waitFor();
   await shot('small-catalog');
   console.log('Reopened with saved folder. Compact layout verified.');

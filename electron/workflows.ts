@@ -30,6 +30,7 @@ type Turn = {
   repair?: boolean;
 };
 export class Workflows {
+  private outputOwners = new Map<string, string>();
   private docs: Documents;
   private failures = new Map<string, string[]>();
   private results = new Map<string, Result>();
@@ -39,8 +40,9 @@ export class Workflows {
   constructor(
     win: BrowserWindow,
     private jobs: Reports,
+    outputs: import('./folders').OutputFolders,
   ) {
-    this.docs = new Documents(win, jobs);
+    this.docs = new Documents(win, jobs, outputs);
   }
   private result(id: string) {
     const result = this.results.get(id);
@@ -135,12 +137,15 @@ export class Workflows {
     });
     return { execution, status: job.status };
   }
-  async suggest(id: string, hash: string, path: string) {
+  async inputSlots(id: string, hash: string) {
     const card = (await this.jobs.api.catalog()).custom.find(
       (c) => c.id === id && c.definitionHash === hash,
     );
     if (!card) throw new Problem('Workflow changed. Refresh workflows.');
-    return this.docs.suggest(path, card.inputs);
+    return card.inputs;
+  }
+  async suggest(path: string, slots: { name: string }[]) {
+    return this.docs.suggest(path, slots);
   }
   async handle(op: Exclude<Operation, { kind: 'suggest' }>): Promise<Reply> {
     const api = this.jobs.api;
@@ -171,7 +176,12 @@ export class Workflows {
       case 'pick':
         return this.docs.pick(op.multiple);
       case 'download':
-        return this.docs.download(this.result(op.id), op.index, op.archive);
+        return this.docs.download(
+          this.result(op.id),
+          op.index,
+          op.archive,
+          this.outputOwners.get(op.id),
+        );
       case 'edit':
         await api.call('/v1/workflows/' + op.id + '/metadata', { body: op.details, method: 'PUT' });
         return { notice: 'Changes saved.' };
@@ -193,6 +203,7 @@ export class Workflows {
             inputs: this.docs.inputs(op.files, card.inputs),
           });
           if ('question' in job) throw new Problem('Unexpected clarification.');
+          this.outputOwners.set(job.id, card.id);
           return { execution: this.finish(job) };
         } catch (error) {
           if (!(error instanceof FailedRun)) throw error;

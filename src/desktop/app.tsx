@@ -18,7 +18,7 @@ import { QueryClient, QueryClientProvider, useIsMutating } from '@tanstack/react
 import { StrictMode, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Report } from './Report';
-import type { Card, Reply } from './contract';
+import type { Card } from './contract';
 import '../app/styles.css';
 import './desktop.css';
 
@@ -177,6 +177,7 @@ function DesktopApp() {
             />
           ) : custom ? (
             <RunCustom
+              folders={catalog.data?.folders?.[custom.id] ?? []}
               mode={methods[custom.id] ?? 'files'}
               onMode={(mode) => remember({ ...methods, [custom.id]: mode })}
               restored={() => {
@@ -199,17 +200,7 @@ function DesktopApp() {
             <Report
               card={active}
               observe={catalog.observe}
-              onFolder={(name) =>
-                client.setQueryData<Reply>(
-                  ['catalog'],
-                  (current) =>
-                    current
-                      ? { ...current, folders: { ...current.folders, [active.project]: name } }
-                      : current,
-                  { updatedAt: catalog.checked },
-                )
-              }
-              savedFolder={catalog.data?.folders?.[active.project] ?? ''}
+              folders={catalog.data?.folders?.[active.project] ?? []}
               mode={methods[active.project] ?? 'files'}
               onMode={(mode) => remember({ ...methods, [active.project]: mode })}
               back={back}

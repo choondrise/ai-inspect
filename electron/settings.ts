@@ -7,6 +7,16 @@ import { details } from '../src/desktop/workflow';
 const privateSettings = z.strictObject({
   connection: credentials,
   display: z.strictObject({ PIREKO: details.optional(), WE_KR: details.optional() }).optional(),
+  inputFolders: z
+    .record(
+      z.union([z.uuid(), z.enum(['PIREKO', 'WE_KR'])]),
+      z.strictObject({
+        hash: z.hash('sha256').optional(),
+        paths: z.array(z.string()).max(128),
+      }),
+    )
+    .optional(),
+  outputFolders: z.record(z.union([z.uuid(), z.enum(['PIREKO', 'WE_KR'])]), z.string()).optional(),
   customFolders: z.record(z.uuid(), z.string()).optional(),
   folders: z.strictObject({ PIREKO: z.string().optional(), WE_KR: z.string().optional() }),
 });

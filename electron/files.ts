@@ -44,15 +44,16 @@ export class Choices {
     if (!file || file.id !== id) throw new Problem('Select both files again.');
     return file;
   }
-  async latest(folder: string) {
-    this.clear();
+  async latest(folder: string, only?: Role) {
+    if (only) this.files.delete(only);
+    else this.clear();
     const current = new Map<Role, Selected>();
     const ties = new Set<Role>();
     for await (const entry of await opendir(folder)) {
       if (!entry.isFile() || entry.name.startsWith('~$')) continue;
       const suffix = extname(entry.name).toLowerCase();
       const role = suffix === '.xlsx' ? 'workbook' : suffix === '.docx' ? 'previous' : null;
-      if (!role) continue;
+      if (!role || (only && only !== role)) continue;
       const file = await inspectFile(join(folder, entry.name), role);
       const prior = current.get(role);
       if (!prior || prior.modified < file.modified) {
@@ -62,6 +63,8 @@ export class Choices {
     }
     if (ties.size)
       throw new Problem('Files share the newest modification time. Choose files manually.');
+    if (only && !current.has(only))
+      throw new Problem('No matching ' + extension[only] + ' file. Choose files manually.');
     const files: Selections = {};
     for (const file of current.values()) Object.assign(files, this.set(file));
     return files;

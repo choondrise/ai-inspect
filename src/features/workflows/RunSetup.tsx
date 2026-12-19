@@ -7,7 +7,10 @@ import { z } from 'zod';
 import { useLanguage } from '../../shared/language';
 import { demoName } from './demoLabels';
 import { RunActions, RunFields, type InputMode, type SetupStep } from './RunFields';
-import { FileTypeIcon } from './FileTypeIcon';
+import { InputHeading } from './InputHeading';
+import { AppDialog } from './AppDialog';
+import { Button } from '../../shared/ui';
+import { useId } from 'react';
 import {
   emptySetup,
   demoInputs,
@@ -18,7 +21,11 @@ import {
   type Workflow,
 } from './model';
 
-export type InputPreference = { mode: InputMode; folder: string };
+export type InputPreference = {
+  mode: InputMode;
+  folder: string;
+  overrides?: Record<string, string>;
+};
 
 export function RunSetup({
   workflow,
@@ -39,18 +46,49 @@ export function RunSetup({
   onInputPreferenceChange: (preference: InputPreference) => void;
   onRun: (setup: Setup) => void;
 }) {
-  const { mode, folder } = inputPreference;
+  const { mode } = inputPreference;
   const { t, locale } = useLanguage();
   const hr = locale === 'hr';
   const [currentStep, setStep] = useState<SetupStep>(1);
   const step = guided ? (previewStep ?? currentStep) : undefined;
   const setupFields = useRef<HTMLDivElement>(null);
   const roles = workflow.inputRoles;
+  const [choosing, setChoosing] = useState<(typeof roles)[number]>();
+  const dialogTitle = useId();
+  const extension = (role: (typeof roles)[number]) =>
+    demoInputs[role].options[0]?.name.split('.').at(-1);
+  const shared = new Set(roles.map(extension)).size === roles.length;
+  const folder = shared ? inputPreference.folder : '';
+  const overrides = inputPreference.overrides ?? {};
+  const sampleFolders = [
+    'Weekly inspection',
+    'Project archive',
+    ...(!shared ? ['A', 'B', 'C', 'D'].map((area) => 'Area ' + area) : []),
+  ];
+
+  function folderName(name: string) {
+    if (!hr) return name;
+    if (name.startsWith('Area ')) return name.replace('Area ', 'Područje ');
+    return name === 'Weekly inspection'
+      ? 'Tjedni pregled'
+      : name === 'Project archive'
+        ? 'Arhiva projekta'
+        : name;
+  }
+  function selectInput(name: string) {
+    if (!choosing) return;
+    const updated = { ...overrides, [choosing]: name };
+    onInputPreferenceChange({ ...inputPreference, overrides: updated });
+    setValue('folder', folder || (roles.every((role) => updated[role]) ? 'individual' : ''));
+    setValue(`files.${choosing}`, demoInputs[choosing].options[0]?.name ?? '');
+    if (isSubmitted) void trigger(['folder', 'files']);
+    setChoosing(undefined);
+  }
   const choosingFiles = step === 1;
   const schema = setupSchema.extend({
     date: choosingFiles ? z.string() : setupSchema.shape.date,
     folder:
-      mode === 'folder'
+      mode === 'folder' && shared
         ? z.string().min(1, hr ? 'Odaberite spremljenu mapu.' : 'Choose a saved folder.')
         : z.string(),
     files: setupSchema.shape.files.superRefine((files, context) => {
@@ -79,7 +117,7 @@ export function RunSetup({
     resolver: zodResolver(schema),
     defaultValues: {
       ...(previousSetup ?? (scenario === 'empty' ? emptySetup : exampleSetup)),
-      folder,
+      folder: folder || (roles.every((role) => overrides[role]) ? 'individual' : ''),
     },
   });
 
@@ -119,7 +157,7 @@ export function RunSetup({
           mode,
           onChange(value) {
             if (value === 'files') clearErrors('folder');
-            onInputPreferenceChange({ mode: value, folder });
+            onInputPreferenceChange({ ...inputPreference, mode: value });
           },
         }}
         invalid={Object.keys(errors).length > 0}
@@ -142,39 +180,98 @@ export function RunSetup({
         }
       >
         {mode === 'folder' && (
-          <label className="folder-choice">
+          <div className="folder-choice">
             <FolderOpen size={19} />
-            <span>{hr ? 'Spremljena mapa' : 'Saved folder'}</span>
-            <select
-              aria-label={hr ? 'Spremljena mapa' : 'Saved folder'}
-              value={folder}
-              aria-invalid={Boolean(errors.folder)}
-              onChange={(event) => selectFolder(event.target.value)}
-            >
-              <option value="">{hr ? 'Odaberite oglednu mapu' : 'Select a sample folder'}</option>
-              <option value="Weekly inspection">
-                {hr ? 'Dokumenti / Tjedni pregled' : 'Documents / Weekly inspection'}
-              </option>
-              <option value="Project archive">
-                {hr ? 'Dokumenti / Arhiva projekta' : 'Documents / Project archive'}
-              </option>
-            </select>
+            {shared ? (
+              <>
+                <span>{hr ? 'Spremljena mapa' : 'Saved folder'}</span>
+                <select
+                  aria-label={hr ? 'Spremljena mapa' : 'Saved folder'}
+                  value={folder}
+                  aria-invalid={Boolean(errors.folder)}
+                  onChange={(event) => selectFolder(event.target.value)}
+                >
+                  <option value="">
+                    {hr ? 'Odaberite oglednu mapu' : 'Select a sample folder'}
+                  </option>
+                  <option value="Weekly inspection">
+                    {hr ? 'Dokumenti / Tjedni pregled' : 'Documents / Weekly inspection'}
+                  </option>
+                  <option value="Project archive">
+                    {hr ? 'Dokumenti / Arhiva projekta' : 'Documents / Project archive'}
+                  </option>
+                </select>
+              </>
+            ) : (
+              <span>{t('Use separate folders for inputs of the same type.')}</span>
+            )}
             {errors.folder && <span className="field-error">{errors.folder.message}</span>}
-          </label>
+            <Button
+              onClick={() => {
+                for (const role of roles)
+                  if (overrides[role] || folder)
+                    setValue(`files.${role}`, demoInputs[role].options[0]?.name ?? '', {
+                      shouldValidate: true,
+                    });
+              }}
+              disabled={!roles.every((role) => folder || overrides[role])}
+            >
+              {t('Find latest files')}
+            </Button>
+          </div>
+        )}
+        {choosing && (
+          <AppDialog label={dialogTitle} onClose={() => setChoosing(undefined)}>
+            <h2 id={dialogTitle}>{t('Choose folder')}</h2>
+            <div className="file-list">
+              {sampleFolders.map((name) => (
+                <Button
+                  disabled={roles.some(
+                    (role) =>
+                      role !== choosing &&
+                      extension(role) === extension(choosing) &&
+                      overrides[role] === name,
+                  )}
+                  key={name}
+                  onClick={() => selectInput(name)}
+                >
+                  <FolderOpen size={16} />
+                  {folderName(name)}
+                </Button>
+              ))}
+              <Button tone="quiet" onClick={() => setChoosing(undefined)}>
+                {t('Cancel')}
+              </Button>
+            </div>
+          </AppDialog>
         )}
         <div className="file-list">
           {roles.map((role) => {
             const { label, options } = demoInputs[role];
             const error = errors.files?.[role];
+            const title =
+              label === 'Excel workbook' || label === 'Word template'
+                ? t(label)
+                : demoName(label, locale);
             return (
-              <label className="file-field" key={role}>
-                <span className="field-name">
-                  <FileTypeIcon filename={options[0]?.name ?? ''} />
-                  {label === 'Excel workbook' || label === 'Word template'
-                    ? t(label)
-                    : demoName(label, locale)}
-                </span>
-                <select {...register(`files.${role}`)} aria-invalid={Boolean(error)}>
+              <div className="file-field" key={role}>
+                <InputHeading
+                  label={title}
+                  filename={options[0]?.name ?? ''}
+                  folder={
+                    mode === 'folder'
+                      ? {
+                          name: folderName(overrides[role] ?? folder),
+                          choose: () => setChoosing(role),
+                        }
+                      : undefined
+                  }
+                />
+                <select
+                  aria-label={title}
+                  {...register(`files.${role}`)}
+                  aria-invalid={Boolean(error)}
+                >
                   <option value="">
                     {hr ? 'Odaberite oglednu datoteku' : 'Select a sample file'}
                   </option>
@@ -188,7 +285,7 @@ export function RunSetup({
                   ))}
                 </select>
                 {error?.message && <span className="field-error">{error.message}</span>}
-              </label>
+              </div>
             );
           })}
         </div>

@@ -776,7 +776,11 @@ function Session({ rail, content, screen, layouts, scenario, onNavigate }: Works
                               disabled={saving}
                               onClick={() => {
                                 const name = `${runWorkflow.name.replace(/[<>:"/\\|?*]/g, '-')} - ${setup.date}.zip`;
-                                void save({ name, create: () => createDemoArchive(outputs) });
+                                void save({
+                                  workflow: runWorkflow.id,
+                                  name,
+                                  create: () => createDemoArchive(outputs),
+                                });
                               }}
                             >
                               <ArrowDownToLine size={16} /> {t('Save all')}
@@ -805,6 +809,7 @@ function Session({ rail, content, screen, layouts, scenario, onNavigate }: Works
                                 disabled={saving}
                                 onClick={() => {
                                   void save({
+                                    workflow: runWorkflow.id,
                                     name: output.name,
                                     create: () => createDemoFile(output),
                                   });

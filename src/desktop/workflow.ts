@@ -72,6 +72,7 @@ export const operation = z.discriminatedUnion('kind', [
     id: z.uuid(),
     definitionHash: z.hash('sha256'),
     choose: z.boolean(),
+    slot: z.int().min(0).max(127).optional(),
   }),
   z.strictObject({ kind: z.literal('pick'), multiple: z.boolean() }),
   z.strictObject({

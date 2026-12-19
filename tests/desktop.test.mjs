@@ -365,3 +365,45 @@ test('only the supported deletion protocol enables workflow removal', async () =
     assert.equal(reply.deletionSupported, workflowDeletionVersion === 1);
   }
 });
+
+test('folder slots migrate independently and remain isolated by project and definition', async (t) => {
+  const { inputPaths, withInputs, validateFolders, destination } =
+    await import('../electron/folders.ts');
+  const dir = await temp(t);
+  const base = { folders: { PIREKO: dir }, customFolders: {} };
+  const key = { project: 'PIREKO' };
+  assert.deepEqual(inputPaths(base, key, 2), [dir, dir]);
+  const changed = withInputs(base, key, ['A', 'B']);
+  assert.deepEqual(inputPaths(changed, key, 2), ['A', 'B']);
+  assert.deepEqual(inputPaths(changed, { project: 'WE_KR' }, 2), ['', '']);
+  const custom = { id: randomUUID(), definitionHash: 'f'.repeat(64) };
+  const next = withInputs(changed, custom, ['first', 'second']);
+  assert.deepEqual(inputPaths(next, custom, 2), ['first', 'second']);
+  assert.deepEqual(inputPaths(next, { ...custom, definitionHash: 'a'.repeat(64) }, 2), ['', '']);
+  assert.throws(() => validateFolders(['A', 'A'], ['.txt', '.txt']), /different folders/);
+  assert.throws(() => validateFolders(['A'], ['.txt'], 2), /each role/);
+  validateFolders(['A', 'B'], ['.txt', '.txt']);
+  assert.equal(await destination(dir, 'fallback'), dir);
+  assert.equal(await destination(join(dir, 'gone'), 'fallback'), 'fallback');
+  for (const slot of [-1, 2, 0.5, 'path'])
+    assert.equal(
+      commands.safeParse({ action: 'folder', project: 'PIREKO', slot, choose: true }).success,
+      false,
+    );
+});
+
+test('one input scan ignores other extensions and leaves the other role intact on failure', async (t) => {
+  const dir = await temp(t),
+    other = await temp(t);
+  const choices = new Choices();
+  await writeFile(join(dir, 'old.docx'), 'document');
+  await writeFile(join(other, 'new.xlsx'), 'table');
+  await writeFile(join(other, 'ignored.docx'), '');
+  const previous = await choices.latest(dir, 'previous');
+  const workbook = await choices.latest(other, 'workbook');
+  assert.equal(workbook.workbook.name, 'new.xlsx');
+  assert.equal(workbook.previous, undefined);
+  await assert.rejects(choices.latest(dir, 'workbook'), /No matching/);
+  assert.throws(() => choices.get('workbook', workbook.workbook.id));
+  assert.equal(choices.get('previous', previous.previous.id).name, 'old.docx');
+});

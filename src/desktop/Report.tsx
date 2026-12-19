@@ -29,17 +29,16 @@ function today() {
 }
 export function Report({
   card,
-  savedFolder,
-  onFolder,
+  folders,
   observe,
   mode,
   onMode,
   back,
 }: {
   card: Card;
-  savedFolder: string;
+  folders: string[];
   observe: (reply: Reply) => void;
-  onFolder: (name: string) => void;
+
   mode: InputMode;
   onMode: (mode: InputMode) => void;
   back: () => void;
@@ -48,7 +47,7 @@ export function Report({
   const { project } = card;
   const [step, setStep] = useState<SetupStep>(1);
   const [files, setFiles] = useState<Selections>({});
-  const [folder, setFolder] = useState(savedFolder);
+
   const [result, setResult] = useState('');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
@@ -77,11 +76,13 @@ export function Report({
       if (r.error) setError(r.error);
       if (r.output) setResult(r.output);
       if (r.saved) setSaved(true);
-      if (r.folder) {
-        setFolder(r.folder);
-        onFolder(r.folder);
+      if (r.notice) setError(r.notice);
+      if (r.files) {
+        const next = { ...files, ...r.files };
+        if (r.folderSlot !== undefined && r.error)
+          delete next[r.folderSlot === 0 ? 'workbook' : 'previous'];
+        replace(r.folderSlot === undefined && (r.folders || r.error) ? r.files : next);
       }
-      if (r.files) replace(r.folder || r.error ? r.files : { ...files, ...r.files });
     },
   });
   const busy = action.isPending;
@@ -105,13 +106,8 @@ export function Report({
     file: files[role],
     invalid: !!errors[role],
   }));
-  function suggest(choose: boolean) {
-    action.mutate(async () => {
-      const reply = await window.inspect.folder({ project, choose });
-      if (!choose && !reply.folder && !reply.error)
-        return window.inspect.folder({ project, choose: true });
-      return reply;
-    });
+  function suggest(choose: boolean, slot?: number) {
+    action.mutate(() => window.inspect.folder({ project, choose, slot }));
   }
   const running = busy && step === 2 && !result;
   const feedback = error ? (
@@ -190,12 +186,22 @@ export function Report({
       }
     >
       {mode === 'folder' && (
-        <FolderActions folder={folder} find={() => suggest(false)} choose={() => suggest(true)} />
+        <FolderActions
+          folders={folders}
+          shared
+          find={() => suggest(false)}
+          choose={() => suggest(true)}
+        />
       )}
       <div className="file-list">
-        {slots.map(({ role, label, file, invalid }) => (
+        {slots.map(({ role, label, file, invalid }, i) => (
           <RunFile
             key={role}
+            folder={
+              mode === 'folder'
+                ? { name: folders[i] ?? '', choose: () => suggest(true, i) }
+                : undefined
+            }
             label={label}
             file={file}
             expected={role === 'workbook' ? 'report.xlsx' : 'report.docx'}

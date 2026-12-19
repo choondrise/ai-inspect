@@ -281,10 +281,15 @@ async function example(page, { inputs, expected }) {
   const savedFolder = page.getByRole('combobox', { name: 'Saved folder', exact: true });
   const workspaceNav = page.getByRole('navigation', { name: 'AI Inspect workspace' });
   await savedFolder.selectOption(inputs.alternateFolder);
+  await button('Choose folder · Excel workbook').click();
+  await page.getByRole('dialog').getByRole('button', { name: inputs.folder, exact: true }).click();
+  await button('Find latest files').click();
+  assert.equal(await button('Choose folder · Word template').innerText(), inputs.alternateFolder);
   await workspaceNav.getByRole('button', { name: 'Workflows' }).click();
   await button(`Run ${expected.workflows[0]}`).click();
   assert.equal(await button('Use saved folder').getAttribute('aria-pressed'), 'true');
   assert.equal(await savedFolder.inputValue(), inputs.alternateFolder);
+  assert.equal(await button('Choose folder · Excel workbook').innerText(), inputs.folder);
 
   await button('Choose files').click();
   await workspaceNav.getByRole('button', { name: 'Workflows' }).click();
@@ -294,6 +299,7 @@ async function example(page, { inputs, expected }) {
 
   await button('Use saved folder').click();
   assert.equal(await savedFolder.inputValue(), inputs.alternateFolder);
+  assert.equal(await button('Choose folder · Excel workbook').innerText(), inputs.folder);
   await savedFolder.selectOption(inputs.folder);
   const fieldsPane = page.locator('.setup-fields');
   const actions = page.locator('.setup-actions');
@@ -1012,6 +1018,17 @@ async function largeBatch(page, { inputs, expected }) {
   const { button, text } = controls(page);
   await button('Compact').click();
   await button(`Run ${inputs.workflow}`).click();
+  await button('Use saved folder').click();
+  await button('Choose folder · Area A notes').click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Area A', exact: true }).click();
+  await button('Choose folder · Area B notes').click();
+  assert.ok(
+    await page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Area A', exact: true })
+      .isDisabled(),
+  );
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
   await button('Choose files').click();
   assert.equal(await page.getByRole('combobox').count(), inputs.files.length);
 
@@ -1098,11 +1115,12 @@ async function catalogRefresh(page, { inputs, expected }) {
 async function saveLocation(page, { inputs, expected }) {
   const { button, text } = controls(page);
   await page.evaluate((chosenName) => {
-    const state = { prompts: [], committed: [], aborted: 0 };
+    const state = { ids: [], prompts: [], committed: [], aborted: 0 };
     window.goldenPicker = state;
     Object.defineProperty(window, 'showSaveFilePicker', {
       configurable: true,
-      value: async ({ suggestedName }) => {
+      value: async ({ suggestedName, id }) => {
+        state.ids.push(id);
         state.prompts.push(suggestedName);
         const attempt = state.prompts.length;
         if (attempt === 1) throw new DOMException('Cancelled', 'AbortError');
@@ -1151,6 +1169,8 @@ async function saveLocation(page, { inputs, expected }) {
   await text(`Saved ${expected.archive}.`);
   const state = await page.evaluate(() => window.goldenPicker);
   assert.deepEqual(state.prompts, [expected.file, expected.file, expected.file, expected.archive]);
+  assert.ok(state.ids[0]);
+  assert.equal(new Set(state.ids).size, 1);
   assert.equal(state.committed.length, 2);
   const [single, archive] = state.committed;
   assert.equal(Buffer.from(single.bytes).toString(), expected.text);

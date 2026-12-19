@@ -1,7 +1,15 @@
+import {
+  destination,
+  folderNames,
+  inputPaths,
+  validateFolders,
+  withInputs,
+  type FolderKey,
+} from './folders';
 import { dialogText, setDialogLanguage } from './dialogLanguage';
 import { Workflows } from './workflows';
 import { app, dialog, type BrowserWindow } from 'electron';
-import { basename, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import { readFile, lstat } from 'node:fs/promises';
 import { z } from 'zod';
 import { Choices, extension, inspectFile } from './files';
@@ -55,6 +63,25 @@ export class Desktop {
   private reports: Reports | undefined;
   private workflows: Workflows | undefined;
   private pending = false;
+  private reportProject: string | undefined;
+  private outputs = {
+    start: (id?: string) =>
+      destination(id ? this.settings?.outputFolders?.[id] : undefined, app.getPath('documents')),
+    remember: async (id: string | undefined, path: string) => {
+      if (!id || !this.settings || this.settings.outputFolders?.[id] === path) return true;
+      const next = {
+        ...this.settings,
+        outputFolders: { ...this.settings.outputFolders, [id]: path },
+      };
+      try {
+        await writeSettings(next);
+        this.settings = next;
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
   constructor(private readonly win: BrowserWindow) {}
   get active() {
     return this.reports !== undefined && this.reports.status.stage !== 'idle';
@@ -66,7 +93,8 @@ export class Desktop {
     this.settings = settings;
     this.api = new Api(settings.connection);
     this.reports = new Reports(this.api);
-    this.workflows = new Workflows(this.win, this.reports);
+    this.workflows = new Workflows(this.win, this.reports, this.outputs);
+    this.reportProject = undefined;
     this.choices.clear();
   }
   async dispatch(cmd: Command): Promise<Reply> {
@@ -90,8 +118,8 @@ export class Desktop {
       return await this.handle(cmd);
     } catch (error) {
       if (cmd.action === 'folder') {
-        this.choices.clear();
-        return { error: message(error), files: {} };
+        if (cmd.slot === undefined) this.choices.clear();
+        return { error: message(error), files: {}, folderSlot: cmd.slot };
       }
       if (error instanceof LoginRequired) return { error: error.message, account: error.account };
       const issue = error instanceof ConnectionProblem ? error : undefined;
@@ -117,6 +145,61 @@ export class Desktop {
     } finally {
       this.pending = false;
     }
+  }
+  private async suggest(key: FolderKey, choose: boolean, slot?: number): Promise<Reply> {
+    const settings = this.settings!;
+    const custom = 'id' in key;
+    const id = custom ? key.id : key.project;
+    const slots = custom
+      ? await this.workflows!.inputSlots(key.id, key.definitionHash)
+      : [{ name: 'book.xlsx' }, { name: 'template.docx' }];
+    const prior = inputPaths(settings, key, slots.length);
+    const paths = [...prior];
+    const types = slots.map(({ name }) => extname(name).toLowerCase());
+    const all = slot === undefined;
+    const shared = new Set(types).size === types.length;
+    if (choose || (!paths.some(Boolean) && shared)) {
+      const selected = (
+        await dialog.showOpenDialog(this.win, {
+          title: dialogText(this.win, 'Choose folder'),
+          properties: ['openDirectory'],
+          defaultPath: paths[slot ?? 0] || app.getPath('documents'),
+        })
+      ).filePaths[0];
+      if (!selected) return {};
+      if (all) paths.fill(selected);
+      else paths[slot] = selected;
+    }
+    validateFolders(paths, types, slot);
+    if (all && paths.some((path) => !path))
+      throw new Problem('Choose a folder for each input first.');
+    const reply: Reply = { folders: { [id]: folderNames(paths) }, folderSlot: slot };
+    if (custom) {
+      const picked = [];
+      if (all && new Set(paths).size === 1)
+        picked.push(...(await this.workflows!.suggest(paths[0]!, slots)));
+      else
+        for (const [i, input] of slots.entries()) {
+          if (all || i === slot)
+            picked.push(...(await this.workflows!.suggest(paths[i]!, [input])));
+        }
+      reply.picked = picked;
+    } else {
+      if (all && paths[0] === paths[1]) reply.files = await this.choices.latest(paths[0]!);
+      else {
+        reply.files = {};
+        for (const [i, role] of (['workbook', 'previous'] as const).entries()) {
+          if (all || i === slot)
+            Object.assign(reply.files, await this.choices.latest(paths[i]!, role));
+        }
+      }
+    }
+    const next = withInputs(settings, key, paths);
+    if (paths.some((path, i) => path !== prior[i])) {
+      await writeSettings(next);
+      this.settings = next;
+    }
+    return reply;
   }
   private async handle(cmd: Command): Promise<Reply> {
     if (cmd.action === 'configure') {
@@ -159,35 +242,15 @@ export class Desktop {
           return { notice: 'Changes saved on this device.' };
         }
         if (op.kind !== 'suggest') return this.workflows!.handle(op);
-        const stored = this.settings.customFolders?.[op.id];
-        const path =
-          op.choose || !stored
-            ? (
-                await dialog.showOpenDialog(this.win, {
-                  title: dialogText(this.win, 'Choose folder'),
-                  properties: ['openDirectory'],
-                })
-              ).filePaths[0]
-            : stored;
-        if (!path) return {};
-        const picked = await this.workflows!.suggest(op.id, op.definitionHash, path);
-        if (path !== stored) {
-          const next = {
-            ...this.settings,
-            customFolders: { ...this.settings.customFolders, [op.id]: path },
-          };
-          await writeSettings(next);
-          this.settings = next;
-        }
-        return { picked, folder: basename(path) || 'Selected folder' };
+        return this.suggest(op, op.choose, op.slot);
       }
       case 'catalog': {
         const response = await this.api.catalog();
         const folders: NonNullable<Reply['folders']> = {};
-        for (const { project } of response.catalog) {
-          const path = this.settings.folders[project];
-          if (path) folders[project] = basename(path) || 'Selected folder';
-        }
+        for (const { project } of response.catalog)
+          folders[project] = folderNames(inputPaths(this.settings, { project }, 2));
+        for (const card of response.custom)
+          folders[card.id] = folderNames(inputPaths(this.settings, card, card.inputs.length));
         return {
           ...response,
           folders,
@@ -211,45 +274,31 @@ export class Desktop {
         ).filePaths[0];
         return path ? { files: this.choices.set(await inspectFile(path, cmd.role)) } : {};
       }
-      case 'folder': {
-        const settings = this.settings;
-        const path = cmd.choose
-          ? (
-              await dialog.showOpenDialog(this.win, {
-                title: dialogText(this.win, 'Choose folder'),
-                properties: ['openDirectory'],
-              })
-            ).filePaths[0]
-          : settings.folders[cmd.project];
-        if (!path) return {};
-        const files = await this.choices.latest(path);
-        if (cmd.choose) {
-          const next = { ...settings, folders: { ...settings.folders, [cmd.project]: path } };
-          await writeSettings(next);
-          this.settings = next;
-        }
-        return {
-          folder: basename(path) || 'Selected folder',
-          files,
-        };
-      }
+      case 'folder':
+        return this.suggest(cmd, cmd.choose, cmd.slot);
       case 'run': {
         const { project, date } = cmd;
         const output = await this.reports.run(project, date, [
           this.choices.get('workbook', cmd.workbook),
           this.choices.get('previous', cmd.previous),
         ]);
+        this.reportProject = project;
         return { output };
       }
       case 'save': {
         if (!this.reports.filename) throw new Problem('No result ready.');
         const chosen = await dialog.showSaveDialog(this.win, {
           title: dialogText(this.win, 'Save report as a new document'),
-          defaultPath: join(app.getPath('documents'), basename(this.reports.filename)),
+          defaultPath: join(
+            await this.outputs.start(this.reportProject),
+            basename(this.reports.filename),
+          ),
           filters: [{ name: dialogText(this.win, 'Word document'), extensions: ['docx'] }],
         });
         if (!chosen.filePath) return {};
         await this.reports.save(chosen.filePath);
+        if (!(await this.outputs.remember(this.reportProject, dirname(chosen.filePath))))
+          return { notice: 'Saved, but the folder could not be remembered.' };
         return { saved: true };
       }
       default:

@@ -12,7 +12,7 @@ Add Croatian UI localization after the first working workflow and before client 
 
 ## Desktop preferences and availability
 
-- Remember one local folder per workflow across restarts. Keep manual selection available for files from different locations. Never upload an entire folder.
+- Remember a local folder for each input and the last successful save destination for each workflow across restarts. Keep manual selection available for files from different locations. Never upload an entire folder.
 - Restore window size and position on launch. Keep the window accessible when the monitor configuration changes.
 - If the server is unreachable, open the application with an explanation and **Retry**. Reconnect without restarting the app or resubmitting work.
 - Allow one active workflow at a time. Warn before closing during an active operation. Let the user stay in the app. A close request does not prove that the server stopped.
@@ -23,7 +23,7 @@ Add Croatian UI localization after the first working workflow and before client 
 The owner installs the Windows client personally and configures one dedicated server for one operator. Updates are manual. Use one client build with per-installation configuration. No simultaneous operators, tenant selector, job-level client identity, scheduling or run recovery in this pilot.
 
 1. Connect to the authenticated server, load its catalog and refresh without restarting.
-2. Select an Excel workbook and Word template independently or suggest the most recently modified matching files from the workflow’s saved local folder. Confirm the selections and editable report date with Run workflow. Send only the chosen files. Accept arbitrary basenames and any valid report date.
+2. Select an Excel workbook and Word template independently or suggest the most recently modified matching files from each input’s saved folder. Confirm the selections and editable report date with Run workflow. Send only the chosen files. Accept arbitrary basenames and any valid report date.
 3. Run the existing generator once. Surface failures and cancellations without automatic resubmission. Use the template metadata to advance the report number. Produce one Word report. Preserve images for manual handling.
 4. Save to a chosen destination. Verify the 20 November template and 27 November workbook against the approved 27 November report outside Git. Check updated values, dates, numbering and layout separately from manual image edits. Repeat with renamed inputs and an earlier report date. Require human inspection before use.
 5. Exercise the installed app on Windows, including shortcuts, icon, uploads, downloads, disconnects, expired authentication and cancellation. The offline browser tests cannot establish desktop or server behavior.
@@ -54,7 +54,6 @@ Check server capabilities before enabling TXT input, workflow metadata editing o
 
 ## Later versions
 
-- Allow a separate saved folder for each input role within a workflow. Preserve the existing shared folder as the default when upgrading.
 - Deliver [short-code onboarding](#short-code-onboarding) after the Store launch.
 - Allow conversational modification of existing automation logic, including owner-created workflows, through a new trial and explicit publication. Keep the current version active during editing.
 - Add duplication, version history, rollback, archiving and a deliberate deletion policy covering retained examples.

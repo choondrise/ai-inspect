@@ -33,7 +33,7 @@ export const walkthroughHr = {
   },
   'Reuse a folder': {
     title: 'Koristite spremljenu mapu',
-    body: 'Za svaku traženu vrstu aplikacija predlaže posljednju izmijenjenu datoteku u mapi. Provjerite prijedloge čak i kad nazivi izgledaju ispravno.',
+    body: 'Odaberite zajedničku mapu ili zasebnu mapu uz svaki ulaz. Kliknite „Pronađi najnovije datoteke” i provjerite prijedloge.',
   },
   'Confirm the source documents': {
     title: 'Provjerite izvorne dokumente',
@@ -53,11 +53,11 @@ export const walkthroughHr = {
   },
   'Save and review your report': {
     title: 'Spremite i pregledajte izvještaj',
-    body: 'Kliknite „Spremi” i odaberite gdje želite spremiti dokument. Prije slanja otvorite ga u Wordu i provjerite podatke.',
+    body: 'Aplikacija pamti mapu u koju ste zadnji put spremili rezultat ovog postupka. Potvrdite mjesto spremanja i pregledajte dokument prije slanja.',
   },
   'Save a complete set': {
     title: 'Spremite sve datoteke',
-    body: 'Odaberite „Spremi sve” da biste sve rezultate spremili u jednu ZIP datoteku. U nastavku možete spremiti i pojedinačne datoteke.',
+    body: 'Odaberite „Spremi sve” za odabir odredišta za sve rezultate. U nastavku možete spremiti i pojedinačne datoteke.',
   },
   'Build your own workflow': {
     title: 'Izradite vlastiti postupak',

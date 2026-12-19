@@ -9,7 +9,7 @@ const bridge: Bridge = {
   catalog: () => send({ action: 'catalog' }),
   configure: () => send({ action: 'configure' }),
   file: ({ role }) => send({ action: 'file', role }),
-  folder: ({ project, choose }) => send({ action: 'folder', project, choose }),
+  folder: ({ project, choose, slot }) => send({ action: 'folder', project, choose, slot }),
   run: ({ date, project, workbook, previous }) =>
     send({ action: 'run', date, project, workbook, previous }),
   save: () => send({ action: 'save' }),

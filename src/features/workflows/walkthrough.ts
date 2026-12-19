@@ -73,7 +73,7 @@ export const walkthrough = [
     'setup',
     '.folder-choice',
     'Reuse a folder',
-    'Choose a folder to suggest the most recently modified file of each required type. Check the suggestions even when the filenames look right.',
+    'Choose a shared folder or set one beside each input. Find latest files suggests the newest match from each folder for you to review.',
   ),
   step(
     'setup',
@@ -103,13 +103,13 @@ export const walkthrough = [
     'result',
     '.file-result',
     'Save and review your report',
-    'Save lets you choose where the Word document goes. Open it in Word to check the figures before sharing.',
+    'The desktop app remembers the last folder you saved to for this workflow. Confirm the location and review the document before sharing.',
   ),
   step(
     'batch',
     '.result-tools button',
     'Save a complete set',
-    'When a workflow produces several files, Save all puts them in one ZIP. You can still save individual files below.',
+    'Save all lets you choose a destination for all results. You can also save individual files below.',
   ),
   step(
     'catalog',

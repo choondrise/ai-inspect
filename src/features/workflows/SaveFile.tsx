@@ -4,9 +4,12 @@ import { Button } from '../../shared/ui';
 
 import { AppDialog } from './AppDialog';
 
-export type SaveRequest = { name: string; create: () => Blob };
+export type SaveRequest = { workflow?: string; name: string; create: () => Blob };
 type Download = { name: string; blob: Blob } | { name: string; request: SaveRequest };
-type SavePicker = (options: { suggestedName: string }) => Promise<FileSystemFileHandle>;
+type SavePicker = (options: {
+  suggestedName: string;
+  id?: string;
+}) => Promise<FileSystemFileHandle>;
 
 export function useSaveFile() {
   const [download, setDownload] = useState<Download | null>(null);
@@ -42,7 +45,12 @@ export function useSaveFile() {
 
       let destination: FileSystemFileHandle;
       try {
-        destination = await showPicker.call(window, { suggestedName: request.name });
+        destination = await showPicker.call(window, {
+          suggestedName: request.name,
+          ...(request.workflow
+            ? { id: request.workflow.replace(/[^A-Za-z0-9_-]/g, '_').slice(-32) }
+            : {}),
+        });
       } catch (cause) {
         if (cause instanceof DOMException && cause.name === 'AbortError') return;
         if (cause instanceof DOMException && cause.name === 'SecurityError') {
