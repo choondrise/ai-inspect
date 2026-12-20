@@ -27,6 +27,7 @@
     "windows:test-build": "npm run desktop:build && node scripts/package-windows.mjs"
   },
   "dependencies": {
+    "@e965/xlsx": "0.20.3",
     "@hookform/resolvers": "5.2.2",
     "@tanstack/react-query": "5.108.7",
     "fflate": "0.8.4",

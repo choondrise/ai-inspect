@@ -56,7 +56,7 @@ test('workflow IPC rejects paths, code, missing metadata, invalid IDs and unboun
   ])
     assert.equal(valid(op), false);
 });
-function runner(handle) {
+function runner(handle, formats) {
   const calls = [];
   const jobs = new Reports({
     call: async (path, options = {}) => {
@@ -64,6 +64,7 @@ function runner(handle) {
       if (path === '/health') return { status: 'ok', activeJob: null };
       if (path === '/capabilities')
         return {
+          inputFormats: formats,
           inspectionReportVersion: 1,
           inspectionWorkflows: [],
           uploadVersion: 2,
@@ -351,4 +352,21 @@ test('deletion targets exactly one known project or versioned saved workflow', (
     { project: 'PIREKO', path: '/jobs' },
   ])
     assert.ok(!valid(target));
+});
+
+test('server capability refusal stops XLSM before upload reservation', async () => {
+  const { jobs, calls } = runner(() => assert.fail('unexpected request'), ['docx', 'xls', 'xlsx']);
+  await assert.rejects(
+    jobs.submit({
+      script: JSON.stringify({ kind: 'document-prompt-v1', prompt: 'Update' }),
+      inputs: [
+        {
+          name: 'input_01.xlsm',
+          file: { name: 'Example.xlsm', bytes: Buffer.from('example'), size: 7 },
+        },
+      ],
+    }),
+    /Excel format/,
+  );
+  assert.ok(!calls.includes('/v2/uploads'));
 });

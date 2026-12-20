@@ -1239,7 +1239,23 @@ async function visualGolden(page, { exercise, inputs, expected }) {
   const click = (name) => button(name).click();
   await click('Visual');
   const rules = page.locator('.vp-rule');
-  if (exercise === 'visual-link') {
+  if (exercise === 'visual-excel') {
+    await click('Add documents');
+    await page.locator('.vp-dialog input').setInputFiles(
+      inputs.files.map((name) => ({
+        name,
+        mimeType: 'application/octet-stream',
+        buffer: Buffer.from('synthetic'),
+      })),
+    );
+    await page.clock.runFor(1900);
+    assert.deepEqual(await page.locator('.vp-name').allTextContents(), expected.tabs);
+    for (const name of expected.tabs) {
+      await click(name);
+      await click(expected.cell);
+      assert.equal(await page.locator('.vp-target').textContent(), name + ' · Progress · B2');
+    }
+  } else if (exercise === 'visual-link') {
     await click('Report.docx');
     await click(inputs.target);
     await click('Select source');
@@ -1288,6 +1304,7 @@ async function visualGolden(page, { exercise, inputs, expected }) {
   }
 }
 const exercises = {
+  'visual-excel': visualGolden,
   'visual-link': visualGolden,
   'visual-source': visualGolden,
   'visual-upload': visualGolden,

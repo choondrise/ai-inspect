@@ -24,19 +24,19 @@ export function AddDocuments({
         ref={picker}
         type="file"
         multiple
-        accept=".docx,.xlsx"
+        accept=".docx,.xls,.xlsm,.xlsx"
         onChange={(event) => {
           const names = Array.from(event.currentTarget.files ?? [], (f) => f.name);
           event.currentTarget.value = '';
           if (!names.length) return;
-          if (names.some((name) => !/^.+\.(xlsx|docx)$/i.test(name))) setError(true);
+          if (names.some((name) => !/^.+\.(xls[xm]?|docx)$/i.test(name))) setError(true);
           else upload(names);
         }}
       />
       <Button tone="primary" onClick={() => picker.current?.click()}>
         Choose files
       </Button>
-      {error && <p role="alert">Select only .docx and .xlsx files.</p>}
+      {error && <p role="alert">Select only .docx, .xls, .xlsm and .xlsx files.</p>}
       <strong>Or add a sample</strong>
       {files.map((name) => (
         <Button key={name} onClick={() => upload([name])}>

@@ -20,6 +20,7 @@ const icons = {
 const extensionKinds = new Map<string, keyof typeof icons>([
   ['xlsx', 'excel'],
   ['xls', 'excel'],
+  ['xlsm', 'excel'],
   ['docx', 'word'],
   ['doc', 'word'],
   ['pdf', 'pdf'],

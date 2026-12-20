@@ -27,6 +27,7 @@ export const credentials = z.strictObject({
 export type Credentials = z.infer<typeof credentials>;
 export const digest = (data: Buffer | string) => createHash('sha256').update(data).digest('hex');
 export const limits = z.object({
+  inputFormats: z.array(z.string()).optional(),
   accountVersion: z.int().nonnegative().optional(),
   repairVersion: z.int().nonnegative().optional(),
   comparisonVersion: z.int().nonnegative().optional(),

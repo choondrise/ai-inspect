@@ -1,3 +1,4 @@
+import { legacyWorkbook } from './legacyWorkbook';
 import { unzipSync } from 'fflate';
 
 type Block = { text: string; location: string; style?: string };
@@ -227,10 +228,13 @@ function excelPreview(read: ReadPart): VisualPreview {
 export function parsePreview(name: string, bytes: Uint8Array): VisualPreview {
   try {
     if (/\.docx$/i.test(name)) return wordPreview(archive(bytes, true));
-    if (/\.xlsx$/i.test(name)) return excelPreview(archive(bytes, false));
+    if (/\.xls$/i.test(name)) return legacyWorkbook(bytes);
+    if (/\.xls[xm]$/i.test(name)) return excelPreview(archive(bytes, false));
     return invalid();
   } catch (error) {
     if (error instanceof LimitError) throw error;
-    throw new Error('Cannot preview this document. Choose a valid, unencrypted DOCX or XLSX file.');
+    throw new Error(
+      'Cannot preview this document. Choose a valid, unencrypted DOCX, XLS, XLSM or XLSX file.',
+    );
   }
 }

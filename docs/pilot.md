@@ -71,7 +71,7 @@ Before launch, test fresh Store installation, misdirected and expired codes, par
 
 ## Visual processing
 
-The offline design review simulates a single processing session using fictional DOCX and XLSX files. Example outputs are fixed. No files are read, uploaded or written. The Issue scenario requires resolving a source before processing.
+The offline design review simulates a single processing session using fictional DOCX, XLS, XLSM and XLSX files. Example outputs are fixed. No files are read, uploaded or written. The Issue scenario requires resolving a source before processing.
 
 In both the prototype and the deployed product, all document views are read-only, including results. Allow selecting content, linking sources across tabs and editing instructions. Apply changes to copies through processing only. Corrections invalidate approval. Require explicit verification before download.
 
