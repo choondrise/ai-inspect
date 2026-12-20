@@ -63,8 +63,8 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
   const docs = result && !original ? result.docs : inputs;
   const doc = docs.find((d) => d.name === current) ?? docs[0];
   const issue = l(
-    'Cannot preview these files. Choose supported, unencrypted DOCX or XLSX documents within the preview limits.',
-    'Pregled nije moguć. Odaberite podržane nešifrirane DOCX ili XLSX dokumente unutar ograničenja.',
+    'Cannot preview these files. Choose supported, unencrypted DOCX, XLS, XLSM or XLSX documents within the preview limits.',
+    'Pregled nije moguć. Odaberite podržane nešifrirane DOCX, XLS, XLSM ili XLSX dokumente unutar ograničenja.',
   );
   function go(name: string, nextSheet = '', row = 0) {
     choose(name);

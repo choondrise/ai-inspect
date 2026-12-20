@@ -1,12 +1,13 @@
 export type FileName = string;
-export const workbook = (name: string) => /\.xlsx$/i.test(name);
+export const workbook = (name: string) => /\.xls[xm]?$/i.test(name);
 export function uniqueNames(existing: string[], incoming: string[]) {
   const used = new Set(existing.map((name) => name.toLowerCase()));
   return incoming.map((name) => {
+    const dot = name.lastIndexOf('.');
     let candidate = name;
     let n = 2;
     while (used.has(candidate.toLowerCase()))
-      candidate = name.slice(0, -5) + ' (' + n++ + ')' + name.slice(-5);
+      candidate = name.slice(0, dot) + ' (' + n++ + ')' + name.slice(dot);
     used.add(candidate.toLowerCase());
     return candidate;
   });

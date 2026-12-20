@@ -160,6 +160,15 @@ export class Jobs {
       throw new Problem('Comparison unavailable. Refresh workflows.');
     if (start.project && !caps.inspectionWorkflows.some((card) => card.project === start.project))
       throw new Problem('Refresh workflows. This project is unavailable.');
+    if (
+      caps.inputFormats &&
+      files.some(
+        (f) =>
+          /\.xls[xm]?$/i.test(f.name) &&
+          !caps.inputFormats?.includes(f.name.split('.').at(-1)!.toLowerCase()),
+      )
+    )
+      throw new Problem('The server does not accept this Excel format.');
     const total = files.reduce((sum, x) => sum + x.file.size, 0);
     const available = start.project
       ? (caps.availableReportInputBytes ?? caps.availableInputBytes)

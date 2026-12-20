@@ -6,7 +6,11 @@ import { Problem } from './network';
 export const extension = { workbook: '.xlsx', previous: '.docx' };
 export type LocalFile = FileChoice & { path: string; size: number; ino: number };
 export type Selected = LocalFile & { role: Role };
-export async function inspectFile(path: string, role: Role): Promise<Selected> {
+export async function inspectFile(
+  path: string,
+  role: Role,
+  allowed: readonly string[] = [extension[role]],
+): Promise<Selected> {
   const stat = await lstat(path);
   const name = basename(path);
   if (
@@ -14,9 +18,9 @@ export async function inspectFile(path: string, role: Role): Promise<Selected> {
     !stat.size ||
     name.startsWith('~$') ||
     name.length > 255 ||
-    extname(path).toLowerCase() !== extension[role]
+    !allowed.includes(extname(path).toLowerCase())
   )
-    throw new Problem('Select a nonempty ' + extension[role] + ' file.');
+    throw new Problem('Select a nonempty ' + allowed.join(' or ') + ' file.');
   return {
     path,
     name,

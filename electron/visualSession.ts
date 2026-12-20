@@ -40,10 +40,9 @@ export class VisualSession {
     let size = Array.from(this.inputs.values()).reduce((sum, f) => sum + f.bytes.byteLength, 0);
     const visualFiles: VisualFile[] = [];
     for (const path of paths) {
-      const file = await inspectFile(
-        path,
-        extname(path).toLowerCase() === '.xlsx' ? 'workbook' : 'previous',
-      );
+      const file = await (/\.xls[xm]?$/i.test(path)
+        ? inspectFile(path, 'workbook', ['.xls', '.xlsm', '.xlsx'])
+        : inspectFile(path, 'previous'));
       size += file.size;
       if (size > maxBytes) throw new Problem('Visual processing inputs exceed 24 MiB.');
       const bytes = new Uint8Array(file.size);
@@ -97,10 +96,12 @@ export class VisualSession {
     if (!job.outputs.length)
       throw new Problem('No documents were returned. Refine the instructions.');
     if (
-      job.outputs.some((o) => !/\.(xlsx|docx)$/i.test(o.name)) ||
+      job.outputs.some((o) => !/\.(xls[xm]?|docx)$/i.test(o.name)) ||
       job.outputs.reduce((sum, o) => sum + o.size, 0) > maxBytes
     )
-      throw new Problem('Visual results must be DOCX or XLSX files up to 24 MiB combined.');
+      throw new Problem(
+        'Visual results must be DOCX, XLS, XLSM or XLSX files up to 24 MiB combined.',
+      );
     const visualFiles = await this.jobs.operation('downloading', async (signal) => {
       const previews: VisualFile[] = [];
       for (const [index, item] of job.outputs.entries()) {

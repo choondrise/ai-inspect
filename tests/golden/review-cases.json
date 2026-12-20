@@ -448,5 +448,23 @@
       "processed": "70%",
       "dots": 5
     }
+  },
+  {
+    "id": "G15",
+    "scenario": "Empty",
+    "exercise": "visual-excel",
+    "covers": [
+      "mixed Excel extensions",
+      "case-insensitive batch acceptance",
+      "legacy duplicate suffixes",
+      "spreadsheet selection across file formats"
+    ],
+    "inputs": {
+      "files": ["Archive.xls", "Archive.xls", "Data.XLSM", "New.xlsx"]
+    },
+    "expected": {
+      "tabs": ["Archive.xls", "Archive (2).xls", "Data.XLSM", "New.xlsx"],
+      "cell": "Progress · B2 Foundations"
+    }
   }
 ]

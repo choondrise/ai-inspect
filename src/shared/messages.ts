@@ -5,6 +5,7 @@ import { LABELS } from './labels';
 const messages = new Map<string, string>(
   Object.entries({
     ...LABELS,
+    'The server does not accept this Excel format.': 'Poslužitelj ne prihvaća ovaj Excel format.',
     'Visual processing session changed.': 'Sesija vizualne obrade se promijenila.',
     'Select up to 128 files.': 'Odaberite najviše 128 datoteka.',
     'Visual processing inputs exceed 24 MiB.':
@@ -12,8 +13,8 @@ const messages = new Map<string, string>(
     'Start visual processing again.': 'Ponovno pokrenite vizualnu obradu.',
     'No documents were returned. Refine the instructions.':
       'Nema izlaznih dokumenata. Doradite upute.',
-    'Visual results must be DOCX or XLSX files up to 24 MiB combined.':
-      'Rezultati moraju biti DOCX ili XLSX datoteke ukupne veličine do 24 MiB.',
+    'Visual results must be DOCX, XLS, XLSM or XLSX files up to 24 MiB combined.':
+      'Rezultati moraju biti DOCX, XLS, XLSM ili XLSX datoteke ukupne veličine do 24 MiB.',
     'Result verification failed.': 'Provjera rezultata nije uspjela.',
     'Review the current results first.': 'Prvo pregledajte trenutne rezultate.',
     'Approve results before downloading.': 'Odobrite rezultate prije preuzimanja.',

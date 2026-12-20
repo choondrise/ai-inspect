@@ -1,6 +1,12 @@
 import { range, field, type Rule } from './selection';
 export * from './selection';
-export const files = ['Progress.xlsx', 'Report.docx', 'Notes.docx'] as const;
+export const files = [
+  'Progress.xlsx',
+  'Report.docx',
+  'Notes.docx',
+  'Archive.xls',
+  'Register.xlsm',
+] as const;
 export const sheets = {
   Progress: [
     ['Item', 'Inspection area', 'Planned', 'Checked', 'Progress'],

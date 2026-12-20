@@ -139,3 +139,35 @@ test('refuse unsupported, oversized, tampered, and stale visual documents', asyn
   paths.length = 0;
   assert.deepEqual(await visual.pick(), { visualFiles: [] });
 });
+test('keep legacy and macro-enabled Excel names and output bytes through approval', async (t) => {
+  const { visual, job, paths, run } = await fixture(t);
+  paths[0] += '.xls';
+  paths[1] += '.xlsm';
+  for (const path of paths) await writeFile(path, 'synthetic');
+  const picked = (await visual.pick()).visualFiles;
+  const ids = picked.map((f) => f.id);
+  for (const ext of ['xls', 'xlsm']) {
+    job.outputs[0].name = 'output.' + ext;
+    const session = new VisualSession(
+      {
+        submit: async ({ inputs }) => {
+          assert.deepEqual(
+            inputs.map((i) => i.name),
+            ['input_01.xls', 'input_02.xlsm'],
+          );
+          return job;
+        },
+        operation: async (_, action) => action(new AbortController().signal),
+        receive: async (_, index, signal, chunk) => chunk(Buffer.from('result')),
+      },
+      async () => paths,
+    );
+    const files = (await session.pick()).visualFiles;
+    const reply = await session.run(run(files.map((f) => f.id)));
+    assert.equal(reply.visualFiles[0].name, 'output.' + ext);
+    assert.equal(Buffer.from(reply.visualFiles[0].bytes).toString(), 'result');
+    session.approve(job.id);
+    assert.equal(session.approvedResult(job.id), job);
+  }
+  visual.discard(ids);
+});

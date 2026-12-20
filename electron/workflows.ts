@@ -55,7 +55,9 @@ export class Workflows {
           await dialog.showOpenDialog(win, {
             title: dialogText(win, 'Choose documents'),
             properties: ['openFile', 'multiSelections'],
-            filters: [{ name: dialogText(win, 'Documents'), extensions: ['docx', 'xlsx'] }],
+            filters: [
+              { name: dialogText(win, 'Documents'), extensions: ['docx', 'xls', 'xlsm', 'xlsx'] },
+            ],
           })
         ).filePaths,
     );
