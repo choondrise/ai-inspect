@@ -9,6 +9,7 @@ type Completion = { at: number; status: Status | undefined };
 function shouldHold(operation: Operation, reply: Reply) {
   if (reply.error || !reply.execution) return false;
   return (
+    operation.kind === 'visualRun' ||
     operation.kind === 'chat' ||
     (operation.kind === 'prepare' && !!reply.execution.candidate) ||
     (operation.kind === 'trial' && !!reply.execution.review)

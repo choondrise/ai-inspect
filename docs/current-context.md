@@ -14,7 +14,7 @@ The [first-launch and Settings flow](desktop.md#first-launch-and-settings) is sp
 
 ## Golden verification
 
-The ten [golden cases](../tests/golden/review-cases.json) exercise the Example, Empty, and Issue views of the built HTML. The baseline exposed two prototype defects: a new workflow selection relabelled the previous result, and an empty authoring session could open a publishable trial. The fixes keep the result tied to its run and require a completed authoring response and trial for new drafts.
+The fourteen [golden cases](../tests/golden/review-cases.json) exercise the Example, Empty, and Issue views of the built HTML. The baseline exposed two prototype defects: a new workflow selection relabelled the previous result, and an empty authoring session could open a publishable trial. The fixes keep the result tied to its run and require a completed authoring response and trial for new drafts.
 
 The review now uses two-dimensional window presets. Fit preserves each window’s proportions within the preview area, and Real size supports scrolling on both axes. The golden suite checks exact dimensions, fit proportions, and the bottom edge of the workspace.
 

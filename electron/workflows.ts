@@ -13,6 +13,9 @@ import type { Reports } from './report';
 import { accountState } from '../src/desktop/contract';
 import { FailedRun, type Result } from './jobs';
 import { Documents } from './documents';
+import { VisualSession } from './visualSession';
+import { dialog } from 'electron';
+import { dialogText } from './dialogLanguage';
 
 const candidate = z.object({
   comparison: definition.shape.comparison,
@@ -31,6 +34,10 @@ type Turn = {
 };
 export class Workflows {
   private docs: Documents;
+  private visual: VisualSession;
+  discardVisual(files: string[]) {
+    this.visual.discard(files);
+  }
   private failures = new Map<string, string[]>();
   private results = new Map<string, Result>();
   private turns = new Map<string, Turn>();
@@ -41,6 +48,17 @@ export class Workflows {
     private jobs: Reports,
   ) {
     this.docs = new Documents(win, jobs);
+    this.visual = new VisualSession(
+      jobs,
+      async () =>
+        (
+          await dialog.showOpenDialog(win, {
+            title: dialogText(win, 'Choose documents'),
+            properties: ['openFile', 'multiSelections'],
+            filters: [{ name: dialogText(win, 'Documents'), extensions: ['docx', 'xlsx'] }],
+          })
+        ).filePaths,
+    );
   }
   private result(id: string) {
     const result = this.results.get(id);
@@ -170,8 +188,22 @@ export class Workflows {
       }
       case 'pick':
         return this.docs.pick(op.multiple);
+      case 'visualPick':
+        return this.visual.pick();
+      case 'visualRun':
+        return this.visual.run(op);
+      case 'visualApprove':
+        this.visual.approve(op.id);
+        return {};
+      case 'visualDiscard':
+        this.discardVisual(op.files);
+        return {};
       case 'download':
-        return this.docs.download(this.result(op.id), op.index, op.archive);
+        return this.docs.download(
+          this.visual.approvedResult(op.id) ?? this.result(op.id),
+          op.index,
+          op.archive,
+        );
       case 'edit':
         await api.call('/v1/workflows/' + op.id + '/metadata', { body: op.details, method: 'PUT' });
         return { notice: 'Changes saved.' };

@@ -4,6 +4,7 @@ import { AppWindow } from '../features/workflows/AppDialog';
 import { WorkspaceSidebar } from '../features/workflows/WorkspaceSidebar';
 import { Walkthrough } from '../features/workflows/TourPlayer';
 import { approvedLayouts } from '../features/workflows/model';
+import { LiveVisual } from './LiveVisual';
 import { LiveCatalog } from './LiveCatalog';
 import { hasContent } from '../features/workflows/drafts';
 import type { SavedCard } from './workflow';
@@ -36,6 +37,7 @@ const client = new QueryClient({
 function DesktopApp() {
   const { t } = useLanguage();
   const [settings, showSettings] = useState(false);
+  const [visual, showVisual] = useState(false);
   const [author, showAuthor] = useState(false);
   const [custom, choose] = useState<SavedCard>();
   const [tour, showTour] = useState(false);
@@ -48,6 +50,7 @@ function DesktopApp() {
     choose(undefined);
     task.reset();
     showSettings(false);
+    showVisual(false);
     showAuthor(true);
     setDrafts([next, ...drafts.filter((d) => d.id !== next.id && hasContent(d))]);
   }
@@ -76,11 +79,12 @@ function DesktopApp() {
   function back() {
     select(undefined);
     choose(undefined);
+    showVisual(false);
     showAuthor(false);
     task.reset();
     showSettings(false);
   }
-  if (!catalog.data?.catalog && !settings && !active && !custom && !author) {
+  if (!catalog.data?.catalog && !settings && !active && !custom && !author && !visual) {
     return (
       <AppWindow className="desktop">
         {!catalog.data && busy ? (
@@ -119,6 +123,7 @@ function DesktopApp() {
       )}
       <div className="window-body" hidden={tour}>
         <WorkspaceSidebar
+          visual={visual && !settings}
           settings={settings}
           active={author && !settings}
           busy={task.kind === 'chat' || task.kind === 'prepare'}
@@ -130,7 +135,12 @@ function DesktopApp() {
           }}
           navigate={(next) => {
             if (next === 'settings') showSettings(true);
-            else if (next === 'chat') {
+            else if (next === 'visual') {
+              if (!visual) {
+                back();
+                showVisual(true);
+              } else showSettings(false);
+            } else if (next === 'chat') {
               if (hasContent(draft)) open(draft);
               else fresh();
             } else back();
@@ -148,7 +158,19 @@ function DesktopApp() {
         />
         {settings && !tour && preferences}
         <div className="workspace-content" hidden={settings}>
-          {author ? (
+          {visual ? (
+            <LiveVisual
+              task={task}
+              signIn={
+                catalog.data?.accountSupported && catalog.access === 'signedOut' ? (
+                  <Account
+                    disabled={busy || task.pending || !!catalog.data.busy}
+                    onAccess={accountChanged}
+                  />
+                ) : null
+              }
+            />
+          ) : author ? (
             <Author
               trialCasesSupported={!!catalog.data?.trialCasesSupported}
               comparisonSupported={!!catalog.data?.comparisonSupported}

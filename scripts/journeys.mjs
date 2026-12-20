@@ -1,3 +1,4 @@
+import { visualJourney } from './visual-journey.mjs';
 import { waitJourney } from './wait-journey.mjs';
 import { tourJourney } from './tour-journey.mjs';
 import assert from 'node:assert/strict';
@@ -90,7 +91,7 @@ async function checkSidebar(page, nav) {
   for (const mode of ['Fit', 'Real size']) {
     await page.getByRole('button', { name: mode, exact: true }).click();
     const open = await centers();
-    assert.equal(open.length, 6);
+    assert.equal(open.length, 7);
     await click('Collapse sidebar');
     assert.deepEqual(await centers(), open, mode + ' collapsed icons stay in place');
     await click('Expand sidebar');
@@ -488,6 +489,7 @@ async function journeys() {
 }
 try {
   await devCheck();
+  await visualJourney(browser, scan);
   await waitJourney(browser, scan);
   await tourJourney(browser, scan);
   await journeys();

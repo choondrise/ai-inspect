@@ -74,6 +74,15 @@ export const operation = z.discriminatedUnion('kind', [
     choose: z.boolean(),
   }),
   z.strictObject({ kind: z.literal('pick'), multiple: z.boolean() }),
+  z.strictObject({ kind: z.literal('visualPick') }),
+  z.strictObject({
+    kind: z.literal('visualRun'),
+    files: ids.min(1).refine((values) => new Set(values).size === values.length),
+    message: message.shape.text,
+    parent: z.uuid().optional(),
+  }),
+  z.strictObject({ kind: z.literal('visualApprove'), id: z.uuid() }),
+  z.strictObject({ kind: z.literal('visualDiscard'), files: ids }),
   z.strictObject({
     kind: z.literal('edit'),
     id: z.union([z.uuid(), z.enum(['PIREKO', 'WE_KR'])]),

@@ -14,6 +14,19 @@ type Choices = Layouts & Pick<RailSettings, WaitScreen>;
 export type Decision = keyof Choices;
 
 export const screens: Record<Screen, { title: string; caption: string; decision?: Decision }> = {
+  visual: {
+    title: 'Select and instruct',
+    caption:
+      'Select a field, link a source across tabs and add an instruction. All files are fictional.',
+  },
+  visualBusy: {
+    title: 'Processing files',
+    caption: 'Watch a simulated run or cancel to revise the instructions.',
+  },
+  visualReview: {
+    title: 'Verify documents',
+    caption: 'Compare the example outputs with their originals and approve before downloading.',
+  },
   replyWait: {
     title: 'Chat response',
     caption: 'Choose an animation to see the next chat update.',
@@ -142,6 +155,11 @@ export const groups: { label: string; shortcut: string; screens: [Screen, ...Scr
   { label: 'Getting started', shortcut: 'Start', screens: ['welcome', 'tour', 'settings'] },
   { label: 'Run workflows', shortcut: 'Run', screens: ['catalog', 'setup', 'result'] },
   { label: 'Author workflows', shortcut: 'Author', screens: ['chat', 'trial'] },
+  {
+    label: 'Visual processing',
+    shortcut: 'Visual',
+    screens: ['visual', 'visualBusy', 'visualReview'],
+  },
   {
     label: 'Waiting feedback',
     shortcut: 'Wait',

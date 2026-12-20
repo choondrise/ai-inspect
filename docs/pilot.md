@@ -68,3 +68,13 @@ Each invitation is single use and expires exactly seven days after issuance. Red
 Plan a trusted Choondrise service to resolve a code to the right server and its verified identity. Keep documents and permanent credentials off this service. Before implementation, review code entropy and online guessing over the full week, attempts across many clients, throttling, secure storage of short-code verifiers and redaction from logs. Verify server identity before exchanging the invitation for a device credential. Store it with Electron’s encrypted settings. Preserve any working connection after failed setup. Proposed device management includes listing and revoking individual installations. Device limits remain open.
 
 Before launch, test fresh Store installation, misdirected and expired codes, parallel redemption, offline recovery, replacement, revocation and reconnection after restart. Provide a disposable review environment for certification. Allow up to three business days for [Microsoft MSIX certification](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/app-certification-process) after submission and time for any resubmissions.
+
+## Visual processing
+
+The offline design review simulates a single processing session using fictional DOCX and XLSX files. Example outputs are fixed. No files are read, uploaded or written. The Issue scenario requires resolving a source before processing.
+
+In both the prototype and the deployed product, all document views are read-only, including results. Allow selecting content, linking sources across tabs and editing instructions. Apply changes to copies through processing only. Corrections invalidate approval. Require explicit verification before download.
+
+Future **Turn into workflow** should let users deliberately convert a reviewed session into a draft using its original documents, selections, instructions and approved outputs. Follow the existing trial and publication process. Do not publish or retain a workflow from one-time processing.
+
+Visual processing accepts repeated batches in the review. The file picker reads names only and displays synthetic content. Duplicate names receive numbered suffixes. Removing a document requires confirmation and clears instructions that reference it, including source links. Cancelling an addition preserves the previous session. The processing view uses the trial activity component with simulated document-specific steps. For live integration, bind selections to server document IDs and versions, drive the timeline from confirmed events, and replace the sample views with read-only previews.

@@ -132,3 +132,17 @@ Open the pencil beside Run and choose Delete workflow. Check the displayed name 
 The pilot trusts a single server operator. A compromised renderer could try to change the target or submit a stale request. The main process accepts only a known inspection project or a saved UUID with a positive version through the existing restricted IPC channel. It constructs the route and uses the pinned authenticated connection. The server checks availability and the saved version. Only a confirmed server response triggers a catalog refresh. Older servers without deletion support keep the existing editor.
 
 Run `node scripts/smoke-deletion.mjs` after `npm run desktop:build` with a desktop keyring available to exercise deletion against a disposable server.
+
+## Visual processing
+
+Open **Visual processing** on a server with authoring support. AI processing uses the same server account as Authoring. Choose **Add documents** to select DOCX and XLSX files, including additional batches. Previews are made locally from read-only snapshots. Removing a file clears instructions that reference it. Leaving the workspace for another task discards this session. Opening Settings alone preserves it.
+
+1. Click a Word paragraph or drag over text within it. In Excel, select a cell, drag a rectangle, Shift-click the opposite corner or choose a row or column header. Headers cover the displayed worksheet's used extent across pages.
+2. Choose **Select source** and select data in any tab. Repeat for more sources. Describe the change and choose **Add instruction**. Select an existing instruction to revise it. Save or discard the draft before starting.
+3. **Start processing** sends all input snapshots and instructions through the existing authenticated document job API. Answer clarification questions if requested. Stopping does not automatically resubmit. The desktop checks the result manifest, file sizes and hashes before displaying results.
+4. Switch between **Original** and **Processed** and review each output. Green highlights indicate positional text or cell differences when the original can be paired. Insertions can shift later positions. Deletions, style and image changes are not reliably indicated. **Request corrections** clears approval and returns to the original inputs and instructions. Run again after editing.
+5. **Approve results** enables **Download results** for the current batch. Choose a filename for one result or a folder for several. The app never saves automatically. A server-side transfer authorization used to retrieve previews is separate from the user's permission to save.
+
+The local preview reads Word body paragraphs and table text, and Excel sheet names, unformatted values and formulas. No formulas, macros or embedded resources are executed. This is a content preview. Inspect layout, graphics, date formats and calculations in Office before relying on the saved copy. Password-protected documents and unsupported structures are rejected. There is no Syncfusion dependency or license key.
+
+The session accepts up to 128 inputs totaling 24 MiB. Outputs must be DOCX/XLSX totaling at most 24 MiB. Server quotas may be lower. Preview limits per file include 8 MiB of selected XML, 5,000 Word paragraphs, 32 sheets, 5,000 rows and 256 columns per sheet, and 100,000 rectangular cells across the workbook. The complete request including coordinates and quoted selections must fit 12,000 characters. Shorten selections if needed. No workflow or trial is created.
