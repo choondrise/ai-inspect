@@ -211,6 +211,7 @@ test('connection information includes a safe revision and no arbitrary server da
     metadataSupported: false,
     deletionSupported: false,
     authoring: false,
+    visualPreviewSupported: false,
     custom: [],
   });
   assert.deepEqual(fixture.calls, ['/health', '/capabilities']);
@@ -264,10 +265,16 @@ test('catalog negotiates supported features independently and respects saved-onl
     repairVersion: 1,
     workflowMetadataVersion: 1,
   };
-  const supported = catalogFixture({}, features);
+  assert.equal((await catalogFixture({}, features).load()).visualPreviewSupported, false);
+  assert.equal(
+    (await catalogFixture({}, { ...features, visualPreview: 2 }).load()).visualPreviewSupported,
+    false,
+  );
+  const supported = catalogFixture({}, { ...features, visualPreview: 1 });
   const reply = await supported.load();
   assert.ok(
     reply.authoring &&
+      reply.visualPreviewSupported &&
       reply.trialCasesSupported &&
       reply.accountSupported &&
       reply.repairSupported &&
@@ -278,6 +285,7 @@ test('catalog negotiates supported features independently and respects saved-onl
     const fixture = catalogFixture({}, { ...features, [key]: 2 });
     const old = await fixture.load();
     assert.equal(old.authoring, false);
+    assert.equal(old.visualPreviewSupported, false);
     assert.equal(old.trialCasesSupported, false);
     assert.equal(old.repairSupported, false);
     assert.equal(old.accountSupported, true);

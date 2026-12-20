@@ -1,0 +1,11 @@
+.visual-document {
+  min-height: 0;
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+}
+.visual-document .e-add-sheet-tab {
+  display: none;
+}

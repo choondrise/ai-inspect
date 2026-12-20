@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { CloudUpload, PanelRight, Trash2 } from 'lucide-react';
@@ -45,6 +45,14 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
   const [question, setQuestion] = useState<Execution>();
   const [original, showOriginal] = useState(false);
   const [approved, approve] = useState(false);
+  const [displayed, setDisplayed] = useState<string[]>([]);
+  const reportDisplay = useCallback((id: string, success: boolean) => {
+    setDisplayed((ids) => {
+      if (ids.includes(id) === success) return ids;
+      return success ? [...ids, id] : ids.filter((v) => v !== id);
+    });
+  }, []);
+  const reviewed = result?.docs.every((d) => displayed.includes(d.id));
   const [current, choose] = useState<string>();
   const [sheet, setSheet] = useState('');
   const [offset, move] = useState(0);
@@ -122,11 +130,6 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
     setLink(false);
     reset({ text: r.text });
     go(r.target.file, r.target.sheet, r.target.y);
-    requestAnimationFrame(() =>
-      document
-        .querySelector('.vp [data-picked=true], .vp-book td [aria-pressed=true]')
-        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
-    );
   }
   function process(answer?: string) {
     let prompt: string;
@@ -163,6 +166,7 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
         try {
           const batch = readBatch(reply.visualFiles ?? []);
           if (!batch.length || !reply.execution) throw new Error();
+          setDisplayed([]);
           setResult({ execution: reply.execution, docs: batch });
           approve(false);
           showOriginal(false);
@@ -218,8 +222,8 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
         <h1>{title}</h1>
         <p>
           {l(
-            'Select read-only Word and Excel files. Starting processing sends all selected files to your server.',
-            'Odaberite Word i Excel datoteke za čitanje. Pokretanjem obrade šaljete sve odabrane datoteke na poslužitelj.',
+            'Adding Word and Excel files uploads them to your server for read-only preview. Processing starts when you choose Start processing.',
+            'Dodavanjem Word i Excel datoteka šaljete ih na poslužitelj radi pregleda. Obradu pokrećete zasebno.',
           )}
         </p>
         <Button tone="primary" disabled={task.pending} onClick={pick}>
@@ -274,7 +278,8 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
             remove={(name) => setRemoving(inputs.find((d) => d.name === name))}
           />
           <VisualDocument
-            key={doc.id + ':' + sheet + ':' + Math.floor(offset / 100)}
+            key={doc.id}
+            {...(result && !original ? { onDisplayed: reportDisplay } : {})}
             doc={doc}
             file={file}
             sheet={sheet}
@@ -298,8 +303,8 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
             {link
               ? l('Select a source in any document.', 'Odaberite izvor u bilo kojem dokumentu.')
               : l(
-                  'Content preview only. Formatting and images are omitted.',
-                  'Pregled sadržaja bez oblikovanja i slika.',
+                  'Read-only server preview. Fonts and page breaks may differ.',
+                  'Pregled s poslužitelja samo za čitanje. Fontovi i prijelomi stranica mogu se razlikovati.',
                 )}
           </div>
         </div>
@@ -313,12 +318,17 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
                   <>
                     <h2>{l('Review changes', 'Pregled promjena')}</h2>
                     <p>{result.execution.summary}</p>
-                    {source && (
+                    {!reviewed && (
                       <small>
                         {l(
-                          'Green marks show differing values by position against ',
-                          'Zeleno označava razlike po položaju u odnosu na ',
+                          'Open each result to enable approval.',
+                          'Otvorite svaki rezultat za odobrenje.',
                         )}
+                      </small>
+                    )}
+                    {source && (
+                      <small>
+                        {l('Compare with the original file ', 'Usporedite s izvornikom ')}
                         {source.name}
                       </small>
                     )}
@@ -449,7 +459,7 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
                     <>
                       {!approved && (
                         <Button
-                          disabled={original}
+                          disabled={original || !reviewed}
                           onClick={() =>
                             task.run({ kind: 'visualApprove', id: result.execution.id }, () =>
                               approve(true),
@@ -461,7 +471,7 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
                       )}
                       <Button
                         tone="primary"
-                        disabled={!approved || original}
+                        disabled={!approved || original || !reviewed}
                         onClick={() =>
                           task.run({
                             kind: 'download',

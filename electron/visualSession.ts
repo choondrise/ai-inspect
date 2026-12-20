@@ -1,18 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { extname } from 'node:path';
-import type { Reply, VisualFile } from '../src/desktop/contract';
+import { visualPreview, type Reply, type VisualFile } from '../src/desktop/contract';
 import type { Operation } from '../src/desktop/workflow';
-import { inspectFile, readSelected } from './files';
+import { inspectFile, readSelected, type LocalFile } from './files';
 import { digest, Problem } from './network';
 import type { Reports } from './report';
 import type { Result } from './jobs';
 
+const maxPreviewBytes = 32 * 1024 * 1024;
+type Snapshot = { name: string; bytes: Buffer; previewSize: number };
 const maxBytes = 24 * 1024 * 1024;
 type Run = Extract<Operation, { kind: 'visualRun' }>;
 
 // Visual inputs and results deliberately never enter authoring history or trial registries.
 export class VisualSession {
-  private inputs = new Map<string, VisualFile>();
+  private inputs = new Map<string, Snapshot>();
   private question?: { id: string; questionId: string; files: string[] };
   private result?: Result;
   private approved = false;
@@ -31,31 +33,68 @@ export class VisualSession {
   private check(epoch: number) {
     if (epoch !== this.epoch) throw new Problem('Visual processing session changed.');
   }
+  private async convert(name: string, bytes: Buffer, signal: AbortSignal, used: number) {
+    const extension = extname(name).slice(1).toLowerCase();
+    const response = await this.jobs.api.call('/v1/visual-preview/' + extension, {
+      method: 'POST',
+      body: bytes,
+      signal,
+      max: maxPreviewBytes,
+    });
+    signal.throwIfAborted();
+    const preview = visualPreview.safeParse(response);
+    if (
+      !preview.success ||
+      preview.data.format !== (extension === 'docx' ? 'sfdt' : 'spreadsheet') ||
+      !preview.data.data.trim()
+    )
+      throw new Problem('Invalid document preview from the server.');
+    const size = Buffer.byteLength(preview.data.data);
+    if (used + size > maxPreviewBytes)
+      throw new Problem('Document previews exceed 32 MiB combined.');
+    return { preview: preview.data, size };
+  }
   async pick(): Promise<Reply> {
     const epoch = this.epoch;
     const paths = await this.choose();
     this.check(epoch);
     if (!paths.length) return { visualFiles: [] };
     if (paths.length + this.inputs.size > 128) throw new Problem('Select up to 128 files.');
-    let size = Array.from(this.inputs.values()).reduce((sum, f) => sum + f.bytes.byteLength, 0);
-    const visualFiles: VisualFile[] = [];
+    const prior = Array.from(this.inputs.values());
+    let size = prior.reduce((sum, f) => sum + f.bytes.byteLength, 0);
+    let used = prior.reduce((sum, f) => sum + f.previewSize, 0);
+    const files: LocalFile[] = [];
     for (const path of paths) {
       const file = await (/\.xls[xm]?$/i.test(path)
         ? inspectFile(path, 'workbook', ['.xls', '.xlsm', '.xlsx'])
         : inspectFile(path, 'previous'));
       size += file.size;
       if (size > maxBytes) throw new Problem('Visual processing inputs exceed 24 MiB.');
-      const bytes = new Uint8Array(file.size);
-      await readSelected(file, new AbortController().signal, 1024 * 1024, (chunk, offset) => {
-        bytes.set(chunk, offset);
-        return Promise.resolve();
-      });
-      this.check(epoch);
-      visualFiles.push({ id: file.id, name: file.name, bytes });
+      files.push(file);
     }
+    const snapshots = new Map<string, Snapshot>();
+    const visualFiles = await this.jobs.operation('uploading', async (signal) => {
+      const previews: VisualFile[] = [];
+      for (const file of files) {
+        this.check(epoch);
+        const bytes = Buffer.alloc(file.size);
+        await readSelected(file, signal, 1024 * 1024, (chunk, offset) => {
+          bytes.set(chunk, offset);
+          return Promise.resolve();
+        });
+        this.check(epoch);
+        const { id, name } = file;
+        const { preview, size } = await this.convert(name, bytes, signal, used);
+        used += size;
+        snapshots.set(id, { name, bytes, previewSize: size });
+        previews.push({ id, name, preview });
+      }
+      return previews;
+    });
+    this.check(epoch);
     this.discard([]);
-    // Snapshot once. Upload precisely what was previewed even if the original is later modified.
-    for (const file of visualFiles) this.inputs.set(file.id, file);
+    // Commit the batch only after every conversion succeeds. No raw bytes cross IPC.
+    for (const [id, snapshot] of snapshots) this.inputs.set(id, snapshot);
     return { visualFiles };
   }
   async run(op: Run): Promise<Reply> {
@@ -71,7 +110,7 @@ export class VisualSession {
     const inputs = op.files.map((id, i) => {
       const selected = this.inputs.get(id);
       if (!selected) throw new Problem('Choose the files again.');
-      const bytes = Buffer.from(selected.bytes);
+      const bytes = selected.bytes;
       return {
         file: { name: selected.name, bytes, size: bytes.length },
         name: 'input_' + String(i + 1).padStart(2, '0') + extname(selected.name).toLowerCase(),
@@ -104,6 +143,7 @@ export class VisualSession {
       );
     const visualFiles = await this.jobs.operation('downloading', async (signal) => {
       const previews: VisualFile[] = [];
+      let used = 0;
       for (const [index, item] of job.outputs.entries()) {
         this.check(epoch);
         const parts: Buffer[] = [];
@@ -114,7 +154,10 @@ export class VisualSession {
         const bytes = Buffer.concat(parts);
         if (bytes.length !== item.size || digest(bytes) !== item.sha256)
           throw new Problem('Result verification failed.');
-        previews.push({ id: randomUUID(), name: item.name, bytes: new Uint8Array(bytes) });
+        this.check(epoch);
+        const { preview, size } = await this.convert(item.name, bytes, signal, used);
+        used += size;
+        previews.push({ id: randomUUID(), name: item.name, preview });
       }
       return previews;
     });

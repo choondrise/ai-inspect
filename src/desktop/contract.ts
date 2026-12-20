@@ -66,9 +66,17 @@ export const accountState = z.strictObject({
     .regex(/^[A-Za-z0-9-]{4,32}$/)
     .optional(),
 });
-export type VisualFile = { id: string; name: string; bytes: Uint8Array };
+export const visualPreview = z.strictObject({
+  format: z.enum(['sfdt', 'spreadsheet']),
+  data: z
+    .string()
+    .min(1)
+    .max(32 * 1024 * 1024),
+});
+export type VisualFile = { id: string; name: string; preview: z.infer<typeof visualPreview> };
 export type Reply = {
   visualFiles?: VisualFile[];
+  visualPreviewSupported?: boolean;
   connection?: 'unconfigured' | 'online' | 'busy' | 'maintenance' | 'incompatible' | 'offline';
   endpoint?: string;
   revision?: string;
