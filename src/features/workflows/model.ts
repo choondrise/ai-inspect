@@ -1,7 +1,17 @@
 import { z } from 'zod';
 
 export type Screen =
-  'welcome' | 'tour' | 'settings' | 'catalog' | 'setup' | 'result' | 'chat' | 'trial';
+  | 'welcome'
+  | 'tour'
+  | 'settings'
+  | 'catalog'
+  | 'setup'
+  | 'result'
+  | 'chat'
+  | 'trial'
+  | 'visual'
+  | 'visualBusy'
+  | 'visualReview';
 export type Scenario = 'example' | 'empty' | 'issue';
 export const layoutOptions = {
   welcome: z.enum(['split', 'center']),

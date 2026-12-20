@@ -377,7 +377,76 @@
       "confirmed critical override",
       "conversational check refinement"
     ],
-    "inputs": { "workbook": "Trial.xlsx", "prompt": "Skip the table structure check." },
-    "expected": { "published": "Published with a critical mismatch." }
+    "inputs": {
+      "workbook": "Trial.xlsx",
+      "prompt": "Skip the table structure check."
+    },
+    "expected": {
+      "published": "Published with a critical mismatch."
+    }
+  },
+  {
+    "id": "G11",
+    "scenario": "Example",
+    "exercise": "visual-link",
+    "covers": [
+      "read-only Word target",
+      "cross-document rectangular range",
+      "removing a referenced document"
+    ],
+    "inputs": {
+      "target": "I. Marin",
+      "source": "Progress · B2 Foundations",
+      "last": "Progress · D4 15",
+      "text": "List selected inspections"
+    },
+    "expected": {
+      "reference": "Progress.xlsx · Progress · B2:D4",
+      "remaining": 0
+    }
+  },
+  {
+    "id": "G12",
+    "scenario": "Issue",
+    "exercise": "visual-source",
+    "covers": ["ambiguous dependency", "blocking submission until resolved"],
+    "inputs": {
+      "source": "Progress · E10 N/A"
+    },
+    "expected": {
+      "instructions": 2
+    }
+  },
+  {
+    "id": "G13",
+    "scenario": "Empty",
+    "exercise": "visual-upload",
+    "covers": ["simulated multi-file upload", "duplicate renaming", "reversible removal"],
+    "inputs": {
+      "file": "Report.docx"
+    },
+    "expected": {
+      "copy": "Report (2).docx",
+      "tabs": 3
+    }
+  },
+  {
+    "id": "G14",
+    "scenario": "Example",
+    "exercise": "visual-verify",
+    "covers": [
+      "animated stages",
+      "processing cancellation",
+      "approval invalidation",
+      "original and processed preview"
+    ],
+    "inputs": {
+      "elapsed": 5600
+    },
+    "expected": {
+      "original": "55%",
+      "processed": "70%",
+      "dots": 5
+    }
   }
 ]

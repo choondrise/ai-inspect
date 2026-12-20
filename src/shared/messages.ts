@@ -5,6 +5,18 @@ import { LABELS } from './labels';
 const messages = new Map<string, string>(
   Object.entries({
     ...LABELS,
+    'Visual processing session changed.': 'Sesija vizualne obrade se promijenila.',
+    'Select up to 128 files.': 'Odaberite najviše 128 datoteka.',
+    'Visual processing inputs exceed 24 MiB.':
+      'Ulazne datoteke za vizualnu obradu premašuju 24 MiB.',
+    'Start visual processing again.': 'Ponovno pokrenite vizualnu obradu.',
+    'No documents were returned. Refine the instructions.':
+      'Nema izlaznih dokumenata. Doradite upute.',
+    'Visual results must be DOCX or XLSX files up to 24 MiB combined.':
+      'Rezultati moraju biti DOCX ili XLSX datoteke ukupne veličine do 24 MiB.',
+    'Result verification failed.': 'Provjera rezultata nije uspjela.',
+    'Review the current results first.': 'Prvo pregledajte trenutne rezultate.',
+    'Approve results before downloading.': 'Odobrite rezultate prije preuzimanja.',
     'Enter a description.': 'Unesite opis.',
     'Use 80 characters or fewer.': 'Upotrijebite najviše 80 znakova.',
     'Enter a draft name.': 'Unesite naziv nacrta.',

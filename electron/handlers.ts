@@ -83,6 +83,11 @@ export class Desktop {
       this.stop();
       return {};
     }
+    // Session teardown must also invalidate previews whose IPC request is still in flight.
+    if (cmd.action === 'workflow' && cmd.operation.kind === 'visualDiscard') {
+      this.workflows?.discardVisual(cmd.operation.files);
+      return {};
+    }
     if (this.pending) return { error: 'Another operation is in progress.' };
     this.pending = true;
     if (this.reports) this.reports.failedCase = undefined;

@@ -66,7 +66,9 @@ export const accountState = z.strictObject({
     .regex(/^[A-Za-z0-9-]{4,32}$/)
     .optional(),
 });
+export type VisualFile = { id: string; name: string; bytes: Uint8Array };
 export type Reply = {
+  visualFiles?: VisualFile[];
   connection?: 'unconfigured' | 'online' | 'busy' | 'maintenance' | 'incompatible' | 'offline';
   endpoint?: string;
   revision?: string;

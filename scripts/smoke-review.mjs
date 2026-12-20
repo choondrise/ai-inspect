@@ -1234,7 +1234,64 @@ async function overrideTrial(page, { inputs, expected }) {
   assert.match(await message.inputValue(), /change the automatic checks/);
 }
 
+async function visualGolden(page, { exercise, inputs, expected }) {
+  const { button } = controls(page);
+  const click = (name) => button(name).click();
+  await click('Visual');
+  const rules = page.locator('.vp-rule');
+  if (exercise === 'visual-link') {
+    await click('Report.docx');
+    await click(inputs.target);
+    await click('Select source');
+    await click('Progress.xlsx');
+    await button(inputs.source).dragTo(button(inputs.last));
+    await button('Remove ' + expected.reference).waitFor();
+    await page.locator('.vp textarea').fill(inputs.text);
+    await click('Add instruction');
+    await click('Remove Progress.xlsx');
+    await page.getByRole('dialog').getByText(inputs.text).waitFor();
+    await click('Remove document');
+    assert.equal(await rules.count(), expected.remaining);
+    assert.ok(await button('Start processing').isDisabled());
+  } else if (exercise === 'visual-source') {
+    assert.ok(await button('Start processing').isDisabled());
+    await click('Choose source');
+    await click(inputs.source);
+    await click('Save changes');
+    assert.equal(await rules.count(), expected.instructions);
+    assert.ok(await button('Start processing').isEnabled());
+  } else if (exercise === 'visual-upload') {
+    await click('Upload example documents');
+    await page.clock.runFor(1900);
+    await click('Add documents');
+    await page.getByRole('dialog').getByRole('button', { name: inputs.file }).click();
+    await page.clock.runFor(1900);
+    await click('Remove ' + expected.copy);
+    await click('Cancel');
+    assert.equal(await page.locator('.vp-tab').count(), expected.tabs);
+  } else {
+    await click('Start processing');
+    assert.equal(await page.locator('.activity-dot').count(), expected.dots);
+    await click('Cancel');
+    await click('Start processing');
+    await page.clock.runFor(inputs.elapsed);
+    await page.locator('.vp-paper').getByText(expected.processed, { exact: true }).waitFor();
+    await click('Original');
+    await page.locator('.vp-paper').getByText(expected.original, { exact: true }).waitFor();
+    await click('Processed');
+    await click('Approve results');
+    assert.ok(await button('Download results').isEnabled());
+    await click('Request corrections');
+    await click('Start processing');
+    await page.clock.runFor(inputs.elapsed);
+    assert.ok(await button('Download results').isDisabled());
+  }
+}
 const exercises = {
+  'visual-link': visualGolden,
+  'visual-source': visualGolden,
+  'visual-upload': visualGolden,
+  'visual-verify': visualGolden,
   'override-trial': overrideTrial,
   Example: example,
   Empty: empty,

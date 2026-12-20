@@ -1,3 +1,4 @@
+import { VisualProcessing } from './visual/VisualProcessing';
 import { OpenReply } from '../../shared/ActivityPanel';
 import { DemoActivity, runDuration, finishDuration } from './DemoActivity';
 import type { RailSettings, WaitScreen } from '../../shared/railSettings';
@@ -605,6 +606,7 @@ function Session({ rail, content, screen, layouts, scenario, onNavigate }: Works
       ) : (
         <div className="window-body" lang={locale}>
           <WorkspaceSidebar
+            visual={screen.startsWith('visual')}
             settings={screen === 'settings'}
             navigate={navigate}
             busy={turn === 'running' || trialBusy}
@@ -625,6 +627,8 @@ function Session({ rail, content, screen, layouts, scenario, onNavigate }: Works
           >
             {content ? (
               content(openExample)
+            ) : screen === 'visual' || screen === 'visualBusy' || screen === 'visualReview' ? (
+              <VisualProcessing preset={rail.reviewWait} entry={screen} scenario={scenario} />
             ) : screen === 'settings' ? (
               <Settings
                 layout={layouts.settings}

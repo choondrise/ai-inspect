@@ -101,3 +101,29 @@
 .desktop .checks p {
   overflow-wrap: anywhere;
 }
+.desktop .vp {
+  min-width: 0;
+  min-height: 0;
+}
+.desktop .vp-activity .feedback-layout {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.desktop .vp .visual-paragraph {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-bottom: var(--s3);
+}
+.desktop .vp-book td button {
+  max-width: 28rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 5rem;
+}
+.desktop .app-nav > button[aria-label='Visual processing'],
+.desktop .app-nav > button[aria-label='Vizualna obrada'] {
+  line-height: 1.2;
+  padding-block: 0;
+}
