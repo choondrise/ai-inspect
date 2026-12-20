@@ -49,8 +49,20 @@ async function fixture(t) {
     outputs: [{ name: 'output.docx', size: output.length, sha256: digest(output) }],
     resultHash: digest('result-manifest'),
   };
+  const conversions = [];
   const reports = new Reports({
     call: async (path, options) => {
+      if (path.startsWith('/v1/visual-preview/')) {
+        assert.equal(options.method, 'POST');
+        assert.equal(options.max, 32 * 1024 * 1024);
+        assert.ok(Buffer.isBuffer(options.body));
+        assert.equal(options.signal.aborted, false);
+        conversions.push([path, options.body.toString()]);
+        return {
+          format: path.endsWith('/docx') ? 'sfdt' : 'spreadsheet',
+          data: '{"converted":true}',
+        };
+      }
       if (path === '/jobs/' + id + '/approve') {
         assert.equal(options.body.resultHash, job.resultHash);
         return {};
@@ -62,18 +74,18 @@ async function fixture(t) {
   reports.submit = async () => job;
   const visual = new VisualSession(reports, async () => paths);
   const run = (files) => ({ kind: 'visualRun', files, message: 'Fill fields' });
-  return { visual, reports, job, paths, run };
+  return { visual, reports, job, paths, run, conversions };
 }
 
 test('visual run uploads the selected snapshots, handles a bound clarification and gates saving', async (t) => {
-  const { visual, job, paths, reports, run } = await fixture(t);
+  const { visual, job, paths, reports, run, conversions } = await fixture(t);
   const picked = (await visual.pick()).visualFiles;
   const files = picked.map((f) => f.id);
   assert.deepEqual(
     picked.map((f) => f.name),
     ['sample.XLSX', 'report.docx'],
   );
-  assert.deepEqual(Object.keys(picked[0]).sort(), ['bytes', 'id', 'name']);
+  assert.deepEqual(Object.keys(picked[0]).sort(), ['id', 'name', 'preview']);
   await writeFile(paths[0], 'changed');
   const question = { id: randomUUID(), question: 'Which date?' };
   reports.submit = async (start) => {
@@ -100,7 +112,13 @@ test('visual run uploads the selected snapshots, handles a bound clarification a
     return job;
   };
   const preview = await visual.run(reply);
-  assert.equal(Buffer.from(preview.visualFiles[0].bytes).toString(), 'result');
+  assert.deepEqual(Object.keys(preview.visualFiles[0]).sort(), ['id', 'name', 'preview']);
+  assert.deepEqual(preview.visualFiles[0].preview, { format: 'sfdt', data: '{"converted":true}' });
+  assert.deepEqual(conversions, [
+    ['/v1/visual-preview/xlsx', 'input1'],
+    ['/v1/visual-preview/docx', 'input2'],
+    ['/v1/visual-preview/docx', 'result'],
+  ]);
   assert.deepEqual(preview.execution.outputs, ['output.docx']);
   assert.throws(() => visual.approvedResult(job.id), /Approve/);
   assert.throws(() => visual.approve(randomUUID()));
@@ -139,8 +157,8 @@ test('refuse unsupported, oversized, tampered, and stale visual documents', asyn
   paths.length = 0;
   assert.deepEqual(await visual.pick(), { visualFiles: [] });
 });
-test('keep legacy and macro-enabled Excel names and output bytes through approval', async (t) => {
-  const { visual, job, paths, run } = await fixture(t);
+test('keep legacy and macro-enabled Excel names and convert only verified output bytes', async (t) => {
+  const { visual, job, paths, run, reports, conversions } = await fixture(t);
   paths[0] += '.xls';
   paths[1] += '.xlsm';
   for (const path of paths) await writeFile(path, 'synthetic');
@@ -150,6 +168,7 @@ test('keep legacy and macro-enabled Excel names and output bytes through approva
     job.outputs[0].name = 'output.' + ext;
     const session = new VisualSession(
       {
+        api: reports.api,
         submit: async ({ inputs }) => {
           assert.deepEqual(
             inputs.map((i) => i.name),
@@ -165,9 +184,59 @@ test('keep legacy and macro-enabled Excel names and output bytes through approva
     const files = (await session.pick()).visualFiles;
     const reply = await session.run(run(files.map((f) => f.id)));
     assert.equal(reply.visualFiles[0].name, 'output.' + ext);
-    assert.equal(Buffer.from(reply.visualFiles[0].bytes).toString(), 'result');
+    assert.equal(reply.visualFiles[0].preview.format, 'spreadsheet');
+    assert.deepEqual(conversions.slice(-3), [
+      ['/v1/visual-preview/xls', 'synthetic'],
+      ['/v1/visual-preview/xlsm', 'synthetic'],
+      ['/v1/visual-preview/' + ext, 'result'],
+    ]);
     session.approve(job.id);
     assert.equal(session.approvedResult(job.id), job);
   }
   visual.discard(ids);
+});
+
+test('fail closed when preview conversion is unavailable or malformed', async (t) => {
+  const { visual, reports, job, run, conversions } = await fixture(t);
+  const files = (await visual.pick()).visualFiles.map((f) => f.id);
+  const original = reports.api.call;
+  for (const payload of [
+    null,
+    { format: 'sfdt', data: 'wrong type' },
+    { format: 'spreadsheet', data: '    ' },
+    { format: 'spreadsheet', data: '{}', bytes: 'unexpected' },
+  ]) {
+    reports.api.call = async () => payload;
+    await assert.rejects(visual.pick(), /Invalid document preview/);
+  }
+  reports.api.call = async (path, op) => {
+    if (path.endsWith('/docx')) throw new Error('converter unavailable');
+    return original(path, op);
+  };
+  await assert.rejects(visual.pick(), /converter unavailable/);
+  await assert.rejects(visual.run(run(files)), /converter unavailable/);
+  assert.throws(() => visual.approve(job.id));
+  const count = conversions.length;
+  job.outputs[0].sha256 = digest('other');
+  reports.api.call = original;
+  await assert.rejects(visual.run(run(files)), /verification failed/);
+  assert.equal(conversions.length, count);
+  assert.throws(() => visual.approve(job.id));
+});
+test('stop and teardown invalidate in-flight preview requests', async (t) => {
+  const { visual, reports } = await fixture(t);
+  const original = reports.api.call;
+  reports.api.call = async (path, op) => {
+    const result = await original(path, op);
+    reports.stop();
+    return result;
+  };
+  await assert.rejects(visual.pick(), { name: 'AbortError' });
+  assert.equal(reports.status.stage, 'idle');
+  reports.api.call = async (path, op) => {
+    const result = await original(path, op);
+    visual.discard([]);
+    return result;
+  };
+  await assert.rejects(visual.pick(), /session changed/);
 });

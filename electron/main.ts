@@ -12,7 +12,7 @@ const resources = new Map([
   ['app.css', 'text/css'],
 ]);
 const policy =
-  "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+  "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self' data:; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 app.setName('AI Inspect');
 if (app.isPackaged) {
   for (const flag of ['remote-debugging-port', 'remote-debugging-pipe', 'remote-debugging-address'])

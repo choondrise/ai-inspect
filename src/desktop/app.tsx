@@ -1,3 +1,6 @@
+import '@syncfusion/ej2-fluent2-theme/styles/document-editor/index.css';
+import '@syncfusion/ej2-fluent2-theme/styles/spreadsheet/index.css';
+import { registerLicense } from '@syncfusion/ej2-base';
 import { LanguageProvider } from './LanguageProvider';
 import { useLanguage } from '../shared/language';
 import { AppWindow } from '../features/workflows/AppDialog';
@@ -23,6 +26,8 @@ import type { Card, Reply } from './contract';
 import '../app/styles.css';
 import './desktop.css';
 
+declare const __SYNCFUSION_KEY__: string;
+if (__SYNCFUSION_KEY__) registerLicense(__SYNCFUSION_KEY__);
 const client = new QueryClient({
   defaultOptions: {
     queries: {
@@ -123,7 +128,7 @@ function DesktopApp() {
       )}
       <div className="window-body" hidden={tour}>
         <WorkspaceSidebar
-          visual={visual && !settings}
+          {...(catalog.data?.visualPreviewSupported ? { visual: visual && !settings } : {})}
           settings={settings}
           active={author && !settings}
           busy={task.kind === 'chat' || task.kind === 'prepare'}

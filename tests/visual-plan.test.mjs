@@ -10,24 +10,18 @@ import {
 const word = {
   id: 'w',
   name: 'Source.docx',
-  data: {
-    kind: 'word',
-    blocks: [
-      { location: 'Body paragraph 1', text: 'Value: 17' },
-      { location: 'Body paragraph 2', text: 'Value: 17' },
-    ],
-  },
+  data: { format: 'sfdt', data: '{}' },
 };
-const excel = {
-  id: 'x',
-  name: 'Source.xlsx',
-  data: {
-    kind: 'excel',
-    sheets: [{ name: 'Totals', rows: [Array(31).fill(''), Array(31).fill('')] }],
-  },
-};
+const excel = { id: 'x', name: 'Source.xlsx', data: { format: 'spreadsheet', data: '{}' } };
+function quote(name, block) {
+  return {
+    ...field(name, '17', block, 7),
+    startOffset: '0;' + block + ';7',
+    endOffset: '0;' + block + ';9',
+  };
+}
 const rule = {
-  target: field(word.name, '17', 1, 7),
+  target: quote(word.name, 1),
   sources: [range('Totals', 30, 1, 25, 0, excel.name)],
   text: 'Use the total.',
 };
@@ -37,9 +31,8 @@ test('visual prompt binds repeated text and reverse wide ranges to the right fil
     {
       target: {
         file: 'input_02.docx',
-        location: 'Body paragraph 2',
-        start: 7,
-        end: 9,
+        startOffset: '0;1;7',
+        endOffset: '0;1;9',
         quote: '17',
       },
       sources: [{ file: 'input_01.xlsx', sheet: 'Totals', range: 'Z1:AE2' }],
@@ -56,7 +49,7 @@ test('visual prompt binds repeated text and reverse wide ranges to the right fil
     () =>
       visualMessage(
         [word, excel],
-        [{ ...rule, sources: [range('Other', 0, 0, 0, 0, excel.name)] }],
+        [{ ...rule, sources: [range('Totals', 0, 0, 16384, 0, excel.name)] }],
       ),
     /Invalid spreadsheet/,
   );
@@ -69,7 +62,7 @@ test('bind Word data to Excel or another Word target without relying on filename
       sources: [rule.target],
       text: 'Copy the value.',
     },
-    { target: field(other.name, '17', 0, 7), sources: [rule.target], text: 'Use the same value.' },
+    { target: quote(other.name, 0), sources: [rule.target], text: 'Use the same value.' },
   ];
   const inputs = [word, excel, other];
   const plan = JSON.parse(visualMessage(inputs, rules).split('\n').at(-1));

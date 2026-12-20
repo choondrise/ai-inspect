@@ -28,6 +28,7 @@ export type Credentials = z.infer<typeof credentials>;
 export const digest = (data: Buffer | string) => createHash('sha256').update(data).digest('hex');
 export const limits = z.object({
   inputFormats: z.array(z.string()).optional(),
+  visualPreview: z.int().nonnegative().optional(),
   accountVersion: z.int().nonnegative().optional(),
   repairVersion: z.int().nonnegative().optional(),
   comparisonVersion: z.int().nonnegative().optional(),
@@ -62,7 +63,7 @@ export const health = z.object({
     .catch(undefined),
 });
 type Options = {
-  method?: 'PUT' | 'DELETE';
+  method?: 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
   receive?: (chunk: Buffer) => Promise<void>;
@@ -120,6 +121,13 @@ export class Api {
         throw new Problem('Workflow changed. Refresh workflows.');
       if (code === 401)
         throw new OfflineProblem('Authentication required. Check the installation settings.');
+      if (path.startsWith('/v1/visual-preview/')) {
+        if (code === 404 || code === 503)
+          throw new Problem('Document previews are unavailable. Contact the server operator.');
+        if (code === 429) throw new Problem('Too many previews. Wait a minute and try again.');
+        if (code === 422)
+          throw new Problem('Unable to preview this file. Check its format and contents.');
+      }
       throw new Problem(
         new Map([
           [409, 'Server busy or request changed. Refresh workflows.'],
@@ -175,6 +183,7 @@ export async function readCatalog(api: Pick<Api, 'call'>) {
     ...(revision && { revision }),
     catalog: features.inspectionWorkflows,
     busy,
+    visualPreviewSupported: authoring && features.visualPreview === 1,
     accountSupported: features.accountVersion === 1,
     trialCasesSupported: authoring && features.trialCasesVersion === 1,
     comparisonSupported: authoring && features.comparisonVersion === 1,

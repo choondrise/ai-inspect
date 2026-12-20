@@ -18,6 +18,7 @@ const result = await build({
   bundle: true,
   platform: 'browser',
   define: {
+    __SYNCFUSION_KEY__: JSON.stringify(process.env.SYNCFUSION_JS_LICENSE_KEY ?? ''),
     __SUPPORT__: JSON.stringify(supportConfig(process.env)),
     __APP_VERSION__: JSON.stringify(JSON.parse(await readFile('package.json', 'utf8')).version),
   },
