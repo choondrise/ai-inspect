@@ -66,7 +66,13 @@ export async function visualDesktopSmoke(app, page) {
       if (action === 'workflow') {
         switch (op.kind) {
           case 'visualPick':
-            if (picked) return { visualFiles: [file('fixed')] };
+            if (picked)
+              return {
+                visualFiles: [
+                  file('fixed'),
+                  { id: 'word', name: 'Memo.docx', format: 'sfdt', bytes: 1024 },
+                ],
+              };
             picked = true;
             sending = true;
             return new Promise((resolve) => {
@@ -82,6 +88,32 @@ export async function visualDesktopSmoke(app, page) {
               };
             });
           case 'visualPreview':
+            if (op.id === 'word')
+              return {
+                id: 'word',
+                name: 'Memo.docx',
+                preview: {
+                  format: 'sfdt',
+                  data: JSON.stringify({
+                    sections: [
+                      {
+                        sectionFormat: {
+                          pageWidth: 612,
+                          pageHeight: 792,
+                          leftMargin: 72,
+                          rightMargin: 72,
+                          topMargin: 72,
+                          bottomMargin: 72,
+                        },
+                        blocks: [
+                          { inlines: [{ text: 'First: Check [37]' }] },
+                          { inlines: [{ text: 'Second: Check [37]' }] },
+                        ],
+                      },
+                    ],
+                  }),
+                },
+              };
             return preview(
               op.id,
               op.id === 'result' ? 'Approved' : op.id === 'input' ? 'Pending' : op.id,
@@ -113,7 +145,17 @@ export async function visualDesktopSmoke(app, page) {
                       instructionIndex: 0,
                       options: ['Approved', 'Pending'],
                     },
-                    { prompt: 'What about the second cell?', instructionIndex: 0, options: [] },
+                    {
+                      prompt: 'What about the second cell?',
+                      instructionIndex: 0,
+                      options: [],
+                      issues: [
+                        { file: 'input_02.xlsx', sheet: 'Details', cell: 'A1' },
+                        { file: 'input_02.xlsx', sheet: 'Totals', cell: 'B1' },
+                        { file: 'input_03.xlsx', sheet: 'Totals', cell: 'B1' },
+                        { file: 'input_05.docx', quote: 'Check [37]', occurrence: 2 },
+                      ],
+                    },
                   ],
                 },
               };
@@ -278,6 +320,25 @@ export async function visualDesktopSmoke(app, page) {
   await click('Change here input.xlsx · Totals · A1');
   await selected('A1');
   await click('Next question');
+  assert.equal(await page.locator('.clarify-locations button').count(), 3);
+  await click('Issue 1 two.xlsx · Details · A1');
+  await expectCell('Other');
+  await selected('A1');
+  await click('Issue 2 three.xlsx · Totals · B1');
+  await expectCell('three');
+  await selected('B1');
+  await click('Issue 3 Memo.docx · Check [37]');
+  await page.waitForFunction(() => {
+    const editor = document.querySelector('[data-preview-ready=true] [id^="visual-word-"]')
+      ?.ej2_instances?.[0];
+    return (
+      editor?.selection?.text === 'Check [37]' && editor.selection.startOffset.startsWith('0;1;')
+    );
+  });
+  await click('Issue 1 two.xlsx · Details · A1');
+  await expectCell('Other');
+  await click('input.xlsx');
+  await expectCell('Pending');
   await draft.fill('Keep ');
   await click('Choose source');
   await grid.nth(1).click();
@@ -346,6 +407,6 @@ export async function visualDesktopSmoke(app, page) {
   await click('Start new');
   await button('Add documents').waitFor();
   assert.equal(await page.locator('.e-spreadsheet').count(), 0);
-  assert.equal(await app.evaluate(() => globalThis.visualDiscarded()), 4);
+  assert.equal(await app.evaluate(() => globalThis.visualDiscarded()), 5);
   console.log('Visual session navigation, optional source, download stop/retry and reset passed.');
 }

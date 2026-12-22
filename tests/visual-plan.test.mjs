@@ -101,7 +101,7 @@ test('visual instructions and answers map highlighted sources to exact input coo
   assert.equal(answers[1].sources[1].startOffset, '0;1;7');
   assert.equal(visualAnswers(docs, [{ text: 'Yes', sources: [] }], true), 'Yes');
 });
-test('question links use only submitted selections, with a manual fallback for older jobs', () => {
+test('legacy question links use submitted selections, with a manual fallback for older jobs', () => {
   const execution = { question: 'id', summary: 'Ask', outputs: [] };
   const legacy = liveQuestions(execution, [rule], false);
   assert.equal(legacy[0].prompt, 'Ask');
@@ -127,4 +127,59 @@ test('question links use only submitted selections, with a manual fallback for o
     { text: 'B', sources: [] },
   );
   assert.equal(responseFor(questions[1], { choice: 'manual', text: '  ', sources: [] }), undefined);
+});
+
+import { visualQuestions } from '../src/desktop/workflow.ts';
+test('issue evidence replaces inferred links and stays scoped to the current slide and ordered inputs', () => {
+  const docs = [
+    excel,
+    { ...excel, name: 'Source (2).xlsm' },
+    { ...word, name: 'Notes.docx' },
+    { ...excel, name: 'Archive.xls' },
+  ];
+  const first = { file: 'input_02.xlsm', sheet: "North's ! 2", cell: 'AA37' };
+  const second = { file: 'input_04.xls', sheet: 'Earlier', cell: 'XFD1048576' };
+  const quote = { file: 'input_03.docx', quote: 'Item [37]', occurrence: 2 };
+  const invalid = [
+    null,
+    { ...first, file: '../input_02.xlsm' },
+    { ...first, file: 'input_09.xlsm' },
+    { ...first, cell: 'XFE1' },
+    { ...first, cell: 'XFD1048577' },
+    { ...first, cell: 'A0' },
+    { ...first, cell: 'A1', url: 'https://example.invalid' },
+    { ...quote, file: 'input_01.xlsx' },
+    { ...quote, occurrence: 0 },
+  ];
+  const base = { prompt: 'Which record?', instructionIndex: 0, options: ['A', 'B'] };
+  const questions = visualQuestions.parse([
+    {
+      ...base,
+      issues: [...invalid, first, ...Array(36).fill({ ...first, cell: 'D3' }), second, quote],
+    },
+    { ...base, issues: [{ ...first, cell: 'B5' }] },
+    { ...base, issues: invalid },
+    base,
+  ]);
+  const slides = liveQuestions({ question: 'id', questions }, [rule], false, docs);
+  assert.deepEqual(
+    slides[0].locations.map((l) => l.pick),
+    [
+      range(first.sheet, 26, 36, 26, 36, docs[1].name),
+      range(second.sheet, 16383, 1048575, 16383, 1048575, docs[3].name),
+      { ...field(docs[2].name, quote.quote, 0), occurrence: 2 },
+    ],
+  );
+  assert.equal(slides[1].locations[0].pick.label, first.sheet + ' · B5');
+  assert.deepEqual(slides[2].locations, []);
+  assert.match(slides[2].detail, /No exact/);
+  assert.equal(slides[2].options.length, 2);
+  assert.deepEqual(
+    slides[3].locations.map((l) => l.pick),
+    [rule.target, ...rule.sources],
+  );
+  assert.equal(
+    liveQuestions({ question: 'id', questions }, [rule], true, docs)[0].locations[0].name,
+    'Problem 1',
+  );
 });

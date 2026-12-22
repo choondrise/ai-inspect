@@ -78,3 +78,25 @@ test('Word repeats exact hierarchical offsets and scrolls to the first line even
     [9, 9],
   ]);
 });
+
+test('Word issues select a literal occurrence, clear search and restore the old selection on a miss', () => {
+  const calls = [];
+  const selection = {
+    startOffset: '0;0;1',
+    endOffset: '0;0;2',
+    text: 'Value [37]',
+    select: (...a) => calls.push(a),
+  };
+  const results = { length: 2, index: 0, clear: () => calls.push('clear') };
+  const editor = {
+    selection,
+    search: { searchResults: results, findAll: (...a) => calls.push(a) },
+    documentHelper: { scrollToPosition: () => calls.push('scroll') },
+  };
+  const p = { occurrence: 2, label: selection.text };
+  assert.equal(revealWord(editor, p), true);
+  assert.equal(results.index, 1);
+  assert.deepEqual(calls, [[selection.text, 'CaseSensitive'], 'scroll', 'clear']);
+  assert.equal(revealWord(editor, { ...p, occurrence: 3 }), false);
+  assert.deepEqual(calls.slice(-2), [['0;0;1', '0;0;2'], 'clear']);
+});

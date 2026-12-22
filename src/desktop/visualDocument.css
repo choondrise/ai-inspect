@@ -71,3 +71,13 @@
   margin-bottom: var(--s2);
   color: var(--ink);
 }
+.visual-document .visual-missing {
+  position: absolute;
+  z-index: 5;
+  inset: var(--s3) var(--s3) auto;
+  background: var(--yellow-surface);
+  color: var(--ink);
+  border-radius: var(--radius-sm);
+  padding: var(--s3);
+  pointer-events: none;
+}

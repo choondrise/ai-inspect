@@ -1,3 +1,4 @@
+import { issueLocation } from './issueLocation';
 import { comparison, evidence } from '../features/workflows/comparison';
 import { z } from 'zod';
 import { workflowDetails } from '../features/workflows/model';
@@ -38,6 +39,7 @@ const guidanceText = z.string().max(500).trim().min(1);
 export const visualQuestions = z
   .array(
     z.strictObject({
+      issues: z.array(issueLocation.nullable().catch(null)).max(128).catch([]).exactOptional(),
       prompt: guidanceText,
       detail: guidanceText.exactOptional(),
       instructionIndex: z.int().min(0).max(199),
