@@ -11,10 +11,13 @@ import type { Props } from '../features/workflows/visual/Content';
 import { range, columnLabel, type Picked } from '../features/workflows/visual/selection';
 import type { Doc } from './visualPlan';
 import { useLanguage } from '../shared/language';
+import { usePreviewGestures, type ZoomAction } from './PreviewNavigation';
 import './visualDocument.css';
 
 type ViewerProps = Props & {
   doc: Doc;
+  percent: number;
+  zoom: (action: ZoomAction) => void;
   onDisplayed?: (id: string, success: boolean) => void;
   original?: Doc | undefined;
   offset?: number;
@@ -81,19 +84,47 @@ function excelSelection(book: SpreadsheetComponent, file: string): Picked | unde
 
 // EJ2 emits intermediate selections throughout a drag. Commit the final one
 // only, so a source gesture cannot replace the target on its second event.
-export function VisualDocument({ doc, file, review, active, select, onDisplayed }: ViewerProps) {
+export function VisualDocument({
+  doc,
+  file,
+  review,
+  active,
+  select,
+  onDisplayed,
+  percent,
+  zoom,
+}: ViewerProps) {
   const hr = useLanguage().locale === 'hr';
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const word = useRef<DocumentEditorComponent>(null);
   const book = useRef<SpreadsheetComponent>(null);
+  const scale = percent / 100;
+  const gestures = usePreviewGestures(host, zoom, () => {
+    if (!ready) return;
+    const viewer = word.current?.documentHelper.viewerContainer;
+    if (viewer) return { horizontal: viewer, vertical: viewer, scale: 1 };
+    const grid = book.current;
+    const vertical = grid?.getMainContent()?.parentElement;
+    const horizontal = grid?.getScrollElement();
+    if (horizontal && vertical) return { horizontal, vertical, scale };
+    return undefined;
+  });
+  useLayoutEffect(() => {
+    if (!ready) return;
+    if (word.current) word.current.zoomFactor = scale;
+    if (book.current) {
+      book.current.enableScaling = true;
+      book.current.resize();
+    }
+  }, [ready, scale]);
   const opening = useRef(false);
   const pointer = useRef(false);
   const restoring = useRef(false);
   const selection = useRef<Picked | undefined>(undefined);
   const commit = () => {
-    if (!ready || review || restoring.current) return;
+    if (!ready || review || restoring.current || !host.current?.getClientRects().length) return;
     const p = word.current
       ? wordSelection(word.current, file)
       : book.current
@@ -130,6 +161,7 @@ export function VisualDocument({ doc, file, review, active, select, onDisplayed 
     const node = host.current;
     if (!node || !ready) return;
     const observer = new ResizeObserver(() => {
+      if (!node.clientWidth || !node.clientHeight) return;
       word.current?.resize();
       book.current?.resize();
     });
@@ -211,7 +243,32 @@ export function VisualDocument({ doc, file, review, active, select, onDisplayed 
       role="region"
       aria-label={doc.name}
       data-preview-ready={ready}
+      onKeyUpCapture={(event) => {
+        // Opening a workbook or changing sheets can emit a selection for A1.
+        // Only a deliberate grid gesture should assign a target or source.
+        if (
+          book.current &&
+          !event.altKey &&
+          !event.ctrlKey &&
+          event.target instanceof Element &&
+          !event.target.closest('.e-sheet-tab-panel') &&
+          [
+            'ArrowDown',
+            'ArrowUp',
+            'ArrowLeft',
+            'ArrowRight',
+            'Home',
+            'End',
+            'PageUp',
+            'PageDown',
+            'Enter',
+          ].includes(event.key)
+        )
+          commit();
+      }}
+      {...gestures}
       onPointerDownCapture={(e) => {
+        gestures.onPointerDownCapture(e);
         pointer.current =
           e.button === 0 &&
           !!(
@@ -267,49 +324,57 @@ export function VisualDocument({ doc, file, review, active, select, onDisplayed 
           <Inject services={[Selection, SfdtExport, Optimized]} />
         </DocumentEditorComponent>
       ) : (
-        <SpreadsheetComponent
-          ref={book}
-          id="visual-sheet"
-          height="100%"
-          width="100%"
-          created={openBook}
-          openComplete={displayed}
-          select={changed}
-          showRibbon={false}
-          showFormulaBar={false}
-          allowEditing={false}
-          allowUndoRedo={false}
-          allowResizing={false}
-          allowSave={false}
-          allowPrint={false}
-          allowInsert={false}
-          allowDelete={false}
-          allowAutoFill={false}
-          allowSorting={false}
-          allowFiltering={false}
-          allowHyperlink={false}
-          allowChart={false}
-          allowImage={false}
-          allowShape={false}
-          allowFormControl={false}
-          allowDataValidation={false}
-          allowFindAndReplace={false}
-          enableNotes={false}
-          enableKeyboardShortcut={false}
-          enableContextMenu={false}
-          enableClipboard={false}
-          calculationMode="Manual"
-          actionBegin={(event: { action?: string; cancel?: boolean }) => {
-            if (event.action && event.action !== 'gotoSheet') event.cancel = true;
+        <div
+          style={{
+            width: 100 / scale + '%',
+            height: 100 / scale + '%',
+            transformOrigin: 'top left',
+            transform: 'scale(' + scale + ')',
           }}
-          beforeHyperlinkClick={(e: { cancel: boolean }) => {
-            e.cancel = true;
-          }}
-          beforeOpen={(e: { cancel: boolean }) => {
-            e.cancel = true;
-          }}
-          openFailure={failure}
-        />
+        >
+          <SpreadsheetComponent
+            ref={book}
+            id="visual-sheet"
+            height="100%"
+            width="100%"
+            created={openBook}
+            openComplete={displayed}
+            showRibbon={false}
+            showFormulaBar={false}
+            allowEditing={false}
+            allowUndoRedo={false}
+            allowResizing={false}
+            allowSave={false}
+            allowPrint={false}
+            allowInsert={false}
+            allowDelete={false}
+            allowAutoFill={false}
+            allowSorting={false}
+            allowFiltering={false}
+            allowHyperlink={false}
+            allowChart={false}
+            allowImage={false}
+            allowShape={false}
+            allowFormControl={false}
+            allowDataValidation={false}
+            allowFindAndReplace={false}
+            enableNotes={false}
+            enableKeyboardShortcut={false}
+            enableContextMenu={false}
+            enableClipboard={false}
+            calculationMode="Manual"
+            actionBegin={(event: { action?: string; cancel?: boolean }) => {
+              if (event.action && event.action !== 'gotoSheet') event.cancel = true;
+            }}
+            beforeHyperlinkClick={(e: { cancel: boolean }) => {
+              e.cancel = true;
+            }}
+            beforeOpen={(e: { cancel: boolean }) => {
+              e.cancel = true;
+            }}
+            openFailure={failure}
+          />
+        </div>
       )}
     </div>
   );

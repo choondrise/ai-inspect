@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CloudUpload, PanelRight, Trash2 } from 'lucide-react';
+import { StopReply } from '../shared/StopReply';
+import { CloudUpload, PanelRight, Plus, Trash2 } from 'lucide-react';
 import { Button, Segmented } from '../shared/ui';
 import { useLanguage } from '../shared/language';
 import { AppDialog } from '../features/workflows/AppDialog';
@@ -9,6 +10,7 @@ import { DocumentTabs } from '../features/workflows/visual/DocumentTabs';
 import { Divider } from '../features/workflows/visual/Divider';
 import type { Picked, Rule } from '../features/workflows/visual/selection';
 import { originalFor, readBatch, visualMessage, type Doc } from './visualPlan';
+import { ZoomControls, usePreviewZoom } from './PreviewNavigation';
 import { VisualDocument } from './VisualDocument';
 import { Feedback } from './Results';
 import { LiveActivity } from './LiveActivity';
@@ -25,7 +27,15 @@ function release(files: string[]) {
     .catch(() => undefined);
 }
 type Result = { execution: Execution; docs: Doc[] };
-export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) {
+export function LiveVisual({
+  task,
+  signIn,
+  newSession,
+}: {
+  task: Task;
+  signIn: ReactNode;
+  newSession: () => void;
+}) {
   const hr = useLanguage().locale === 'hr';
   const l = (en: string, local: string) => (hr ? local : en);
   const [inputs, setInputs] = useState<Doc[]>([]);
@@ -58,6 +68,7 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
   const [offset, move] = useState(0);
   const [open, setOpen] = useState(true);
   const [width, setWidth] = useState(330);
+  const [confirmNew, setConfirmNew] = useState(false);
   const [removing, setRemoving] = useState<Doc>();
   const [problem, setProblem] = useState('');
   const {
@@ -70,6 +81,7 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
   const draft = !!target || !!watch('text').trim();
   const docs = result && !original ? result.docs : inputs;
   const doc = docs.find((d) => d.name === current) ?? docs[0];
+  const magnification = usePreviewZoom(doc);
   const issue = l(
     'Cannot preview these files. Choose supported, unencrypted DOCX, XLS, XLSM or XLSX documents within the preview limits.',
     'Pregled nije moguć. Odaberite podržane nešifrirane DOCX, XLS, XLSM ili XLSX dokumente unutar ograničenja.',
@@ -209,12 +221,8 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
         <LiveActivity task={task} screen="reviewWait" visual />
       </main>
     );
-  if (task.kind === 'download')
-    return (
-      <main className="vp vp-center">
-        <Feedback task={task} />
-      </main>
-    );
+  const downloading = task.kind === 'download';
+  const newLabel = l('New visual processing', 'Nova vizualna obrada');
   if (!doc)
     return (
       <main className="vp vp-center">
@@ -235,8 +243,8 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
   const file = doc.name;
   const source = result && !original ? originalFor(doc, inputs, rules) : undefined;
   return (
-    <main className="vp" inert={task.pending}>
-      <div className="vp-top">
+    <main className="vp" inert={task.pending && !downloading}>
+      <div className="vp-top" inert={downloading}>
         <h1>{result ? l('Verify documents', 'Provjeri dokumente') : title}</h1>
         {result ? (
           <Segmented
@@ -259,6 +267,10 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
         ) : (
           <small>{l('Read only', 'Samo za čitanje')}</small>
         )}
+        <Button onClick={() => setConfirmNew(true)}>
+          <Plus size={16} aria-hidden="true" />
+          {newLabel}
+        </Button>
         <Button
           aria-expanded={open}
           aria-label={l('Toggle instruction panel', 'Prikaži ili sakrij upute')}
@@ -279,6 +291,7 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
           />
           <VisualDocument
             key={doc.id}
+            {...magnification}
             {...(result && !original ? { onDisplayed: reportDisplay } : {})}
             doc={doc}
             file={file}
@@ -299,21 +312,24 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
               setOpen(true);
             }}
           />
-          <div className="vp-hint">
-            {link
-              ? l('Select a source in any document.', 'Odaberite izvor u bilo kojem dokumentu.')
-              : l(
-                  'Read-only server preview. Fonts and page breaks may differ.',
-                  'Pregled s poslužitelja samo za čitanje. Fontovi i prijelomi stranica mogu se razlikovati.',
-                )}
+          <div className="vp-hint visual-tools">
+            <span>
+              {link
+                ? l('Select a source in any document.', 'Odaberite izvor u bilo kojem dokumentu.')
+                : l(
+                    'Ctrl + scroll to zoom · Middle-drag to pan',
+                    'Ctrl + kotačić za zumiranje · Povucite srednjom tipkom za pomicanje',
+                  )}
+            </span>
+            <ZoomControls {...magnification} />
           </div>
         </div>
         {open && (
           <>
             <Divider width={width} setWidth={setWidth} />
             <aside style={{ width }} aria-label={l('Instructions', 'Upute')}>
-              <div className="vp-stack">
-                {feedback}
+              <div className="vp-stack" inert={downloading}>
+                {!downloading && feedback}
                 {result ? (
                   <>
                     <h2>{l('Review changes', 'Pregled promjena')}</h2>
@@ -358,21 +374,36 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
                             ? l('Edit instruction', 'Uredi uputu')
                             : l('New instruction', 'Nova uputa')}
                         </h2>
+                        <strong>{l('Target', 'Cilj')}</strong>
                         <div className="vp-target">
                           {target
                             ? describe(target)
                             : l('Select cells or text to begin', 'Odaberite ćelije ili tekst')}
                         </div>
+                        {target && (
+                          <small>
+                            {link
+                              ? l(
+                                  'Select the data to use. Your target stays the same.',
+                                  'Odaberite podatke za upotrebu. Cilj ostaje isti.',
+                                )
+                              : l(
+                                  'Sources are optional. Link a cell or text if the change depends on it.',
+                                  'Izvori nisu obavezni. Povežite ćeliju ili tekst ako promjena ovisi o njima.',
+                                )}
+                          </small>
+                        )}
                         {sources.map((s, i) => (
                           <Button
                             key={i}
                             onClick={() => setSources(sources.filter((_, j) => i !== j))}
                           >
+                            {l('From ', 'Izvor ')}
                             {describe(s)} ×
                           </Button>
                         ))}
                         {target && (
-                          <Button onClick={() => setLink(!link)}>
+                          <Button aria-pressed={link} onClick={() => setLink(!link)}>
                             {link
                               ? l('Cancel source selection', 'Odustani od odabira')
                               : l('Select source', 'Odaberi izvor')}
@@ -434,7 +465,12 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
                                 {i + 1}. {describe(r.target)}
                               </strong>
                               {r.text}
-                              <small>{r.sources.map(describe).join(', ')}</small>
+                              {!!r.sources.length && (
+                                <small>
+                                  {l('From ', 'Izvor ')}
+                                  {r.sources.map(describe).join(', ')}
+                                </small>
+                              )}
                             </button>
                             <Button
                               tone="quiet"
@@ -469,19 +505,22 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
                           {l('Approve results', 'Odobri rezultate')}
                         </Button>
                       )}
-                      <Button
-                        tone="primary"
-                        disabled={!approved || original || !reviewed}
-                        onClick={() =>
-                          task.run({
-                            kind: 'download',
-                            id: result.execution.id,
-                            ...(result.docs.length === 1 ? { index: 0 } : {}),
-                          })
-                        }
-                      >
-                        {l('Download results', 'Preuzmi rezultate')}
-                      </Button>
+                      <div className="visual-download">
+                        <Button
+                          tone="primary"
+                          disabled={downloading || !approved || original || !reviewed}
+                          onClick={() =>
+                            task.run({
+                              kind: 'download',
+                              id: result.execution.id,
+                              ...(result.docs.length === 1 ? { index: 0 } : {}),
+                            })
+                          }
+                        >
+                          {l('Download results', 'Preuzmi rezultate')}
+                        </Button>
+                        {downloading && <StopReply onStop={() => void window.inspect.stop({})} />}
+                      </div>
                     </>
                   ) : (
                     <Button
@@ -498,6 +537,23 @@ export function LiveVisual({ task, signIn }: { task: Task; signIn: ReactNode }) 
           </>
         )}
       </div>
+      {confirmNew && (
+        <AppDialog label="new-visual" className="vp-dialog" onClose={() => setConfirmNew(false)}>
+          <h2 id="new-visual">
+            {l('Start new visual processing?', 'Pokrenuti novu vizualnu obradu?')}
+          </h2>
+          <p>
+            {l(
+              'This clears the current documents, instructions and results from this session. Files saved to your computer stay unchanged.',
+              'Dokumenti, upute i rezultati uklonit će se iz ove sesije. Datoteke spremljene na računalu ostaju nepromijenjene.',
+            )}
+          </p>
+          <Button onClick={() => setConfirmNew(false)}>{l('Cancel', 'Odustani')}</Button>
+          <Button tone="primary" onClick={newSession}>
+            {l('Start new', 'Pokreni novu')}
+          </Button>
+        </AppDialog>
+      )}
       {removing && (
         <AppDialog
           label="remove-visual"
