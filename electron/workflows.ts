@@ -14,7 +14,8 @@ import { accountState } from '../src/desktop/contract';
 import { FailedRun, type Result } from './jobs';
 import { Documents } from './documents';
 import { VisualSession } from './visualSession';
-import { dialog } from 'electron';
+import { app, dialog } from 'electron';
+import { VisualCache } from './visualCache';
 import { dialogText } from './dialogLanguage';
 
 const candidate = z.object({
@@ -35,6 +36,9 @@ type Turn = {
 export class Workflows {
   private docs: Documents;
   private visual: VisualSession;
+  clearVisual() {
+    this.visual.clear();
+  }
   discardVisual(files: string[]) {
     this.visual.discard(files);
   }
@@ -60,6 +64,7 @@ export class Workflows {
             ],
           })
         ).filePaths,
+      new VisualCache(app.getPath('userData')),
     );
   }
   private result(id: string) {
@@ -190,6 +195,8 @@ export class Workflows {
       }
       case 'pick':
         return this.docs.pick(op.multiple);
+      case 'visualPreview':
+        return this.visual.preview(op.id);
       case 'visualPick':
         return this.visual.pick();
       case 'visualRun':

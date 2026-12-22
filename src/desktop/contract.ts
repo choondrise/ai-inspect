@@ -73,9 +73,28 @@ export const visualPreview = z.strictObject({
     .min(1)
     .max(32 * 1024 * 1024),
 });
-export type VisualFile = { id: string; name: string; preview: z.infer<typeof visualPreview> };
+export type VisualFile = {
+  id: string;
+  name: string;
+  format: z.infer<typeof visualPreview>['format'];
+  bytes: number;
+};
+export type VisualFailure = {
+  name: string;
+  reason: 'size' | 'invalid' | 'busy' | 'unavailable' | 'limit' | 'read';
+};
 export type Reply = {
   visualFiles?: VisualFile[];
+  visualFailures?: VisualFailure[];
+  preview?: z.infer<typeof visualPreview>;
+  memoryPressure?: boolean;
+  visualDiagnostics?: {
+    inputCount: number;
+    outputCount: number;
+    memoryBytes: number;
+    spillBytes: number;
+    failedCount: number;
+  };
   visualPreviewSupported?: boolean;
   connection?: 'unconfigured' | 'online' | 'busy' | 'maintenance' | 'incompatible' | 'offline';
   endpoint?: string;

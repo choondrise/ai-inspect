@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   DocumentEditorComponent,
   Inject,
@@ -12,10 +12,21 @@ import { range, columnLabel, type Picked } from '../features/workflows/visual/se
 import type { Doc } from './visualPlan';
 import { useLanguage } from '../shared/language';
 import { usePreviewGestures, type ZoomAction } from './PreviewNavigation';
+import type { Reply } from './contract';
+import {
+  rememberPosition,
+  restoreWorkbook,
+  restoreScroll,
+  surfaces,
+  type ViewerPosition,
+} from './viewerPosition';
+export type { ViewerPosition } from './viewerPosition';
 import './visualDocument.css';
 
 type ViewerProps = Props & {
-  doc: Doc;
+  doc: Doc & { data: NonNullable<Reply['preview']> };
+  visible: boolean;
+  position: ViewerPosition;
   percent: number;
   zoom: (action: ZoomAction) => void;
   onDisplayed?: (id: string, success: boolean) => void;
@@ -23,6 +34,9 @@ type ViewerProps = Props & {
   offset?: number;
   move?: (n: number) => void;
 };
+function selectionKey(p: Picked) {
+  return JSON.stringify([p.sheet, p.x, p.y, p.endX, p.endY, p.startOffset, p.endOffset]);
+}
 function wordSelection(editor: DocumentEditorComponent, file: string): Picked | undefined {
   const s = editor.selection;
   if (!s || s.isEmpty || !s.text) return;
@@ -42,7 +56,7 @@ function wordSelection(editor: DocumentEditorComponent, file: string): Picked | 
 }
 // Imported formulas are display data only. Keep the cached value, or show
 // the formula itself as literal text if the source omitted the cached value.
-function spreadsheetContent(data: string): object {
+function spreadsheetContent(data: string, position: ViewerPosition): object {
   const parsed: unknown = JSON.parse(data, (key: string, value: unknown): unknown => {
     if (
       [
@@ -71,6 +85,7 @@ function spreadsheetContent(data: string): object {
     return value;
   });
   if (!parsed || typeof parsed !== 'object' || !('Workbook' in parsed)) throw new Error();
+  restoreWorkbook(parsed.Workbook, position);
   return parsed;
 }
 function excelSelection(book: SpreadsheetComponent, file: string): Picked | undefined {
@@ -86,6 +101,8 @@ function excelSelection(book: SpreadsheetComponent, file: string): Picked | unde
 // only, so a source gesture cannot replace the target on its second event.
 export function VisualDocument({
   doc,
+  visible,
+  position,
   file,
   review,
   active,
@@ -101,42 +118,51 @@ export function VisualDocument({
   const word = useRef<DocumentEditorComponent>(null);
   const book = useRef<SpreadsheetComponent>(null);
   const scale = percent / 100;
-  const gestures = usePreviewGestures(host, zoom, () => {
-    if (!ready) return;
-    const viewer = word.current?.documentHelper.viewerContainer;
-    if (viewer) return { horizontal: viewer, vertical: viewer, scale: 1 };
-    const grid = book.current;
-    const vertical = grid?.getMainContent()?.parentElement;
-    const horizontal = grid?.getScrollElement();
-    if (horizontal && vertical) return { horizontal, vertical, scale };
+  const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const inactive = useRef<HTMLDivElement>(null);
+  const gestures = usePreviewGestures(visible ? host : inactive, zoom, () => {
+    if (!visible || !ready) return;
+    const area = surfaces(word.current, book.current);
+    if (area) return { ...area, scale: word.current ? 1 : scale };
     return undefined;
   });
+  const appliedScale = useRef(0);
+  const viewport = useRef({ width: 0, height: 0 });
   useLayoutEffect(() => {
-    if (!ready) return;
+    if (!ready || !visible || failed || appliedScale.current === scale) return;
+    appliedScale.current = scale;
     if (word.current) word.current.zoomFactor = scale;
     if (book.current) {
       book.current.enableScaling = true;
       book.current.resize();
     }
-  }, [ready, scale]);
+  }, [ready, visible, failed, scale]);
   const opening = useRef(false);
   const pointer = useRef(false);
   const restoring = useRef(false);
-  const selection = useRef<Picked | undefined>(undefined);
+  const restoreFrame = useRef(0);
   const commit = () => {
-    if (!ready || review || restoring.current || !host.current?.getClientRects().length) return;
+    if (
+      !visible ||
+      failed ||
+      !ready ||
+      review ||
+      restoring.current ||
+      !host.current?.getClientRects().length
+    )
+      return;
     const p = word.current
       ? wordSelection(word.current, file)
       : book.current
         ? excelSelection(book.current, file)
         : undefined;
     if (p) {
-      selection.current = p;
+      position.active = selectionKey(p);
       select(p);
     }
   };
   useEffect(() => {
-    if (!ready || review) return;
+    if (!visible || failed || !ready || review) return;
     let frame = 0;
     function finish() {
       if (!pointer.current) return;
@@ -159,17 +185,56 @@ export function VisualDocument({
   });
   useLayoutEffect(() => {
     const node = host.current;
-    if (!node || !ready) return;
+    if (!node || !ready || !visible || failed) return;
+    const editor = word.current,
+      grid = book.current;
+    pointer.current = false;
+    restoring.current = true;
+
+    if (editor && position.word) {
+      const { start, end } = position.word;
+      if (editor.selection.startOffset !== start || editor.selection.endOffset !== end)
+        editor.selection.select(start, end);
+    }
+    restoreScroll(position, editor, grid);
+    restoreFrame.current = requestAnimationFrame(() => {
+      restoreScroll(position, editor, grid);
+      restoring.current = false;
+    });
+
     const observer = new ResizeObserver(() => {
-      if (!node.clientWidth || !node.clientHeight) return;
+      if (!node.isConnected) return;
+      const { clientWidth: width, clientHeight: height } = node;
+      if (viewport.current.width === width && viewport.current.height === height) return;
+      viewport.current = { width, height };
+      if (!width || !height) return;
       word.current?.resize();
       book.current?.resize();
     });
     observer.observe(node);
-    return () => observer.disconnect();
-  }, [ready]);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(restoreFrame.current);
+      pointer.current = false;
+      restoring.current = false;
+      rememberPosition(position, editor, grid);
+    };
+  }, [ready, visible, failed, position]);
   useEffect(() => {
-    if (!ready || active?.file !== file || selection.current === active) return;
+    if (ready && visible && !failed) onDisplayed?.(doc.id, true);
+  }, [doc.id, visible, ready, failed, onDisplayed]);
+
+  useEffect(() => {
+    if (!visible || failed || !ready) return;
+    if (active?.file !== file) {
+      delete position.active;
+      return;
+    }
+    const key = selectionKey(active);
+    if (position.active === key) return;
+    position.active = key;
+    // An explicit instruction jump takes precedence over a cached scroll offset.
+    cancelAnimationFrame(restoreFrame.current);
     restoring.current = true;
     const editor = word.current,
       grid = book.current;
@@ -188,7 +253,7 @@ export function VisualDocument({
       cancelAnimationFrame(frame);
       restoring.current = false;
     };
-  }, [active, ready, file]);
+  }, [active, ready, file, visible, failed, position]);
   function changed() {
     if (!pointer.current) commit();
   }
@@ -196,7 +261,6 @@ export function VisualDocument({
     if (!opening.current) return;
     opening.current = false;
     setReady(true);
-    onDisplayed?.(doc.id, true);
   }
   function failure() {
     opening.current = false;
@@ -216,7 +280,7 @@ export function VisualDocument({
     try {
       opening.current = true;
       book.current?.openFromJson(
-        { file: spreadsheetContent(doc.data.data), triggerEvent: true },
+        { file: spreadsheetContent(doc.data.data, position), triggerEvent: true },
         {
           ignoreFormula: true,
           ignoreValidation: true,
@@ -242,7 +306,9 @@ export function VisualDocument({
       className="visual-document"
       role="region"
       aria-label={doc.name}
-      data-preview-ready={ready}
+      data-preview-ready={ready && visible && !failed}
+      data-viewer={doc.data.format === 'sfdt' ? 'word' : 'sheet'}
+      inert={!visible}
       onKeyUpCapture={(event) => {
         // Opening a workbook or changing sheets can emit a selection for A1.
         // Only a deliberate grid gesture should assign a target or source.
@@ -293,7 +359,7 @@ export function VisualDocument({
       {doc.data.format === 'sfdt' ? (
         <DocumentEditorComponent
           ref={word}
-          id="visual-word"
+          id={'visual-word-' + id}
           height="100%"
           width="100%"
           isReadOnly={true}
@@ -334,7 +400,7 @@ export function VisualDocument({
         >
           <SpreadsheetComponent
             ref={book}
-            id="visual-sheet"
+            id={'visual-sheet-' + id}
             height="100%"
             width="100%"
             created={openBook}

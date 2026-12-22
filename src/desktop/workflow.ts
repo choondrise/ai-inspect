@@ -75,6 +75,7 @@ export const operation = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('pick'), multiple: z.boolean() }),
   z.strictObject({ kind: z.literal('visualPick') }),
+  z.strictObject({ kind: z.literal('visualPreview'), id: z.uuid() }),
   z.strictObject({
     kind: z.literal('visualRun'),
     files: ids.min(1).refine((values) => new Set(values).size === values.length),

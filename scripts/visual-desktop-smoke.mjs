@@ -5,7 +5,9 @@ import assert from 'node:assert/strict';
 export async function visualDesktopSmoke(app, page) {
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler('desktop:command');
-    const file = (id, value) => ({
+    const file = (id) => ({ id, name: id + '.xlsx', format: 'spreadsheet', bytes: 256 });
+    let picked = false;
+    const preview = (id, value) => ({
       id,
       name: id + '.xlsx',
       preview: {
@@ -42,7 +44,17 @@ export async function visualDesktopSmoke(app, page) {
       if (action === 'workflow') {
         switch (op.kind) {
           case 'visualPick':
-            return { visualFiles: [file('input', 'Pending')] };
+            if (picked) return { visualFiles: [file('fixed')] };
+            picked = true;
+            return {
+              visualFiles: ['input', 'two', 'three'].map(file),
+              visualFailures: [{ name: 'bad.xlsx', reason: 'invalid' }],
+            };
+          case 'visualPreview':
+            return preview(
+              op.id,
+              op.id === 'result' ? 'Approved' : op.id === 'input' ? 'Pending' : op.id,
+            );
           case 'visualDiscard':
             discarded += op.files.length;
             return {};
@@ -52,7 +64,7 @@ export async function visualDesktopSmoke(app, page) {
               throw Error('Incorrect selection or session discarded');
             return {
               execution: { id: 'job', summary: 'Reviewed', outputs: ['result.xlsx'] },
-              visualFiles: [file('result', 'Approved')],
+              visualFiles: [file('result')],
             };
           }
           case 'download':
@@ -80,7 +92,19 @@ export async function visualDesktopSmoke(app, page) {
   };
   await click('Visual processing');
   await click('Add documents');
-  const grid = page.locator('[data-preview-ready=true] #visual-sheet .e-sheet-content .e-cell');
+  const grid = page.locator('[data-preview-ready=true] .e-spreadsheet .e-sheet-content .e-cell');
+  await page.getByText('bad.xlsx').waitFor();
+  await click('Choose files again');
+  const expectCell = async (value) =>
+    page.waitForFunction(
+      (v) =>
+        document.querySelector('[data-preview-ready=true] .e-sheet-content .e-cell')
+          ?.textContent === v,
+      value,
+    );
+  await expectCell('fixed');
+  await click('input.xlsx');
+  await expectCell('Pending');
   await grid.first().hover();
   await page.keyboard.down('Control');
   await page.mouse.wheel(0, -120);
@@ -89,7 +113,29 @@ export async function visualDesktopSmoke(app, page) {
   await click('Zoom in');
   await grid.nth(4).click();
   await page.locator('.vp-target').getByText(/E1/).waitFor();
-  const box = await page.locator('.visual-document').boundingBox();
+  const viewId = () => page.locator('[data-preview-ready=true] .e-spreadsheet').getAttribute('id');
+  const before = await viewId();
+  await click('two.xlsx');
+  await expectCell('two');
+  await click('input.xlsx');
+  await expectCell('Pending');
+  assert.equal(await viewId(), before);
+  for (const name of ['two', 'three', 'fixed']) {
+    await click(name + '.xlsx');
+    await expectCell(name);
+  }
+  assert.equal(await page.locator('.visual-document').count(), 3);
+  await click('input.xlsx');
+  await expectCell('Pending');
+  assert.notEqual(await viewId(), before);
+  await page.getByText('150%', { exact: true }).waitFor();
+  await page.waitForFunction(() =>
+    document
+      .querySelector('[data-preview-ready=true] .e-spreadsheet')
+      .ej2_instances[0].getActiveSheet()
+      .selectedRange.startsWith('E1'),
+  );
+  const box = await page.locator('[data-preview-ready=true]').boundingBox();
   const x = box.x + box.width / 2,
     y = box.y + box.height / 2;
   await page.mouse.move(x, y);
@@ -97,7 +143,8 @@ export async function visualDesktopSmoke(app, page) {
   await page.mouse.move(x - 100, y - 100, { steps: 5 });
   await page.mouse.up({ button: 'middle' });
   await page.waitForFunction(() => {
-    const grid = document.querySelector('#visual-sheet').ej2_instances[0];
+    const grid = document.querySelector('[data-preview-ready=true] .e-spreadsheet')
+      .ej2_instances[0];
     return (
       grid.getMainContent().parentElement.scrollTop > 0 && grid.getScrollElement().scrollLeft > 0
     );
@@ -136,7 +183,7 @@ export async function visualDesktopSmoke(app, page) {
   await click('New visual processing');
   await click('Start new');
   await button('Add documents').waitFor();
-  assert.equal(await page.locator('#visual-sheet').count(), 0);
-  assert.equal(await app.evaluate(() => globalThis.visualDiscarded()), 1);
+  assert.equal(await page.locator('.e-spreadsheet').count(), 0);
+  assert.equal(await app.evaluate(() => globalThis.visualDiscarded()), 4);
   console.log('Visual session navigation, optional source, download stop/retry and reset passed.');
 }

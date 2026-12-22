@@ -28,7 +28,7 @@ export function usePreviewZoom(doc: Doc | undefined) {
     },
     [id],
   );
-  return { percent: id ? (levels.get(id) ?? 100) : 100, zoom };
+  return { levels, percent: id ? (levels.get(id) ?? 100) : 100, zoom };
 }
 type Zoom = ReturnType<typeof usePreviewZoom>;
 export function ZoomControls({ percent, zoom }: Zoom) {

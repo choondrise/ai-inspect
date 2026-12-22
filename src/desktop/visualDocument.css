@@ -35,3 +35,39 @@
   min-width: var(--compact);
   font-variant-numeric: tabular-nums;
 }
+.viewer-cache {
+  position: relative;
+  min-height: 0;
+  flex: 1;
+  isolation: isolate;
+  overflow: hidden;
+}
+.viewer-slot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+.viewer-slot[aria-hidden='true'] {
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+.viewer-cache > :is(p, [role='alert']) {
+  padding: var(--s4);
+}
+.upload-failures {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  text-align: left;
+}
+.upload-failures ul {
+  max-height: 25vh;
+  overflow: auto;
+  padding-inline-start: var(--s4);
+  margin-block: var(--s2);
+}
+.vp .upload-failures [role='alert'] {
+  margin-bottom: var(--s2);
+  color: var(--ink);
+}

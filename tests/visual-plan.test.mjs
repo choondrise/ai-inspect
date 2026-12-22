@@ -10,9 +10,10 @@ import {
 const word = {
   id: 'w',
   name: 'Source.docx',
-  data: { format: 'sfdt', data: '{}' },
+  format: 'sfdt',
+  bytes: 2,
 };
-const excel = { id: 'x', name: 'Source.xlsx', data: { format: 'spreadsheet', data: '{}' } };
+const excel = { id: 'x', name: 'Source.xlsx', format: 'spreadsheet', bytes: 2 };
 function quote(name, block) {
   return {
     ...field(name, '17', block, 7),

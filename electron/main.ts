@@ -3,6 +3,7 @@ import { app, BrowserWindow, dialog, ipcMain, protocol, session, Menu } from 'el
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { commands } from '../src/desktop/contract';
+import { cleanAbandonedPreviews } from './visualCache';
 import { Desktop } from './handlers';
 import { placement, remember } from './settings';
 const home = 'app://inspect/index.html';
@@ -26,6 +27,7 @@ else
   void app
     .whenReady()
     .then(async () => {
+      cleanAbandonedPreviews(app.getPath('userData'));
       Menu.setApplicationMenu(null);
       const ses = session.defaultSession;
       ses.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));

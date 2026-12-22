@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, writeFile, rm, truncate } from 'node:fs/promises';
@@ -7,7 +8,9 @@ import { tmpdir } from 'node:os';
 import { commands } from '../src/desktop/contract.ts';
 import { VisualSession } from '../electron/visualSession.ts';
 import { Reports } from '../electron/report.ts';
-import { digest } from '../electron/network.ts';
+import { VisualCache, cleanAbandonedPreviews } from '../electron/visualCache.ts';
+import { readFile, readdir, stat } from 'node:fs/promises';
+import { digest, PreviewProblem } from '../electron/network.ts';
 
 test('visual IPC accepts opaque native tokens only, with bounded instructions', () => {
   const id = randomUUID();
@@ -15,6 +18,7 @@ test('visual IPC accepts opaque native tokens only, with bounded instructions', 
   const valid = (operation) => commands.safeParse({ action: 'workflow', operation }).success;
   for (const item of [
     { kind: 'visualPick' },
+    { kind: 'visualPreview', id },
     run,
     { ...run, parent: id },
     { kind: 'visualApprove', id },
@@ -23,6 +27,8 @@ test('visual IPC accepts opaque native tokens only, with bounded instructions', 
     assert.ok(valid(item));
   for (const item of [
     { kind: 'visualPick', path: '/tmp/example.docx' },
+    { kind: 'visualPreview', id: '/tmp/file' },
+    { kind: 'visualPreview', id, path: 'file' },
     { ...run, files: [] },
     { ...run, files: [id, id] },
     { ...run, files: ['/tmp/doc.xlsx'] },
@@ -36,7 +42,7 @@ test('visual IPC accepts opaque native tokens only, with bounded instructions', 
     assert.equal(valid(item), false);
 });
 
-async function fixture(t) {
+async function fixture(t, pressured = () => false) {
   const folder = await mkdtemp(join(tmpdir(), 'ai-visual-'));
   t.after(() => rm(folder, { recursive: true, force: true }));
   const paths = [join(folder, 'sample.XLSX'), join(folder, 'report.docx')];
@@ -72,9 +78,11 @@ async function fixture(t) {
     },
   });
   reports.submit = async () => job;
-  const visual = new VisualSession(reports, async () => paths);
+  const cache = new VisualCache(folder, pressured);
+  const visual = new VisualSession(reports, async () => paths, cache);
+  t.after(() => visual.clear());
   const run = (files) => ({ kind: 'visualRun', files, message: 'Fill fields' });
-  return { visual, reports, job, paths, run, conversions };
+  return { visual, reports, job, paths, run, conversions, folder, cache };
 }
 
 test('visual run uploads the selected snapshots, handles a bound clarification and gates saving', async (t) => {
@@ -85,7 +93,7 @@ test('visual run uploads the selected snapshots, handles a bound clarification a
     picked.map((f) => f.name),
     ['sample.XLSX', 'report.docx'],
   );
-  assert.deepEqual(Object.keys(picked[0]).sort(), ['id', 'name', 'preview']);
+  assert.deepEqual(Object.keys(picked[0]).sort(), ['bytes', 'format', 'id', 'name']);
   await writeFile(paths[0], 'changed');
   const question = { id: randomUUID(), question: 'Which date?' };
   reports.submit = async (start) => {
@@ -112,8 +120,12 @@ test('visual run uploads the selected snapshots, handles a bound clarification a
     return job;
   };
   const preview = await visual.run(reply);
-  assert.deepEqual(Object.keys(preview.visualFiles[0]).sort(), ['id', 'name', 'preview']);
-  assert.deepEqual(preview.visualFiles[0].preview, { format: 'sfdt', data: '{"converted":true}' });
+  assert.deepEqual(Object.keys(preview.visualFiles[0]).sort(), ['bytes', 'format', 'id', 'name']);
+  assert.throws(() => visual.approve(job.id), /Review/);
+  assert.deepEqual((await visual.preview(preview.visualFiles[0].id)).preview, {
+    format: 'sfdt',
+    data: '{"converted":true}',
+  });
   assert.deepEqual(conversions, [
     ['/v1/visual-preview/xlsx', 'input1'],
     ['/v1/visual-preview/docx', 'input2'],
@@ -150,15 +162,17 @@ test('refuse unsupported, oversized, tampered, and stale visual documents', asyn
   await assert.rejects(visual.run(run(files)), /session changed/);
   assert.throws(() => visual.approve(job.id));
   await truncate(paths[0], 25 * 1024 * 1024);
-  await assert.rejects(visual.pick(), /24 MiB/);
+  assert.deepEqual((await visual.pick()).visualFailures, [{ name: 'sample.XLSX', reason: 'size' }]);
   paths[0] = paths[0] + '.pdf';
   await writeFile(paths[0], 'unsupported');
-  await assert.rejects(visual.pick(), /docx/);
+  assert.deepEqual((await visual.pick()).visualFailures, [
+    { name: 'sample.XLSX.pdf', reason: 'invalid' },
+  ]);
   paths.length = 0;
   assert.deepEqual(await visual.pick(), { visualFiles: [] });
 });
 test('keep legacy and macro-enabled Excel names and convert only verified output bytes', async (t) => {
-  const { visual, job, paths, run, reports, conversions } = await fixture(t);
+  const { visual, job, paths, run, reports, conversions, folder } = await fixture(t);
   paths[0] += '.xls';
   paths[1] += '.xlsm';
   for (const path of paths) await writeFile(path, 'synthetic');
@@ -180,11 +194,12 @@ test('keep legacy and macro-enabled Excel names and convert only verified output
         receive: async (_, index, signal, chunk) => chunk(Buffer.from('result')),
       },
       async () => paths,
+      new VisualCache(folder, () => false),
     );
     const files = (await session.pick()).visualFiles;
     const reply = await session.run(run(files.map((f) => f.id)));
     assert.equal(reply.visualFiles[0].name, 'output.' + ext);
-    assert.equal(reply.visualFiles[0].preview.format, 'spreadsheet');
+    assert.equal((await session.preview(reply.visualFiles[0].id)).preview.format, 'spreadsheet');
     assert.deepEqual(conversions.slice(-3), [
       ['/v1/visual-preview/xls', 'synthetic'],
       ['/v1/visual-preview/xlsm', 'synthetic'],
@@ -207,13 +222,17 @@ test('fail closed when preview conversion is unavailable or malformed', async (t
     { format: 'spreadsheet', data: '{}', bytes: 'unexpected' },
   ]) {
     reports.api.call = async () => payload;
-    await assert.rejects(visual.pick(), /Invalid document preview/);
+    const response = await visual.pick();
+    assert.equal(response.visualFailures[0].reason, 'invalid');
+    assert.ok(response.visualFiles.every((f) => f.format === 'sfdt'));
   }
   reports.api.call = async (path, op) => {
     if (path.endsWith('/docx')) throw new Error('converter unavailable');
     return original(path, op);
   };
-  await assert.rejects(visual.pick(), /converter unavailable/);
+  const partial = await visual.pick();
+  assert.equal(partial.visualFiles.length, 1);
+  assert.deepEqual(partial.visualFailures, [{ name: 'report.docx', reason: 'unavailable' }]);
   await assert.rejects(visual.run(run(files)), /converter unavailable/);
   assert.throws(() => visual.approve(job.id));
   const count = conversions.length;
@@ -239,4 +258,161 @@ test('stop and teardown invalidate in-flight preview requests', async (t) => {
     return result;
   };
   await assert.rejects(visual.pick(), /session changed/);
+});
+
+test('partial additions isolate safe failure codes and allow another pick', async (t) => {
+  const { visual, reports, paths, folder } = await fixture(t);
+  const convert = reports.api.call;
+  paths.push(join(folder, 'missing.xlsx'));
+  for (const reason of ['busy', 'invalid', 'size', 'unavailable']) {
+    reports.api.call = async (path, op) => {
+      if (path.endsWith('/xlsx')) throw new PreviewProblem(reason, 'SECRET ' + folder);
+      return convert(path, op);
+    };
+    const partial = await visual.pick();
+    assert.deepEqual(partial.visualFailures, [
+      { name: 'sample.XLSX', reason },
+      { name: 'missing.xlsx', reason: 'read' },
+    ]);
+    assert.equal(partial.visualFiles.length, 1);
+    assert.equal(partial.visualDiagnostics.failedCount, 2);
+    assert.equal(JSON.stringify(partial).includes(folder), false);
+    const log = await readFile(join(folder, 'visual-failures.jsonl'), 'utf8');
+    assert.doesNotMatch(log, /SECRET|sample|missing|report|input1/);
+    assert.ok(!log.includes(folder));
+    for (const line of log.trim().split('\n'))
+      assert.deepEqual(Object.keys(JSON.parse(line)).sort(), [
+        'bytes',
+        'elapsedMs',
+        'phase',
+        'reason',
+        'time',
+      ]);
+  }
+  paths.splice(1);
+  reports.api.call = convert;
+  const retry = await visual.pick();
+  assert.equal(retry.visualFailures.length, 0);
+  assert.equal(retry.visualFiles[0].name, 'sample.XLSX');
+  const fetched = await visual.preview(retry.visualFiles[0].id);
+  assert.deepEqual(fetched.preview, { format: 'spreadsheet', data: '{"converted":true}' });
+  assert.equal(typeof fetched.memoryPressure, 'boolean');
+});
+test('pressure spills encrypted private files and clears data on removal and teardown', async (t) => {
+  const { visual, folder, run, job } = await fixture(t, () => true);
+  const { visualFiles, visualDiagnostics } = await visual.pick();
+  assert.equal(visualDiagnostics.memoryBytes, 0);
+  assert.equal(visualDiagnostics.spillBytes, visualFiles[0].bytes * 2);
+  const dirs = async () => (await readdir(folder)).filter((f) => f.startsWith('visual-previews-'));
+  const dir = join(folder, (await dirs())[0]);
+  const blobs = await readdir(dir);
+  assert.equal(blobs.length, 2);
+  if (process.platform !== 'win32') assert.equal((await stat(dir)).mode & 0o777, 0o700);
+  for (const name of blobs) {
+    const path = join(dir, name);
+    if (process.platform !== 'win32') assert.equal((await stat(path)).mode & 0o777, 0o600);
+    const stored = await readFile(path);
+    assert.equal(stored.includes('converted'), false);
+  }
+  const [input, other] = visualFiles;
+  assert.equal((await visual.preview(input.id)).preview.data, '{"converted":true}');
+  visual.discard([other.id]);
+  await assert.rejects(visual.preview(other.id), /no longer/);
+  assert.equal((await readdir(dir)).length, 1);
+  const output = (await visual.run(run([input.id]))).visualFiles[0];
+  await visual.preview(output.id);
+  visual.approve(job.id);
+  for (const name of await readdir(dir))
+    await writeFile(join(dir, name), Buffer.alloc(output.bytes));
+  await assert.rejects(visual.preview(output.id), /unavailable/);
+  assert.throws(() => visual.approvedResult(job.id));
+  assert.throws(() => visual.approve(job.id));
+  visual.discard([input.id]);
+  await assert.rejects(visual.preview(output.id), /no longer/);
+  assert.deepEqual(await dirs(), []);
+});
+test('sets above 32 MiB spill to disk, startup sweeps only stale encrypted files', async (t) => {
+  const { visual, folder, reports, paths } = await fixture(t);
+  const data = 'x'.repeat(8 * 1024 * 1024);
+  paths.splice(1, 1, ...Array(4).fill(paths[0]));
+  reports.api.call = async () => ({ format: 'spreadsheet', data });
+  const batch = await visual.pick();
+  assert.equal(batch.visualFiles.length, 5);
+  assert.equal(batch.visualDiagnostics.memoryBytes, 32 * 1024 * 1024);
+  assert.equal(batch.visualDiagnostics.spillBytes, data.length);
+  assert.equal((await visual.preview(batch.visualFiles[4].id)).preview.data, data);
+  const dir = (await readdir(folder)).find((f) => f.startsWith('visual-previews-'));
+  cleanAbandonedPreviews(folder);
+  assert.ok(!(await readdir(folder)).includes(dir));
+  assert.equal(await readFile(paths[0], 'utf8'), 'input1');
+});
+test('failure diagnostics rotate and do not contain document details', async (t) => {
+  const { folder, cache } = await fixture(t);
+  for (let i = 0; i < 800; i++) cache.log('input', 'invalid', 400, performance.now());
+  for (const file of ['visual-failures.jsonl', 'visual-failures.jsonl.1']) {
+    const info = await stat(join(folder, file));
+    assert.ok(info.size > 0 && info.size <= 65536);
+    if (process.platform !== 'win32') assert.equal(info.mode & 0o777, 0o600);
+  }
+});
+test('cancellation rolls back earlier encrypted conversions in the batch', async (t) => {
+  const { visual, reports, folder } = await fixture(t, () => true);
+  const convert = reports.api.call;
+  reports.api.call = async (path, options) => {
+    if (path.endsWith('/docx')) reports.stop();
+    else return convert(path, options);
+  };
+  await assert.rejects(visual.pick(), { name: 'AbortError' });
+  assert.equal(
+    (await readdir(folder)).some((name) => name.startsWith('visual-previews')),
+    false,
+  );
+  reports.api.call = convert;
+  const batch = await visual.pick();
+  assert.equal(batch.visualDiagnostics.inputCount, 2);
+  visual.clear();
+  assert.equal(
+    (await readdir(folder)).some((name) => name.startsWith('visual-previews')),
+    false,
+  );
+});
+test('preview queue works during uploads and invalidates reads after discard', async (t) => {
+  const { visual, reports } = await fixture(t, () => true);
+  const [first, second] = (await visual.pick()).visualFiles;
+  const convert = reports.api.call;
+  reports.api.call = async (path, op) => {
+    const response = await visual.preview(first.id);
+    assert.equal(response.preview.format, 'spreadsheet');
+    assert.equal(reports.status.stage, 'uploading');
+    return convert(path, op);
+  };
+  await visual.pick();
+  const fetch = visual.preview(first.id);
+  const other = visual.preview(second.id);
+  visual.discard([second.id]);
+  await assert.rejects(other, /no longer/);
+  assert.equal((await fetch).preview.format, 'spreadsheet');
+  await assert.rejects(visual.preview(randomUUID()), /no longer/);
+  assert.equal((await visual.preview(first.id)).preview.format, 'spreadsheet');
+});
+test('input and output aggregate caps are separate and counted in UTF-8 bytes', async (t) => {
+  const { reports, paths, job, run } = await fixture(t);
+  const data = 'á'.repeat(8 * 1024 * 1024);
+  paths.splice(1, 1, ...Array(16).fill(paths[0]));
+  const api = reports.api.call;
+  reports.api.call = (path, op) =>
+    path.endsWith('/xlsx') ? Promise.resolve({ format: 'spreadsheet', data }) : api(path, op);
+  // The real cache is tested separately; avoid writing 256 MiB in a budget test.
+  const visual = new VisualSession(reports, async () => paths, {
+    store: async () => {},
+    remove: () => {},
+    log: () => {},
+    diagnostics: () => ({ memoryBytes: 0, spillBytes: 0 }),
+  });
+  const batch = await visual.pick();
+  assert.equal(batch.visualFiles.length, 16);
+  assert.equal(batch.visualFiles[0].bytes, 16 * 1024 * 1024);
+  assert.deepEqual(batch.visualFailures, [{ name: 'sample.XLSX', reason: 'limit' }]);
+  const reply = await visual.run(run(batch.visualFiles.map((f) => f.id)));
+  assert.equal(reply.visualFiles[0].name, job.outputs[0].name);
 });

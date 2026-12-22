@@ -11,7 +11,10 @@ import { Divider } from '../features/workflows/visual/Divider';
 import type { Picked, Rule } from '../features/workflows/visual/selection';
 import { originalFor, readBatch, visualMessage, type Doc } from './visualPlan';
 import { ZoomControls, usePreviewZoom } from './PreviewNavigation';
-import { VisualDocument } from './VisualDocument';
+import type { ViewerPosition } from './viewerPosition';
+import type { VisualFailure } from './contract';
+import { ViewerCache } from './ViewerCache';
+import { UploadFailures } from './UploadFailures';
 import { Feedback } from './Results';
 import { LiveActivity } from './LiveActivity';
 import type { Task } from './useOperation';
@@ -39,6 +42,8 @@ export function LiveVisual({
   const hr = useLanguage().locale === 'hr';
   const l = (en: string, local: string) => (hr ? local : en);
   const [inputs, setInputs] = useState<Doc[]>([]);
+  const [positions] = useState(() => new WeakMap<Doc, ViewerPosition>());
+  const [failures, setFailures] = useState<VisualFailure[]>([]);
   const retained = useRef<string[]>([]);
   useEffect(
     () => () => {
@@ -103,6 +108,8 @@ export function LiveVisual({
     setOpen(true);
     setProblem('');
     task.run({ kind: 'visualPick' }, (reply) => {
+      if (reply.visualFailures || reply.visualFiles?.length)
+        setFailures(reply.visualFailures ?? []);
       const files = reply.visualFiles;
       if (!files?.length) return;
       try {
@@ -209,6 +216,9 @@ export function LiveVisual({
   const title = l('Visual processing', 'Vizualna obrada');
   const feedback = (
     <>
+      {!!failures.length && !result && !question && (
+        <UploadFailures files={failures} retry={pick} dismiss={() => setFailures([])} />
+      )}
       {problem && <p role="alert">{problem}</p>}
       <Feedback task={task} />
       {signIn}
@@ -289,12 +299,14 @@ export function LiveVisual({
             add={pick}
             remove={(name) => setRemoving(inputs.find((d) => d.name === name))}
           />
-          <VisualDocument
-            key={doc.id}
+          <ViewerCache
+            docs={result?.docs ?? inputs}
+            originals={inputs}
+            positions={positions}
+            canWarm={!task.pending}
             {...magnification}
             {...(result && !original ? { onDisplayed: reportDisplay } : {})}
             doc={doc}
-            file={file}
             sheet={sheet}
             changeSheet={(s) => go(file, s)}
             offset={offset}
