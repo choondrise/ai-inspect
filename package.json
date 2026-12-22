@@ -65,5 +65,8 @@
     "vite": "7.3.8"
   },
   "main": "dist/desktop/main.cjs",
-  "productName": "AI Inspect"
+  "productName": "AI Inspect",
+  "overrides": {
+    "plist": "6.0.1"
+  }
 }
