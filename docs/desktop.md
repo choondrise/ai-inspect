@@ -149,7 +149,7 @@ The authenticated server converts original snapshots and verified output bytes i
 
 Formatting depends on the viewer and installed fonts. Check pagination, drawings and calculated values in Office where necessary. Excel uses saved values without client calculation. Charts, Excel images and embedded objects may be omitted. Password-protected and unsupported files can be rejected. XLS means binary Excel 97-2003. Renamed HTML exports do not qualify. Processing requests the original format and unchanged VBA. Do not enable macros when opening untrusted files.
 
-The session accepts up to 128 inputs totaling 24 MiB. Outputs must be DOCX/XLS/XLSM/XLSX totaling at most 24 MiB. Each preview response is limited to 32 MiB. Decoded preview data can total 256 MiB for inputs and separately 256 MiB for results. The converter limits workbooks to 32 sheets. Server quotas may be lower. The request including coordinates and quoted selections must fit 12,000 characters. No workflow or trial is created.
+The session accepts up to 128 inputs totaling 24 MiB. Outputs must be DOCX/XLS/XLSM/XLSX totaling at most 24 MiB. Each preview response is limited to 32 MiB. Decoded preview data can total 256 MiB for inputs and separately 256 MiB for results. The converter limits workbooks to 128 sheets. Server quotas may be lower. The request including coordinates and quoted selections must fit 12,000 characters. No workflow or trial is created.
 
 ### Guided answers
 
