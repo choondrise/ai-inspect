@@ -310,6 +310,27 @@ export async function visualDesktopSmoke(app, page) {
   await button('Stop').waitFor();
   assert.equal(await grid.first().innerText(), 'Approved');
   assert.ok(await button('Downloading…').isDisabled());
+  const previousSize = await app.evaluate(({ BrowserWindow }) => {
+    const win = BrowserWindow.getAllWindows()[0];
+    const size = win.getContentSize();
+    win.setContentSize(720, 500);
+    return size;
+  });
+  await page.waitForFunction(() => window.innerWidth <= 720);
+  assert.ok(
+    await button('Downloading…').evaluate((el) => {
+      const text = Array.from(el.childNodes).find(
+        (n) => n.nodeType === window.Node.TEXT_NODE && n.textContent.includes('Downloading'),
+      );
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      return range.getClientRects().length === 1 && el.scrollWidth <= el.clientWidth;
+    }),
+  );
+  await app.evaluate(
+    ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0].setContentSize(...size),
+    previousSize,
+  );
   await click('Stop');
   await page.getByText('Download stopped.', { exact: true }).waitFor();
   await click('Download all');
