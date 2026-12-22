@@ -4,12 +4,16 @@ import type { VisualFailure } from './contract';
 
 const reasons = {
   size: [
-    'Check the 24 MiB input total and 32 MiB preview limit per file.',
-    'Provjerite ograničenje od 24 MiB ukupno i 32 MiB po pregledu.',
+    'Keep the original files under 24 MiB combined.',
+    'Ukupna veličina izvornih datoteka smije biti do 24 MiB.',
+  ],
+  previewLimit: [
+    'This file exceeds a preview limit. Try a copy with fewer sheets, rows or images.',
+    'Datoteka prelazi ograničenje pregleda. Pokušajte s kopijom s manje listova, redaka ili slika.',
   ],
   invalid: [
-    'Check the file format and password protection.',
-    'Provjerite oblik datoteke i zaštitu lozinkom.',
+    'Check the file format and password protection. Try saving a new copy in Office.',
+    'Provjerite format i zaštitu lozinkom. Spremite novu kopiju u programu Office.',
   ],
   busy: ['Server busy. Try again shortly.', 'Poslužitelj je zauzet. Pokušajte uskoro.'],
   unavailable: ['Preview service unavailable.', 'Usluga pregleda nije dostupna.'],

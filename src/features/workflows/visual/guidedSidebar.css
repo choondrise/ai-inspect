@@ -1,0 +1,163 @@
+.guide-buttons,
+.guide-place,
+.guide-source,
+.guide-source > button:first-child,
+.guide-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  overflow-wrap: anywhere;
+}
+.guide-buttons {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.guide form,
+.guide-sources,
+.guide-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s2);
+}
+.guide-pick {
+  align-items: flex-start;
+  padding: var(--s3);
+  gap: var(--s3);
+  border-radius: var(--radius);
+  background: var(--selected);
+  color: var(--accent-dark);
+}
+.guide svg {
+  flex: none;
+}
+.guide p,
+.guide small,
+.guide-footer small {
+  color: var(--muted);
+  font-size: var(--small);
+  line-height: 1.45;
+}
+.guide p {
+  margin-top: var(--s1);
+}
+.guide .vp-target {
+  background: none;
+  padding: 0;
+  color: inherit;
+  min-width: 0;
+}
+.guide-place {
+  font-size: var(--small);
+  font-weight: 650;
+}
+.guide form > .guide-place {
+  background: var(--selected);
+  color: var(--accent-dark);
+  border-radius: var(--radius-sm);
+  padding: var(--s2);
+}
+.guide-link small:not(:empty),
+.guide-sources small {
+  display: block;
+  font-size: var(--micro);
+}
+.guide-link .button {
+  padding-inline: var(--s1);
+  color: var(--accent);
+}
+.guide-source {
+  background: var(--excel-surface);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+}
+.guide-source > button:first-child {
+  background: transparent;
+  border: 0;
+  text-align: left;
+  min-width: 0;
+  flex: 1;
+  cursor: grab;
+  color: inherit;
+  font-size: var(--micro);
+  font-weight: 600;
+  min-height: var(--s10);
+  padding: var(--s1);
+}
+.guide-source > button:active {
+  cursor: grabbing;
+}
+.guide .guide-buttons .button[type='submit'] {
+  flex: 1;
+  min-height: var(--s10);
+}
+.guide-list {
+  border-top: 1px solid var(--line);
+  margin-top: var(--s1);
+  padding-top: var(--s4);
+}
+.guide-list h2 span {
+  display: inline-block;
+  background: var(--canvas);
+  font-size: var(--small);
+  padding-inline: var(--s2);
+  border-radius: var(--radius-lg);
+  color: var(--muted);
+}
+.guide .vp-rule > button:first-child {
+  display: grid;
+  gap: var(--s2);
+  font-size: var(--small);
+  line-height: 1.45;
+  padding-right: var(--s1);
+}
+.guide .vp-rule small {
+  margin: 0;
+  font-size: var(--micro);
+}
+.guide .vp-rule svg {
+  vertical-align: middle;
+}
+.guide .vp-rule .button {
+  margin: var(--s1);
+  color: var(--muted);
+}
+.guide .vp-rule[data-active='true'] {
+  border-color: var(--accent);
+  background: var(--subtle);
+}
+.guide-footer {
+  gap: var(--s2);
+}
+.guide-footer small {
+  text-align: center;
+  font-size: var(--micro);
+}
+@media (hover: hover) and (pointer: fine) {
+  .guide .vp-rule .button:hover {
+    background: var(--pdf-surface);
+    color: var(--error);
+  }
+  .guide-source:hover {
+    box-shadow: inset 0 0 0 1px var(--excel-ink);
+  }
+  .guide .vp-rule > button:disabled:hover {
+    background: transparent;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guide button,
+  .guide-footer button {
+    transition: transform 120ms ease-out;
+  }
+  .guide .button:enabled:active,
+  .guide-footer button:enabled:active {
+    transform: scale(0.98);
+  }
+}
+
+.guide .vp-rule > button:first-child {
+  grid-template-columns: minmax(0, 1fr);
+}
+.guide-source span {
+  min-width: 0;
+}

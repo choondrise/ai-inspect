@@ -20,7 +20,7 @@ test('visual IPC accepts opaque native tokens only, with bounded instructions', 
     { kind: 'visualPick' },
     { kind: 'visualPreview', id },
     run,
-    { ...run, parent: id },
+    { ...run, parent: id, questionId: randomUUID(), message: 'a'.repeat(12000) },
     { kind: 'visualApprove', id },
     { kind: 'visualDiscard', files: [] },
   ])
@@ -36,6 +36,11 @@ test('visual IPC accepts opaque native tokens only, with bounded instructions', 
     { ...run, message: ' ' },
     { ...run, message: 'a'.repeat(12001) },
     { ...run, parent: 'invalid' },
+    { ...run, parent: id },
+    { ...run, questionId: id },
+    { ...run, parent: id, questionId: 'invalid' },
+    { ...run, parent: id, questionId: id, message: 'abc\0' },
+    { ...run, parent: id, questionId: id, message: 'a'.repeat(12001) },
     { kind: 'visualApprove', id, approved: true },
     { kind: 'visualDiscard', files: ['input_01.docx'] },
   ])
@@ -95,7 +100,11 @@ test('visual run uploads the selected snapshots, handles a bound clarification a
   );
   assert.deepEqual(Object.keys(picked[0]).sort(), ['bytes', 'format', 'id', 'name']);
   await writeFile(paths[0], 'changed');
-  const question = { id: randomUUID(), question: 'Which date?' };
+  const question = {
+    id: randomUUID(),
+    question: 'Which date?',
+    questions: [{ instructionIndex: 0, prompt: 'Which date?', options: ['27 Nov', '28 Nov'] }],
+  };
   reports.submit = async (start) => {
     assert.deepEqual(
       start.inputs.map((x) => [x.name, x.file.bytes.toString()]),
@@ -112,8 +121,10 @@ test('visual run uploads the selected snapshots, handles a bound clarification a
   };
   const answer = await visual.run(run(files));
   assert.equal(answer.execution.question, question.id);
+  assert.deepEqual(answer.execution.questions, question.questions);
+  assert.equal(answer.execution.summary, question.question);
   assert.throws(() => visual.approve(job.id));
-  const reply = { ...run(files), parent: job.id, message: '27 Nov' };
+  const reply = { ...run(files), parent: job.id, questionId: question.id, message: '27 Nov' };
   await assert.rejects(visual.run({ ...reply, files: files.toReversed() }), /again/);
   reports.submit = async (start) => {
     assert.deepEqual(start, { reply: job.id, questionId: question.id, answer: '27 Nov' });
@@ -415,4 +426,97 @@ test('input and output aggregate caps are separate and counted in UTF-8 bytes', 
   assert.deepEqual(batch.visualFailures, [{ name: 'sample.XLSX', reason: 'limit' }]);
   const reply = await visual.run(run(batch.visualFiles.map((f) => f.id)));
   assert.equal(reply.visualFiles[0].name, job.outputs[0].name);
+});
+
+test('a visual clarification can be manually retried after transport loss and never answers stale turns', async (t) => {
+  const { visual, reports, job, run } = await fixture(t);
+  const files = (await visual.pick()).visualFiles.map((f) => f.id);
+  const first = { id: randomUUID(), question: 'Which row?' };
+  const second = { id: randomUUID(), question: 'Which column?' };
+  const sent = [];
+  reports.submit = async (start) => {
+    if ('script' in start) return { id: job.id, question: first };
+    sent.push(start);
+    if (sent.length === 1)
+      throw Object.assign(new Error('transport details'), { code: 'ECONNRESET' });
+    if (sent.length === 2) return { id: job.id, question: second };
+    throw new Error('Run cancelled.');
+  };
+  const asked = await visual.run(run(files));
+  assert.equal(asked.execution.questions, undefined);
+  const answer = { ...run(files), parent: job.id, questionId: first.id, message: 'Row 1' };
+  await assert.rejects(visual.run({ ...answer, parent: randomUUID() }), /again/);
+  const failure = await visual.run(answer);
+  assert.equal(failure.retryClarification, true);
+  assert.equal(failure.connection, 'offline');
+  assert.equal(sent.length, 1);
+  assert.equal((await visual.run(answer)).execution.question, second.id);
+  assert.deepEqual(sent[0], sent[1]);
+  await assert.rejects(visual.run(answer), /again/);
+  const next = { ...answer, questionId: second.id, message: 'Column A' };
+  await assert.rejects(visual.run(next), /cancelled/);
+  await assert.rejects(visual.run(next), /again/);
+  assert.equal(sent.length, 3);
+  assert.throws(() => visual.approve(job.id));
+});
+test('discard while replying prevents restoring a question after transport failure', async (t) => {
+  const { visual, reports, job, run } = await fixture(t);
+  const files = (await visual.pick()).visualFiles.map((f) => f.id);
+  const question = { id: randomUUID(), question: 'Which date?' };
+  reports.submit = async (start) => {
+    if ('script' in start) return { id: job.id, question };
+    visual.discard([]);
+    throw Object.assign(new Error('transport details'), { code: 'ECONNRESET' });
+  };
+  await visual.run(run(files));
+  const answer = { ...run(files), parent: job.id, questionId: question.id, message: '27 Nov' };
+  await assert.rejects(visual.run(answer), /session changed/);
+  await assert.rejects(visual.run(answer), /again/);
+});
+
+test('one multi-select keeps all valid formats before and after independent conversion failures', async (t) => {
+  const { paths, folder, visual, reports, run } = await fixture(t);
+  const names = [
+    'one.xlsx',
+    'two.docx',
+    'invalid.xlsx',
+    'three.xlsm',
+    'four.xls',
+    'large.docx',
+    'five.xlsx',
+    'six.docx',
+  ];
+  paths.splice(0, paths.length, ...names.map((name) => join(folder, name)));
+  for (const [i, path] of paths.entries()) await writeFile(path, Buffer.alloc(1024 * 1024, i));
+  const received = [];
+  reports.api.call = async (path, options) => {
+    const i = options.body[0];
+    received.push(i);
+    if (i === 2) throw new PreviewProblem('invalid', 'Rejected');
+    if (i === 5) throw new PreviewProblem('previewLimit', 'Too large');
+    return { format: path.endsWith('docx') ? 'sfdt' : 'spreadsheet', data: JSON.stringify({ i }) };
+  };
+  const { visualFiles, visualFailures } = await visual.pick();
+  assert.deepEqual(received, [0, 1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual(visualFailures, [
+    { name: 'invalid.xlsx', reason: 'invalid' },
+    { name: 'large.docx', reason: 'previewLimit' },
+  ]);
+  const kept = [0, 1, 3, 4, 6, 7];
+  assert.deepEqual(
+    visualFiles.map((f) => f.name),
+    kept.map((i) => names[i]),
+  );
+  for (const [index, file] of visualFiles.entries()) {
+    const { preview } = await visual.preview(file.id);
+    assert.equal(JSON.parse(preview.data).i, kept[index]);
+  }
+  reports.submit = async ({ inputs }) => {
+    assert.deepEqual(
+      inputs.map((i) => i.file.bytes[0]),
+      kept,
+    );
+    return { id: randomUUID(), question: { id: randomUUID(), question: 'Proceed?' } };
+  };
+  assert.equal((await visual.run(run(visualFiles.map((f) => f.id)))).execution.summary, 'Proceed?');
 });

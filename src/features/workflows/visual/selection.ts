@@ -63,3 +63,5 @@ export function columnLabel(index: number) {
     result = String.fromCharCode(65 + ((i - 1) % 26)) + result;
   return result;
 }
+
+export const reference = (p: Picked) => '[' + p.file + ' · ' + p.label + ']';

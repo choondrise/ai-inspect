@@ -9,7 +9,7 @@ import {
 } from '../src/desktop/contract';
 import type { Operation } from '../src/desktop/workflow';
 import { inspectFile, readSelected } from './files';
-import { digest, Problem, PreviewProblem } from './network';
+import { digest, Problem, PreviewProblem, transportFailure, ConnectionProblem } from './network';
 import type { Reports } from './report';
 import type { Result } from './jobs';
 
@@ -192,6 +192,7 @@ export class VisualSession {
       op.parent &&
       (!prior ||
         prior.id !== op.parent ||
+        prior.questionId !== op.questionId ||
         prior.files.length !== op.files.length ||
         op.files.some((id, i) => prior.files[i] !== id))
     )
@@ -207,17 +208,40 @@ export class VisualSession {
     });
     this.discard([]);
     const epoch = this.epoch;
-    const job = await this.jobs.submit(
-      op.parent && prior
-        ? { reply: prior.id, questionId: prior.questionId, answer: op.message }
-        : { inputs, script: JSON.stringify({ kind: 'document-prompt-v1', prompt: op.message }) },
-    );
+    let job;
+    try {
+      job = await this.jobs.submit(
+        op.parent && prior
+          ? { reply: prior.id, questionId: prior.questionId, answer: op.message }
+          : { inputs, script: JSON.stringify({ kind: 'document-prompt-v1', prompt: op.message }) },
+      );
+    } catch (error) {
+      // A reply may already have reached the broker. Keep its exact identity for
+      // explicit idempotent retry only. Never replay a cancelled or discarded turn.
+      this.check(epoch);
+      const busy = error instanceof ConnectionProblem && error.connection === 'busy';
+      if (op.parent && prior && (busy || transportFailure(error))) {
+        this.question = prior;
+        return {
+          retryClarification: true,
+          connection: busy ? 'busy' : 'offline',
+          error: busy ? 'Another workflow is running.' : 'Connection failed.',
+        };
+      }
+      throw error;
+    }
     this.check(epoch);
     const { id, status } = job;
     if ('question' in job) {
       this.question = { id, files: op.files, questionId: job.question.id };
       return {
-        execution: { id, outputs: [], summary: job.question.question, question: job.question.id },
+        execution: {
+          id,
+          outputs: [],
+          summary: job.question.question,
+          question: job.question.id,
+          ...(job.question.questions ? { questions: job.question.questions } : {}),
+        },
         status,
       };
     }

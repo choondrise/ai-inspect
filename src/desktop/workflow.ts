@@ -32,11 +32,25 @@ export const review = z.object({
     .min(1)
     .max(64),
 });
+const guidanceText = z.string().max(500).trim().min(1);
+export const visualQuestions = z
+  .array(
+    z.strictObject({
+      prompt: guidanceText,
+      detail: guidanceText.exactOptional(),
+      instructionIndex: z.int().min(0).max(199),
+      options: z.array(z.string().max(120).trim().min(1)).max(4),
+    }),
+  )
+  .min(1)
+  .max(8);
+export type VisualQuestion = z.infer<typeof visualQuestions>[number];
 export type Execution = {
   id: string;
   summary: string;
   outputs: string[];
   question?: string;
+  questions?: VisualQuestion[];
   candidate?: SavedCard;
   review?: z.infer<typeof review>;
 };
@@ -76,12 +90,15 @@ export const operation = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('pick'), multiple: z.boolean() }),
   z.strictObject({ kind: z.literal('visualPick') }),
   z.strictObject({ kind: z.literal('visualPreview'), id: z.uuid() }),
-  z.strictObject({
-    kind: z.literal('visualRun'),
-    files: ids.min(1).refine((values) => new Set(values).size === values.length),
-    message: message.shape.text,
-    parent: z.uuid().optional(),
-  }),
+  z
+    .strictObject({
+      kind: z.literal('visualRun'),
+      files: ids.min(1).refine((values) => new Set(values).size === values.length),
+      message: message.shape.text.refine((text) => !text.includes('\0')),
+      parent: z.uuid().optional(),
+      questionId: z.uuid().optional(),
+    })
+    .refine((op) => !!op.parent === !!op.questionId),
   z.strictObject({ kind: z.literal('visualApprove'), id: z.uuid() }),
   z.strictObject({ kind: z.literal('visualDiscard'), files: ids }),
   z.strictObject({

@@ -8,7 +8,7 @@ import {
 } from '@syncfusion/ej2-react-documenteditor';
 import { SpreadsheetComponent, getRangeIndexes } from '@syncfusion/ej2-react-spreadsheet';
 import type { Props } from '../features/workflows/visual/Content';
-import { range, columnLabel, type Picked } from '../features/workflows/visual/selection';
+import { range, type Picked } from '../features/workflows/visual/selection';
 import type { Doc } from './visualPlan';
 import { useLanguage } from '../shared/language';
 import { usePreviewGestures, type ZoomAction } from './PreviewNavigation';
@@ -21,11 +21,13 @@ import {
   type ViewerPosition,
 } from './viewerPosition';
 export type { ViewerPosition } from './viewerPosition';
+import { selectionKey, jumpTarget, revealWord, revealRange, type ViewerJump } from './viewerJump';
 import './visualDocument.css';
 
 type ViewerProps = Props & {
   doc: Doc & { data: NonNullable<Reply['preview']> };
   visible: boolean;
+  jump?: ViewerJump | undefined;
   position: ViewerPosition;
   percent: number;
   zoom: (action: ZoomAction) => void;
@@ -34,9 +36,6 @@ type ViewerProps = Props & {
   offset?: number;
   move?: (n: number) => void;
 };
-function selectionKey(p: Picked) {
-  return JSON.stringify([p.sheet, p.x, p.y, p.endX, p.endY, p.startOffset, p.endOffset]);
-}
 function wordSelection(editor: DocumentEditorComponent, file: string): Picked | undefined {
   const s = editor.selection;
   if (!s || s.isEmpty || !s.text) return;
@@ -106,6 +105,7 @@ export function VisualDocument({
   file,
   review,
   active,
+  jump,
   select,
   onDisplayed,
   percent,
@@ -226,34 +226,22 @@ export function VisualDocument({
 
   useEffect(() => {
     if (!visible || failed || !ready) return;
-    if (active?.file !== file) {
-      delete position.active;
-      return;
-    }
-    const key = selectionKey(active);
-    if (position.active === key) return;
-    position.active = key;
+    const target = jumpTarget(file, position, active, jump);
+    if (!target) return;
     // An explicit instruction jump takes precedence over a cached scroll offset.
     cancelAnimationFrame(restoreFrame.current);
     restoring.current = true;
-    const editor = word.current,
-      grid = book.current;
-    if (editor && active.startOffset && active.endOffset)
-      editor.selection.select(active.startOffset, active.endOffset);
-    if (grid && active.sheet) {
-      const start = columnLabel(active.x) + (active.y + 1);
-      const end = columnLabel(active.endX) + (active.endY + 1);
-      grid.goTo(active.sheet + '!' + start);
-      grid.selectRange(start + ':' + end);
-    }
+    if (word.current) revealWord(word.current, target);
+    const cancel = book.current && revealRange(book.current, target);
     const frame = requestAnimationFrame(() => {
       restoring.current = false;
     });
     return () => {
+      cancel?.();
       cancelAnimationFrame(frame);
       restoring.current = false;
     };
-  }, [active, ready, file, visible, failed, position]);
+  }, [active, jump, ready, file, visible, failed, position]);
   function changed() {
     if (!pointer.current) commit();
   }

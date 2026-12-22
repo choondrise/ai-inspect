@@ -100,3 +100,18 @@ Check missing fields, incremental uploads, cancelling input selection, saving th
 Run the private desktop journey described above with `--visual` and `VISUAL_PREVIEW_PORT` pointing to the private loopback converter. It uses disposable authenticated HTTPS, a real Electron renderer, synthetic Office files and a deterministic executor. Check that the selected paragraph and source cell match the upload manifest, originals stay unchanged, review precedes saving, corrections revoke approval and saved bytes match the corrected artifact. The test substitutes the model and isolated execution step. Separately exercise a signed-in non-production account before rollout. The broker must expose the authenticated preview route and advertise `visualPreview: 1`. Without it the visual entry is hidden.
 
 The offline dataset adds G11 through G15 for selection and removal, ambiguous source resolution, repeated upload, processing activity, correction, approval and mixed XLS/XLSM/XLSX batches. Run `npm run fast`, `npm run slow`, `npm run desktop:build` and the isolated desktop smoke before integration. Keep client documents, credentials and broker state outside the repository.
+
+## Visual processing user acceptance
+
+Use synthetic files only. Run `npm run fast`, `npm run slow`, `npm run desktop:build` and `npm run desktop:smoke`. The offline review offers **Visual > Issue > Preview two questions**. This changes simulated instructions only. The desktop receives real turns and resumes processing when answers are sent.
+
+| Check                                                                | Expected outcome                                                                                                                      |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Select several documents, including a rejected file                  | Each valid document opens in its own tab. Rejections identify the affected file. Retry does not require reselecting successful files. |
+| Select a target, link a source, drag it into a sentence and type     | Only the reference uses bold monospace and a rounded background. The next character follows the reference.                            |
+| Open a Word or Excel location twice, including after switching files | The read-only viewer reveals the same saved location each time without changing the instruction.                                      |
+| Answer a later question first, switch workspace tabs and go back     | One question is visible. Arrows retain drafts and selections. Submission requires all answers.                                        |
+| Interrupt a reply and retry, then answer a plain follow-up           | Retry preserves the job, turn and answer. The next question has a fresh draft.                                                        |
+| Review and approve results, stop a download and retry                | Approval requires opening every result. Stop stays next to Download.                                                                  |
+
+The Electron smoke uses a disposable profile, local preview data and simulated IPC replies. Server checks exercise authenticated job state and synthetic document conversions separately. Verify native Windows selection, a provisioned server and a human-reviewed output before production acceptance.

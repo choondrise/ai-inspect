@@ -1,17 +1,13 @@
+import { Clarification } from './Clarification';
+import { useQuestionPages } from './useQuestionPages';
+import { GuidedSidebar } from './GuidedSidebar';
+import { useLanguage } from '../../../shared/language';
 import { Divider } from './Divider';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import {
-  CloudUpload,
-  PanelRight,
-  Link2,
-  Trash2,
-  Check,
-  LockKeyhole,
-  LoaderCircle,
-} from 'lucide-react';
+import { CloudUpload, PanelRight, Check, LockKeyhole, LoaderCircle } from 'lucide-react';
 import { Button, Segmented } from '../../../shared/ui';
 import { AppDialog } from '../AppDialog';
 import { VisualActivity, processingDuration } from './VisualActivity';
@@ -21,6 +17,8 @@ import type { Scenario } from '../model';
 import { Workbook, Paper } from './Documents';
 import {
   examples,
+  progressQuestion,
+  precisionQuestion,
   files,
   uniqueNames,
   workbook,
@@ -78,13 +76,22 @@ export function VisualProcessing({
   const [approved, approve] = useState(false);
   const [saved, save] = useState(false);
   const [progress, setProgress] = useState(0);
-  const {
-    register,
-    reset,
-    handleSubmit,
-    watch,
-    formState: { errors },
-  } = useForm({ resolver: zodResolver(schema), defaultValues: { text: '' } });
+  const [multiple, setMultiple] = useState(false);
+  const [location, locate] = useState<Picked>();
+  const questionRule = issue ? rules.find((rule) => rule.target.file === files[1]) : undefined;
+  const hr = useLanguage().locale === 'hr';
+  const form = useForm({ resolver: zodResolver(schema), defaultValues: { text: '' } });
+  const { reset, watch } = form;
+  const calculation = rules.find((rule) => rule.target.file === files[0]);
+  const questions = questionRule ? [progressQuestion(questionRule, hr)] : [];
+  if (multiple && calculation && questionRule) questions.push(precisionQuestion(calculation, hr));
+  const pages = useQuestionPages(questions, form, sources, setSources);
+  const { current: question, index, choice, choose, answers, replies } = pages;
+  function navigate(next: number) {
+    pages.navigate(next);
+    setLink(false);
+    locate(undefined);
+  }
   const review = stage === 'review';
   const working = stage === 'processing';
   const draft = !!target || !!watch('text').trim();
@@ -129,6 +136,9 @@ export function VisualProcessing({
     return () => clearTimeout(timer);
   }, [stage, progress, working, pending, documents, file, rules]);
   function clear() {
+    pages.reset();
+    setMultiple(false);
+    locate(undefined);
     setTarget(undefined);
     setSources([]);
     setEditing(undefined);
@@ -136,25 +146,51 @@ export function VisualProcessing({
     reset({ text: '' });
   }
   function select(p: Picked) {
+    if (questionRule) locate(p);
     if (link) {
       setSources([...sources, p]);
       setLink(false);
-    } else setTarget(p);
+    } else if (!questionRule) setTarget(p);
     setOpen(true);
   }
   function focusRule(rule: Rule) {
     setEditing(rule);
     setTarget(rule.target);
     setSources(rule.sources);
-    setFile(rule.target.file);
-    changeSheet(rule.target.sheet ?? 'Progress');
+    showLocation(rule.target);
     reset({ text: rule.text });
     setLink(false);
+  }
+  function showLocation(pick: Picked) {
+    if (questionRule) locate(pick);
+    setFile(pick.file);
+    changeSheet(pick.sheet ?? 'Progress');
     requestAnimationFrame(() =>
       document
         .querySelector('.vp [data-picked=true], .vp-book td [aria-pressed=true]')
         ?.scrollIntoView({ block: 'nearest', inline: 'nearest' }),
     );
+  }
+  function answer() {
+    if (answers.some((value) => !value)) return;
+    setRules(
+      rules.map((item) => {
+        const response = answers[questions.findIndex((q) => q.instruction === item)];
+        return response ? { ...item, ...response } : item;
+      }),
+    );
+    setIssue(false);
+    clear();
+  }
+  function saveRule(text: string) {
+    if (!target) return;
+    const next = { target, sources, text };
+    setRules(editing ? rules.map((r) => (r === editing ? next : r)) : [...rules, next]);
+    clear();
+  }
+  function deleteRule(r: Rule) {
+    setRules(rules.filter((v) => v !== r));
+    if (editing === r) clear();
   }
   function process() {
     approve(false);
@@ -166,7 +202,7 @@ export function VisualProcessing({
     file,
     sheet,
     changeSheet,
-    active: review || link ? undefined : target,
+    active: review ? undefined : questionRule ? location : link ? undefined : target,
     assigned: review && version === 'original' ? [] : rules.map((r) => r.target),
     review,
     processed:
@@ -182,6 +218,9 @@ export function VisualProcessing({
   const addDialog = adding && <AddDocuments close={() => setAdding(false)} upload={upload} />;
   const affected = rules.filter((r) => [r.target, ...r.sources].some((p) => p.file === removing));
   const loseDraft =
+    Object.values(replies).some((saved) =>
+      saved?.sources.some((source) => source.file === removing),
+    ) ||
     target?.file === removing ||
     sources.some((s) => s.file === removing) ||
     !!(editing && affected.includes(editing)) ||
@@ -195,7 +234,10 @@ export function VisualProcessing({
     }
     setRules(rules.filter((r) => !affected.includes(r)));
     if (loseDraft || !rest.length) clear();
-    if (name === files[0] || name === files[1]) setIssue(false);
+    if (name === files[0] || name === files[1]) {
+      if (questionRule) clear();
+      setIssue(false);
+    }
     setRemoving(undefined);
     if (!rest.length) setStage('empty');
   }
@@ -365,123 +407,49 @@ export function VisualProcessing({
                     </Button>
                   </div>
                 </>
+              ) : question ? (
+                <Clarification
+                  question={question}
+                  index={index}
+                  count={questions.length}
+                  completed={pages.completed}
+                  navigate={navigate}
+                  previewMore={!multiple && calculation ? () => setMultiple(true) : undefined}
+                  choice={choice}
+                  choose={(next) => {
+                    choose(next);
+                    setLink(false);
+                  }}
+                  active={
+                    location?.file === file && (!location.sheet || location.sheet === sheet)
+                      ? location
+                      : undefined
+                  }
+                  show={showLocation}
+                  form={form}
+                  sources={sources}
+                  remove={(i) => setSources(sources.filter((_, j) => i !== j))}
+                  picking={link}
+                  toggle={() => setLink(!link)}
+                  answer={answer}
+                />
               ) : (
-                <>
-                  <div className="vp-stack">
-                    <h2>{editing ? 'Edit instruction' : 'New instruction'}</h2>
-                    {issue && (
-                      <div role="alert">
-                        Two possible sources for progress. Select a replacement in the workbook.
-                        <Button
-                          onClick={() => {
-                            const r = rules.find((rule) => rule.target.file === files[1]);
-                            if (r) {
-                              focusRule(r);
-                              setSources([]);
-                              setFile(files[0]);
-                              changeSheet('Progress');
-                              setLink(true);
-                            }
-                          }}
-                        >
-                          Choose source
-                        </Button>
-                      </div>
-                    )}
-                    <div className="vp-target">
-                      {target ? describe(target) : 'Select cells or text to begin'}
-                    </div>
-                    {sources.map((s, i) => (
-                      <Button
-                        key={i}
-                        onClick={() => setSources(sources.filter((_, j) => i !== j))}
-                        aria-label={'Remove ' + describe(s)}
-                      >
-                        {describe(s)} ×
-                      </Button>
-                    ))}
-                    {target && (
-                      <Button tone="quiet" onClick={() => setLink(!link)}>
-                        <Link2 size={16} />
-                        {link ? 'Cancel source selection' : 'Select source'}
-                      </Button>
-                    )}
-                    <form
-                      onSubmit={(event) =>
-                        void handleSubmit(({ text }) => {
-                          if (!target) return;
-                          const next = { target, sources, text };
-                          setRules(
-                            editing
-                              ? rules.map((r) => (r === editing ? next : r))
-                              : [...rules, next],
-                          );
-                          if (editing?.target.file === files[1]) setIssue(false);
-                          clear();
-                        })(event)
-                      }
-                    >
-                      <label>
-                        What should happen?
-                        <textarea
-                          rows={3}
-                          placeholder="Describe the change…"
-                          {...register('text')}
-                        />
-                      </label>
-                      {errors.text && <span role="alert">{errors.text.message}</span>}
-                      <Button
-                        type="submit"
-                        disabled={
-                          !target ||
-                          link ||
-                          (issue && editing?.target.file === files[1] && !sources.length)
-                        }
-                      >
-                        {editing ? 'Save changes' : 'Add instruction'}
-                      </Button>
-                      {draft && (
-                        <Button tone="quiet" onClick={clear}>
-                          Discard
-                        </Button>
-                      )}
-                    </form>
-                    <h2>Instructions ({rules.length})</h2>
-                    {rules.map((r, i) => (
-                      <div className="vp-rule" key={i}>
-                        <button disabled={draft && editing !== r} onClick={() => focusRule(r)}>
-                          <strong>
-                            {i + 1}. {describe(r.target)}
-                          </strong>
-                          {r.text}
-                          {r.sources.length > 0 && (
-                            <small>From {r.sources.map(describe).join(', ')}</small>
-                          )}
-                        </button>
-                        <Button
-                          tone="quiet"
-                          aria-label={'Delete instruction ' + (i + 1)}
-                          onClick={() => {
-                            setRules(rules.filter((v) => v !== r));
-                            if (editing === r) clear();
-                            if (r.target.file === files[1]) setIssue(false);
-                          }}
-                        >
-                          <Trash2 size={16} />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="vp-actions">
-                    <Button
-                      tone="primary"
-                      disabled={issue || !rules.length || draft}
-                      onClick={process}
-                    >
-                      Start processing
-                    </Button>
-                  </div>
-                </>
+                <GuidedSidebar
+                  form={form}
+                  target={target}
+                  sources={sources}
+                  rules={rules}
+                  editing={editing}
+                  link={link}
+                  draft={draft}
+                  clear={clear}
+                  save={saveRule}
+                  edit={focusRule}
+                  discard={deleteRule}
+                  toggle={() => setLink(!link)}
+                  remove={(i) => setSources(sources.filter((_, j) => i !== j))}
+                  start={process}
+                />
               )}
             </aside>
           </>

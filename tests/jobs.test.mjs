@@ -370,3 +370,101 @@ test('server capability refusal stops XLSM before upload reservation', async () 
   );
   assert.ok(!calls.includes('/v2/uploads'));
 });
+
+test('clarifications use the last turn and preserve bounded guidance independently of fallback text', async () => {
+  const question = { id: randomUUID(), question: 'Choose a source' };
+  const full = {
+    instructionIndex: 199,
+    prompt: 'p'.repeat(500),
+    detail: 'd'.repeat(500),
+    options: Array.from({ length: 4 }, (_, i) => 'o'.repeat(119) + i),
+  };
+  const questions = Array.from({ length: 8 }, (_, i) =>
+    i === 0 ? full : { instructionIndex: i - 1, prompt: 'Which item?', options: [] },
+  );
+  const { jobs, calls } = runner((path, options) => {
+    if (path.endsWith('/reply')) {
+      assert.deepEqual(options.body, { questionId: previous.id, answer: 'Confirmed' });
+      return {};
+    }
+    return {
+      id,
+      state: 'awaiting_input',
+      conversation: [previous, { ...question, questions, privateMetadata: 'ignored' }],
+    };
+  });
+  const previous = { id: randomUUID(), question: 'Earlier?', answer: 'Confirmed', questions: null };
+  const turn = await jobs.submit({ reply: id, questionId: previous.id, answer: 'Confirmed' });
+  assert.deepEqual(turn.question, { ...question, questions });
+  assert.deepEqual(calls, ['/health', '/jobs/' + id + '/reply', '/jobs/' + id]);
+  assert.equal(jobs.status.stage, 'idle');
+});
+test('malformed structured guidance falls back to the original question as one unit', async () => {
+  const question = { id: randomUUID(), question: 'Select the correct row.' };
+  const item = { instructionIndex: 0, prompt: 'Which row?', options: ['Row 3'] };
+  for (const questions of [
+    undefined,
+    null,
+    [],
+    Array(9).fill(item),
+    {},
+    ...[
+      { instructionIndex: -1 },
+      { instructionIndex: 200 },
+      { instructionIndex: 0.1 },
+      { instructionIndex: '0' },
+      { prompt: ' ' },
+      { prompt: 'x'.repeat(501) },
+      { detail: null },
+      { detail: 'd'.repeat(501) },
+      { options: null },
+      { options: [null] },
+      { options: [''] },
+      { options: ['x'.repeat(121)] },
+      { options: Array(5).fill('X') },
+      { unexpected: 'private' },
+    ].map((change) => [item, { ...item, ...change }]),
+  ]) {
+    const { jobs } = runner((path) =>
+      path.endsWith('/start')
+        ? {}
+        : { id, state: 'awaiting_input', conversation: [{ ...question, questions }] },
+    );
+    assert.deepEqual((await jobs.submit(turn)).question, question);
+  }
+});
+test('a malformed fallback or invalid question identity never creates an answerable turn', async () => {
+  const question = { id: randomUUID(), question: 'Clarify' };
+  for (const conversation of [
+    [],
+    Array(21).fill(question),
+    [{ ...question, id: 'invalid' }],
+    [{ ...question, question: ' ' }],
+    [{ ...question, question: 'a'.repeat(1501) }],
+  ]) {
+    const { jobs } = runner((path) =>
+      path.endsWith('/start') ? {} : { id, state: 'awaiting_input', conversation },
+    );
+    await assert.rejects(jobs.submit(turn));
+    assert.equal(jobs.status.stage, 'idle');
+  }
+});
+test('stopping an in-flight reply cancels the existing job exactly once without sending another answer', async () => {
+  const questionId = randomUUID();
+  const { jobs, calls } = runner((path, _, app) => {
+    if (path.endsWith('/reply')) {
+      app.stop();
+      throw Object.assign(new Error('interrupted'), { code: 'ECONNRESET' });
+    }
+    if (path.endsWith('/cancel')) return {};
+    return { id, state: 'cancelled' };
+  });
+  await assert.rejects(jobs.submit({ reply: id, questionId, answer: 'Yes' }), /Run cancelled/);
+  assert.deepEqual(calls, [
+    '/health',
+    '/jobs/' + id + '/reply',
+    '/jobs/' + id + '/cancel',
+    '/jobs/' + id,
+  ]);
+  assert.equal(jobs.status.stage, 'idle');
+});

@@ -81,9 +81,10 @@ export type VisualFile = {
 };
 export type VisualFailure = {
   name: string;
-  reason: 'size' | 'invalid' | 'busy' | 'unavailable' | 'limit' | 'read';
+  reason: 'size' | 'previewLimit' | 'invalid' | 'busy' | 'unavailable' | 'limit' | 'read';
 };
 export type Reply = {
+  retryClarification?: true;
   visualFiles?: VisualFile[];
   visualFailures?: VisualFailure[];
   preview?: z.infer<typeof visualPreview>;

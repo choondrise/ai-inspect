@@ -1262,7 +1262,7 @@ async function visualGolden(page, { exercise, inputs, expected }) {
     await click('Progress.xlsx');
     await button(inputs.source).dragTo(button(inputs.last));
     await button('Remove ' + expected.reference).waitFor();
-    await page.locator('.vp textarea').fill(inputs.text);
+    await page.locator('#guide-text').fill(inputs.text);
     await click('Add instruction');
     await click('Remove Progress.xlsx');
     await page.getByRole('dialog').getByText(inputs.text).waitFor();
@@ -1270,10 +1270,12 @@ async function visualGolden(page, { exercise, inputs, expected }) {
     assert.equal(await rules.count(), expected.remaining);
     assert.ok(await button('Start processing').isDisabled());
   } else if (exercise === 'visual-source') {
-    assert.ok(await button('Start processing').isDisabled());
+    assert.ok(await button('Save answer').isDisabled());
+    await page.getByLabel('Write my own instructions').check();
+    await page.locator('#guide-text').fill('Use the selected source for progress.');
     await click('Choose source');
     await click(inputs.source);
-    await click('Save changes');
+    await click('Save answer');
     assert.equal(await rules.count(), expected.instructions);
     assert.ok(await button('Start processing').isEnabled());
   } else if (exercise === 'visual-upload') {
