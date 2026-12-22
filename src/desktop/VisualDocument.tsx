@@ -3,6 +3,7 @@ import {
   DocumentEditorComponent,
   Inject,
   Selection,
+  Search,
   SfdtExport,
   Optimized,
 } from '@syncfusion/ej2-react-documenteditor';
@@ -112,6 +113,7 @@ export function VisualDocument({
   zoom,
 }: ViewerProps) {
   const hr = useLanguage().locale === 'hr';
+  const [missing, setMissing] = useState<number>();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const host = useRef<HTMLDivElement>(null);
@@ -231,9 +233,19 @@ export function VisualDocument({
     // An explicit instruction jump takes precedence over a cached scroll offset.
     cancelAnimationFrame(restoreFrame.current);
     restoring.current = true;
-    if (word.current) revealWord(word.current, target);
-    const cancel = book.current && revealRange(book.current, target);
+    let cancel: (() => void) | undefined;
+    let found = true;
+    try {
+      if (word.current) found = revealWord(word.current, target);
+      if (book.current) {
+        found = book.current.sheets.some((s) => s.name === target.sheet);
+        if (found) cancel = revealRange(book.current, target);
+      }
+    } catch {
+      found = false;
+    }
     const frame = requestAnimationFrame(() => {
+      if (!found && jump) setMissing(jump.sequence);
       restoring.current = false;
     });
     return () => {
@@ -344,6 +356,13 @@ export function VisualDocument({
         }
       }}
     >
+      {jump && missing === jump.sequence && jump.target.file === file && (
+        <div className="visual-missing" role="status">
+          {hr
+            ? 'Točno mjesto nije pronađeno u ovom pregledu.'
+            : 'Could not find this exact location in the preview.'}
+        </div>
+      )}
       {doc.data.format === 'sfdt' ? (
         <DocumentEditorComponent
           ref={word}
@@ -352,6 +371,7 @@ export function VisualDocument({
           width="100%"
           isReadOnly={true}
           enableSelection={true}
+          enableSearch={true}
           enableEditor={false}
           enableEditorHistory={false}
           enableFormField={false}
@@ -375,7 +395,7 @@ export function VisualDocument({
             failure();
           }}
         >
-          <Inject services={[Selection, SfdtExport, Optimized]} />
+          <Inject services={[Selection, Search, SfdtExport, Optimized]} />
         </DocumentEditorComponent>
       ) : (
         <div

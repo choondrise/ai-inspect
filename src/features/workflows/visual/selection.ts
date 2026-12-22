@@ -17,6 +17,7 @@ export type Picked = {
   file: FileName;
   label: string;
   sheet?: Sheet;
+  occurrence?: number;
   startOffset?: string;
   endOffset?: string;
   x: number;

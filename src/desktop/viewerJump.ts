@@ -6,7 +6,17 @@ import type { ViewerPosition } from './viewerPosition';
 export type ViewerJump = { target: Picked; sequence: number };
 
 export function selectionKey(p: Picked) {
-  return JSON.stringify([p.sheet, p.x, p.y, p.endX, p.endY, p.startOffset, p.endOffset]);
+  return JSON.stringify([
+    p.sheet,
+    p.x,
+    p.y,
+    p.endX,
+    p.endY,
+    p.startOffset,
+    p.endOffset,
+    p.occurrence,
+    p.occurrence ? p.label : undefined,
+  ]);
 }
 
 // Consume a click once per document, even across viewer eviction. A separate
@@ -33,12 +43,39 @@ export function jumpTarget(
 }
 
 export function revealWord(editor: DocumentEditorComponent, p: Picked) {
-  if (!p.startOffset || !p.endOffset) return;
+  if (p.occurrence) {
+    const search = editor.search;
+    const results = search.searchResults;
+    const original = [editor.selection.startOffset, editor.selection.endOffset] as const;
+    try {
+      search.findAll(p.label, 'CaseSensitive');
+      if (results.length < p.occurrence) {
+        editor.selection.select(...original);
+        return false;
+      }
+      results.index = p.occurrence - 1;
+      if (editor.selection.text !== p.label) {
+        editor.selection.select(...original);
+        return false;
+      }
+      editor.documentHelper.scrollToPosition(
+        editor.selection.start,
+        editor.selection.start,
+        true,
+        true,
+      );
+      return true;
+    } finally {
+      results.clear();
+    }
+  }
+  if (!p.startOffset || !p.endOffset) return false;
   const selection = editor.selection;
   selection.select(p.startOffset, p.endOffset);
   // A repeat selection need not fire a selectionChanged event, so explicitly
   // bring the first line into view even when the previous selection is intact.
   editor.documentHelper.scrollToPosition(selection.start, selection.start, true, true);
+  return true;
 }
 
 export function revealRange(grid: SpreadsheetComponent, p: Picked): (() => void) | undefined {

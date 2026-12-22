@@ -82,7 +82,7 @@ export function LiveVisual({
   const [problem, setProblem] = useState('');
   const form = useForm({ resolver: zodResolver(message), defaultValues: { text: '' } });
   const { reset, watch } = form;
-  const questions = liveQuestions(question, rules, hr);
+  const questions = liveQuestions(question, rules, hr, inputs);
   const pages = useQuestionPages(questions, form, sources, setSources);
   const [retry, setRetry] = useState<string>();
   const sequence = useRef(0);
