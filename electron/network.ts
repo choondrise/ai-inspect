@@ -3,8 +3,16 @@ import { checkServerIdentity } from 'node:tls';
 import { X509Certificate, createHash } from 'node:crypto';
 import { z } from 'zod';
 import { savedCard } from '../src/desktop/workflow';
-import { card, type Reply } from '../src/desktop/contract';
+import { card, type Reply, type VisualFailure } from '../src/desktop/contract';
 export class Problem extends Error {}
+export class PreviewProblem extends Problem {
+  constructor(
+    readonly reason: VisualFailure['reason'],
+    message: string,
+  ) {
+    super(message);
+  }
+}
 export class OfflineProblem extends Problem {}
 const connectionErrors = {
   maintenance: 'The server is undergoing maintenance. Try again later.',
@@ -123,10 +131,18 @@ export class Api {
         throw new OfflineProblem('Authentication required. Check the installation settings.');
       if (path.startsWith('/v1/visual-preview/')) {
         if (code === 404 || code === 503)
-          throw new Problem('Document previews are unavailable. Contact the server operator.');
-        if (code === 429) throw new Problem('Too many previews. Wait a minute and try again.');
-        if (code === 422)
-          throw new Problem('Unable to preview this file. Check its format and contents.');
+          throw new PreviewProblem(
+            'unavailable',
+            'Document previews are unavailable. Contact the server operator.',
+          );
+        if (code === 413) throw new PreviewProblem('size', 'This file exceeds the preview limit.');
+        if (code === 429 || code === 409)
+          throw new PreviewProblem('busy', 'Too many previews. Wait a minute and try again.');
+        if (code === 422 || code === 400 || code === 415)
+          throw new PreviewProblem(
+            'invalid',
+            'Unable to preview this file. Check its format and contents.',
+          );
       }
       throw new Problem(
         new Map([
@@ -143,7 +159,11 @@ export class Api {
     for await (const part of response) {
       const chunk = Buffer.from(part as Uint8Array);
       size += chunk.length;
-      if (size > max) throw new Problem('Unexpected response size.');
+      if (size > max) {
+        if (path.startsWith('/v1/visual-preview/'))
+          throw new PreviewProblem('size', 'This preview exceeds the response limit.');
+        throw new Problem('Unexpected response size.');
+      }
       if (receive) await receive(chunk);
       else chunks.push(chunk);
     }

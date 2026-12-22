@@ -127,3 +127,17 @@
   line-height: 1.2;
   padding-block: 0;
 }
+.desktop .visual-download {
+  display: flex;
+  gap: var(--s2);
+  align-items: center;
+}
+.desktop .visual-download .button-primary {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+}
+.desktop .visual-download .button-icon {
+  flex: none;
+  border-color: var(--error);
+}

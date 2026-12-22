@@ -42,6 +42,7 @@ const client = new QueryClient({
 function DesktopApp() {
   const { t } = useLanguage();
   const [settings, showSettings] = useState(false);
+  const [session, setSession] = useState(0);
   const [visual, showVisual] = useState(false);
   const [author, showAuthor] = useState(false);
   const [custom, choose] = useState<SavedCard>();
@@ -69,17 +70,24 @@ function DesktopApp() {
   const pending = useIsMutating() > 0;
   const catalog = useConnection((first) => {
     if (first) showTour(true);
+    newSession();
     back();
     setDrafts([blank(++serial.current)]);
     remember({});
     search('');
   });
   const task = useOperation(catalog.observe);
+  const visualTask = useOperation(catalog.observe);
+  function newSession() {
+    visualTask.reset();
+    setSession((id) => id + 1);
+  }
   const { busy, error, label: connection, refresh } = catalog;
   const enabled = catalog.data?.authoring && !error;
   function accountChanged(next: AccountAccess) {
     catalog.onAccess(next);
     if (next === 'ready' && task.loginRequired) task.reset();
+    if (next === 'ready' && visualTask.loginRequired) visualTask.reset();
   }
   function back() {
     select(undefined);
@@ -163,19 +171,22 @@ function DesktopApp() {
         />
         {settings && !tour && preferences}
         <div className="workspace-content" hidden={settings}>
-          {visual ? (
+          <div className="workspace-content" hidden={!visual}>
             <LiveVisual
-              task={task}
+              key={session}
+              newSession={newSession}
+              task={visualTask}
               signIn={
                 catalog.data?.accountSupported && catalog.access === 'signedOut' ? (
                   <Account
-                    disabled={busy || task.pending || !!catalog.data.busy}
+                    disabled={busy || visualTask.pending || !!catalog.data.busy}
                     onAccess={accountChanged}
                   />
                 ) : null
               }
             />
-          ) : author ? (
+          </div>
+          {visual ? null : author ? (
             <Author
               trialCasesSupported={!!catalog.data?.trialCasesSupported}
               comparisonSupported={!!catalog.data?.comparisonSupported}

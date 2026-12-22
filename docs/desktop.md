@@ -135,19 +135,31 @@ Run `node scripts/smoke-deletion.mjs` after `npm run desktop:build` with a deskt
 
 ## Visual processing
 
-Open **Visual processing** on a server advertising authoring and the visualPreview v1 capability. AI processing uses the same server account as Authoring. Choose **Add documents** to select DOCX, XLS, XLSM and XLSX files, including additional batches. Adding a file immediately uploads its snapshot to your own server for preview. Opening a document does not start an AI job. Removing a file clears instructions that reference it. Leaving the workspace for another task discards this session. Opening Settings alone preserves it.
+Open **Visual processing** on a server advertising authoring and the visualPreview v1 capability. AI processing uses the same server account as Authoring. Choose **Add documents** to select DOCX, XLS, XLSM and XLSX files, including additional batches. Adding a file immediately uploads its snapshot to your own server for preview. Opening a document does not start an AI job. Removing a file clears instructions that reference it. Switching to Workflows, Authoring or Settings keeps the current session in memory. Choose **New visual processing** and confirm to clear the session. Closing the app or replacing the server connection also clears it. Downloaded files are unaffected.
+
+Hold **Ctrl** (or **Command**) and scroll over the document to zoom. Use the minus and plus controls or click the percentage to reset to 100%. Each document remembers its own zoom while the session is open. Drag with the middle mouse button to pan. Ordinary scrolling moves through the document.
 
 1. Drag over Word text. In Excel, select a cell, drag a rectangle, Shift-click the opposite corner or choose a row or column header.
-2. Choose **Select source** and select data in any tab. Repeat for more sources. Describe the change and choose **Add instruction**. Select an existing instruction to revise it. Save or discard the draft before starting.
+2. Your first selection is the target to change. To reference other data, choose **Select source** and select data in any tab. Skip this step for a direct instruction like “Set the selected cells to 0”. Repeat for more sources. Describe the change and choose **Add instruction**. Select an existing instruction to revise it. Save or discard the draft before starting.
 3. **Start processing** sends all input snapshots and instructions through the existing authenticated document job API. Answer clarification questions if requested. Stopping does not automatically resubmit. The desktop checks the result manifest, file sizes and hashes before displaying results.
 4. Switch between **Original** and **Processed** and review each output. Open every result before approving. The formatted views have no automatic difference highlighting. **Request corrections** clears approval and returns to the original inputs and instructions. Run again after editing.
-5. **Approve results** enables **Download results** for the current batch. Choose a filename for one result or a folder for several. The app never saves automatically. A server-side transfer authorization used to retrieve previews is separate from the user's permission to save.
+5. **Approve results** enables **Download results** for the current batch. Choose a filename for one result or a folder for several. During a download, the red Stop button beside Download results cancels the transfer. Files already saved remain on disk. The app never saves automatically. A server-side transfer authorization used to retrieve previews is separate from the user's permission to save.
 
 The authenticated server converts original snapshots and verified output bytes into Syncfusion Word SFDT or Spreadsheet JSON. The read-only renderer displays these views and records the selected quote and hierarchical Word positions or the sheet and Excel range. No native Office parsing runs in the renderer. The original snapshots are sent again with the instructions when you start processing. The preview service does not store a reusable upload. No Syncfusion demonstration endpoint is used.
 
 Formatting depends on the viewer and installed fonts. Check pagination, drawings and calculated values in Office where necessary. Excel uses saved values without client calculation. Charts, Excel images and embedded objects may be omitted. Password-protected and unsupported files can be rejected. XLS means binary Excel 97-2003. Renamed HTML exports do not qualify. Processing requests the original format and unchanged VBA. Do not enable macros when opening untrusted files.
 
-The session accepts up to 128 inputs totaling 24 MiB. Outputs must be DOCX/XLS/XLSM/XLSX totaling at most 24 MiB. Preview data is limited to 32 MiB for each set of inputs or outputs. The converter limits workbooks to 32 sheets. Server quotas may be lower. The request including coordinates and quoted selections must fit 12,000 characters. No workflow or trial is created.
+The session accepts up to 128 inputs totaling 24 MiB. Outputs must be DOCX/XLS/XLSM/XLSX totaling at most 24 MiB. Each preview response is limited to 32 MiB. Decoded preview data can total 256 MiB for inputs and separately 256 MiB for results. The converter limits workbooks to 32 sheets. Server quotas may be lower. The request including coordinates and quoted selections must fit 12,000 characters. No workflow or trial is created.
+
+### Session cache and failed additions
+
+When one input fails, the other valid tabs stay available. **Choose files again** opens the native picker. Select only the failed documents. Cancelling an upload discards that addition. Results remain a single verified set and approval still requires displaying every result. An idle preview never counts as review.
+
+The desktop converts files once per addition through the existing authenticated service. Its main process holds up to 32 MiB of converted data in memory across the session. Overflow and new previews under memory pressure use temporary AES-GCM encrypted files in a private profile directory with per-file keys held only in memory. Removal, session reset, connection replacement and window teardown release the associated data. Startup removes stale cache files following a crash. This cache does not restore documents after restarting.
+
+The renderer requests previews individually. It keeps up to three viewers mounted, using a 24 MiB combined serialized-data budget plus an exception for a single larger current view. An idle callback can warm the next small input when space permits. With less than 1 GiB or 15% system RAM free at fetch time, only the current viewer stays mounted. These thresholds do not cap actual process memory. Switching tabs preserves zoom, worksheet, range, scroll and Word selection state. Viewers are read-only.
+
+For investigation, inspect `visual-failures.jsonl` in the app profile. It contains UTC time, phase, reason code, byte count and elapsed milliseconds. It rotates at 64 KiB with one previous file. No filenames, document content, prompts or credentials are recorded. See the [synthetic benchmark and journey](preview-performance.md).
 
 ### Syncfusion setup
 

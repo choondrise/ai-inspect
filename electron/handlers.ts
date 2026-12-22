@@ -55,7 +55,13 @@ export class Desktop {
   private reports: Reports | undefined;
   private workflows: Workflows | undefined;
   private pending = false;
-  constructor(private readonly win: BrowserWindow) {}
+  constructor(private readonly win: BrowserWindow) {
+    const clear = () => this.workflows?.clearVisual();
+    win.once('closed', clear);
+    win.webContents.on('render-process-gone', clear);
+    // Word creates child frames. Only a main-frame navigation ends the session.
+    win.webContents.on('did-navigate', clear);
+  }
   get active() {
     return this.reports !== undefined && this.reports.status.stage !== 'idle';
   }
@@ -63,6 +69,7 @@ export class Desktop {
     this.reports?.stop();
   }
   private connect(settings: Settings) {
+    this.workflows?.clearVisual();
     this.settings = settings;
     this.api = new Api(settings.connection);
     this.reports = new Reports(this.api);
@@ -87,6 +94,15 @@ export class Desktop {
     if (cmd.action === 'workflow' && cmd.operation.kind === 'visualDiscard') {
       this.workflows?.discardVisual(cmd.operation.files);
       return {};
+    }
+    // Local preview reads do not occupy, cancel, or change the current server operation.
+    if (cmd.action === 'workflow' && cmd.operation.kind === 'visualPreview') {
+      if (!this.workflows) return { error: 'Preview no longer available.' };
+      try {
+        return await this.workflows.handle(cmd.operation);
+      } catch (error) {
+        return { error: message(error) };
+      }
     }
     if (this.pending) return { error: 'Another operation is in progress.' };
     this.pending = true;

@@ -1,3 +1,4 @@
+import { visualDesktopSmoke } from './visual-desktop-smoke.mjs';
 import { _electron as electron } from 'playwright';
 import assert from 'node:assert/strict';
 import axe from 'axe-core';
@@ -24,6 +25,7 @@ const root = await withWelcomeProfile(async (args, profile) => {
     const actual = await app.evaluate(({ app }) => app.getPath('userData'));
     assert.equal(await realpath(actual), await realpath(profile));
     await checkWindow(app);
+    await visualDesktopSmoke(app, await app.firstWindow());
   } finally {
     await app.close();
   }

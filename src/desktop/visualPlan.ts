@@ -5,15 +5,14 @@ import {
   type Picked,
 } from '../features/workflows/visual/selection';
 import type { VisualFile } from './contract';
-type VisualPreview = VisualFile['preview'];
 
-export type Doc = { name: string; id: string; data: VisualPreview };
+export type Doc = VisualFile;
 export function readBatch(files: VisualFile[], existing: Doc[] = []) {
   const names = uniqueNames(
     existing.map((d) => d.name),
     files.map((d) => d.name),
   );
-  return files.map((f, i) => ({ name: names[i]!, id: f.id, data: f.preview }));
+  return files.map((f, i) => ({ ...f, name: names[i]! }));
 }
 export function inputName(doc: Doc, index: number) {
   return (
@@ -28,7 +27,7 @@ export function visualMessage(docs: Doc[], rules: Rule[]) {
     const doc = docs[i];
     if (!doc) throw new Error('Missing document');
     const file = inputName(doc, i);
-    if (doc.data.format === 'sfdt') {
+    if (doc.format === 'sfdt') {
       if (
         !p.label.trim() ||
         !p.startOffset ||
@@ -70,7 +69,7 @@ export function originalFor(output: Doc, inputs: Doc[], rules: Rule[]) {
     (d, i) => inputName(d, i).replace('input_', 'result_') === output.name,
   );
   const targets = inputs.filter(
-    (d) => d.data.format === output.data.format && rules.some((r) => r.target.file === d.name),
+    (d) => d.format === output.format && rules.some((r) => r.target.file === d.name),
   );
   return matched ?? (targets.length === 1 ? targets[0] : undefined);
 }
