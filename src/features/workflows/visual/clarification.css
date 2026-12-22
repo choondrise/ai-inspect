@@ -1,0 +1,142 @@
+.clarification h2,
+.clarify-locations button,
+.clarify-section label {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.clarification h2 svg,
+.clarify-locations button > svg {
+  color: var(--accent);
+}
+.clarify-prompt {
+  background: var(--selected);
+  color: var(--accent-dark);
+  border-radius: var(--radius);
+  padding: var(--s3);
+}
+.clarify-prompt strong {
+  font-size: var(--base);
+  line-height: 1.35;
+}
+.clarify-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+.clarify-section legend {
+  padding: 0;
+  margin-bottom: var(--s2);
+  font-weight: 700;
+}
+.clarify-locations {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.clarify-locations button {
+  width: 100%;
+  text-align: left;
+  background: var(--white);
+  border: 0;
+  padding: var(--s2) var(--s3);
+  color: var(--ink);
+  font-weight: 600;
+}
+.clarify-locations button + button {
+  border-top: 1px solid var(--line);
+}
+.clarify-locations button > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+.clarify-locations button small {
+  display: block;
+  font-weight: 400;
+  font-size: var(--micro);
+}
+.clarify-locations button[aria-current='true'] {
+  box-shadow: inset var(--s1) 0 var(--accent);
+  background: var(--subtle);
+}
+.clarification .clarify-section label {
+  margin: 0;
+  min-height: var(--control);
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-weight: 500;
+}
+.clarify-section input {
+  margin: 0;
+  accent-color: var(--accent);
+  width: var(--s4);
+  height: var(--s4);
+  flex: none;
+}
+.clarification label:has(:checked) {
+  background: var(--selected);
+  border-color: var(--accent);
+  color: var(--accent-dark);
+  font-weight: 650;
+}
+.clarification label:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .clarify-locations button:hover,
+  .clarification label:hover {
+    background: var(--selected);
+  }
+}
+
+@container (width < 54rem) {
+  .clarification.vp-stack,
+  .clarification .clarify-section {
+    gap: var(--s1);
+  }
+  .clarification .clarify-prompt {
+    padding: var(--s2);
+  }
+  .clarification .clarify-section label {
+    min-height: var(--compact);
+    padding-block: var(--s1);
+  }
+  .clarification .clarify-locations button {
+    padding-block: var(--s1);
+  }
+  .clarification + .guide-footer {
+    gap: var(--s1);
+    padding-block: var(--s2);
+  }
+}
+.clarify-navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  padding: var(--s2) var(--s3);
+  gap: var(--s1);
+  text-align: center;
+}
+.clarify-navigation .button {
+  padding: 0;
+  min-width: var(--control);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.clarify-navigation small {
+  color: var(--muted);
+  font-size: var(--micro);
+}
+.clarification + .guide-footer .preview-more {
+  min-height: var(--compact);
+  padding: var(--s1);
+  font-size: var(--micro);
+}

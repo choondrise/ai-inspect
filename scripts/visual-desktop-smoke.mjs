@@ -32,6 +32,8 @@ export async function visualDesktopSmoke(app, page) {
     });
     let finish,
       downloads = 0,
+      attempt = 0,
+      lastAnswer = '',
       discarded = 0;
     ipcMain.handle('desktop:command', (_event, { action, operation: op }) => {
       if (action === 'catalog')
@@ -48,7 +50,10 @@ export async function visualDesktopSmoke(app, page) {
             picked = true;
             return {
               visualFiles: ['input', 'two', 'three'].map(file),
-              visualFailures: [{ name: 'bad.xlsx', reason: 'invalid' }],
+              visualFailures: [
+                { name: 'bad.xlsx', reason: 'invalid' },
+                { name: 'large.xlsx', reason: 'previewLimit' },
+              ],
             };
           case 'visualPreview':
             return preview(
@@ -59,9 +64,60 @@ export async function visualDesktopSmoke(app, page) {
             discarded += op.files.length;
             return {};
           case 'visualRun': {
-            const [rule] = JSON.parse(op.message.split('\n').at(-1));
-            if (discarded || rule.sources.length || rule.target.range !== 'A1')
-              throw Error('Incorrect selection or session discarded');
+            if (!op.parent) {
+              const [rule] = JSON.parse(op.message.split('\n').at(-1));
+              if (
+                discarded ||
+                rule.sources.length !== 1 ||
+                rule.sources[0].range !== 'B1' ||
+                rule.target.range !== 'A1' ||
+                !rule.instruction.includes('[source 1]') ||
+                op.message.includes('input.xlsx')
+              )
+                throw Error('Incorrect selection or session discarded');
+              return {
+                execution: {
+                  id: 'job',
+                  question: 'first',
+                  summary: 'Two questions',
+                  outputs: [],
+                  questions: [
+                    {
+                      prompt: 'Which status?',
+                      instructionIndex: 0,
+                      options: ['Approved', 'Pending'],
+                    },
+                    { prompt: 'What about the second cell?', instructionIndex: 0, options: [] },
+                  ],
+                },
+              };
+            }
+            if (op.parent !== 'job') throw Error('Missing parent');
+            if (op.questionId === 'first') {
+              const { answers } = JSON.parse(op.message);
+              if (
+                answers.length !== 2 ||
+                answers[0].answer !== 'Approved' ||
+                answers[1].answer !== 'Keep [source 1]' ||
+                answers[1].sources[0].range !== 'B1'
+              )
+                throw Error('Misbound response');
+              if (!attempt++) {
+                lastAnswer = op.message;
+                return { error: 'Connection failed.', retryClarification: true };
+              }
+              if (lastAnswer !== op.message) throw Error('Retry changed answers');
+              return {
+                execution: {
+                  id: 'job',
+                  question: 'second',
+                  summary: 'Confirm the status.',
+                  outputs: [],
+                },
+              };
+            }
+            if (op.questionId !== 'second' || op.message !== 'Yes')
+              throw Error('Plain reply missing');
             return {
               execution: { id: 'job', summary: 'Reviewed', outputs: ['result.xlsx'] },
               visualFiles: [file('result')],
@@ -94,6 +150,9 @@ export async function visualDesktopSmoke(app, page) {
   await click('Add documents');
   const grid = page.locator('[data-preview-ready=true] .e-spreadsheet .e-sheet-content .e-cell');
   await page.getByText('bad.xlsx').waitFor();
+  await page.getByText('large.xlsx').waitFor();
+  await page.getByText(/fewer sheets/).waitFor();
+  assert.equal(await page.locator('.vp-tab').count(), 3);
   await click('Choose files again');
   const expectCell = async (value) =>
     page.waitForFunction(
@@ -161,12 +220,48 @@ export async function visualDesktopSmoke(app, page) {
   await click('Select source');
   await back('Workflows');
   await button('Cancel source selection').waitFor();
-  assert.equal(await draft.inputValue(), 'Set this to Approved.');
+  assert.equal(await draft.textContent(), 'Set this to Approved.');
   await grid.nth(1).click();
-  await page.getByRole('button', { name: /From input.xlsx.*B1/ }).click();
+  const chip = page.locator('.guide-source button').first();
+  await chip.dragTo(draft);
+  assert.match(await draft.locator('mark').innerText(), /B1/);
+  await click('Remove input.xlsx · Totals · B1');
+  await click('Select source');
+  await grid.nth(1).click();
+  await chip.press('Enter');
   await click('Add instruction');
   await back('Authoring');
   await click('Start processing');
+  await button('Next question').waitFor();
+  await click('Source 1 input.xlsx · Totals · B1');
+  const selected = async (cell) =>
+    page.waitForFunction(
+      (value) =>
+        document
+          .querySelector('[data-preview-ready=true] .e-spreadsheet')
+          ?.ej2_instances[0].getActiveSheet()
+          .selectedRange.startsWith(value),
+      cell,
+    );
+  await selected('B1');
+  await click('Change here input.xlsx · Totals · A1');
+  await selected('A1');
+  await click('Next question');
+  await draft.fill('Keep ');
+  await click('Choose source');
+  await grid.nth(1).click();
+  await chip.press('Enter');
+  await back('Workflows');
+  await click('Previous question');
+  assert.ok(await button('Send and continue').isDisabled());
+  await page.getByLabel('Approved', { exact: true }).check();
+  await click('Next question');
+  assert.match(await draft.textContent(), /Keep .*B1/);
+  await click('Send and continue');
+  await click('Retry answers');
+  await page.getByText('Confirm the status.').waitFor();
+  await draft.fill('Yes');
+  await click('Send and continue');
   await click('Approve results');
   await back('Workflows');
   await click('Download results');

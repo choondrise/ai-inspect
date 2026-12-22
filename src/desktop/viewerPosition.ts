@@ -15,6 +15,7 @@ export type ViewerPosition = {
     }[];
   };
   active?: string;
+  lastJump?: number;
 };
 type Editor = DocumentEditorComponent | null;
 type Grid = SpreadsheetComponent | null;

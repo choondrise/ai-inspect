@@ -81,3 +81,50 @@ test('bind Word data to Excel or another Word target without relying on filename
     'file (3).xlsx',
   ]);
 });
+
+import { visualAnswers } from '../src/desktop/visualPlan.ts';
+import { liveQuestions } from '../src/desktop/visualQuestions.ts';
+import { responseFor } from '../src/features/workflows/visual/questions.ts';
+
+test('visual instructions and answers map highlighted sources to exact input coordinates', () => {
+  const docs = [excel, word];
+  const text = 'Read [Source.xlsx · Totals · Z1:AE2] and [Source.docx · 17]';
+  const linked = { ...rule, text, sources: [...rule.sources, rule.target] };
+  const prompt = visualMessage(docs, [linked]);
+  assert.ok(prompt.startsWith('AI Inspect visual v1\n'));
+  assert.ok(!prompt.includes('Source.'));
+  const message = visualAnswers(docs, [{ text: 'Yes', sources: [] }, linked], false);
+  const { answers } = JSON.parse(message);
+  assert.deepEqual(answers[0], { question: 1, answer: 'Yes', sources: [] });
+  assert.equal(answers[1].answer, 'Read [source 1] and [source 2]');
+  assert.equal(answers[1].sources[0].range, 'Z1:AE2');
+  assert.equal(answers[1].sources[1].startOffset, '0;1;7');
+  assert.equal(visualAnswers(docs, [{ text: 'Yes', sources: [] }], true), 'Yes');
+});
+test('question links use only submitted selections, with a manual fallback for older jobs', () => {
+  const execution = { question: 'id', summary: 'Ask', outputs: [] };
+  const legacy = liveQuestions(execution, [rule], false);
+  assert.equal(legacy[0].prompt, 'Ask');
+  assert.deepEqual(legacy[0].locations, []);
+  const questions = liveQuestions(
+    {
+      ...execution,
+      questions: [
+        { instructionIndex: 0, prompt: 'Which?', options: ['A', 'B'] },
+        { instructionIndex: 42, prompt: 'Why?', options: [] },
+      ],
+    },
+    [rule],
+    true,
+  );
+  assert.deepEqual(
+    questions[0].locations.map((l) => l.pick),
+    [rule.target, ...rule.sources],
+  );
+  assert.deepEqual(questions[1].locations, []);
+  assert.deepEqual(
+    responseFor(questions[0], { choice: 1, sources: [rule.target], text: 'unused' }),
+    { text: 'B', sources: [] },
+  );
+  assert.equal(responseFor(questions[1], { choice: 'manual', text: '  ', sources: [] }), undefined);
+});

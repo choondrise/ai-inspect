@@ -86,14 +86,14 @@ export function useOperation(observe: (reply: Reply) => void) {
             : kind === 'download'
               ? t('Saving files…')
               : t('Please wait…');
-  function run(op: Operation, done?: (reply: Reply) => void, failed?: () => void) {
+  function run(op: Operation, done?: (reply: Reply) => void, failed?: (reply?: Reply) => void) {
     if (task.isPending) return;
     setCompletion(undefined);
     task.mutate(op, {
       onError: () => failed?.(),
       onSuccess(reply) {
         if (!reply.error) done?.(reply);
-        else failed?.();
+        else failed?.(reply);
       },
     });
   }

@@ -1,10 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
-import { Api, Problem, digest, ConnectionProblem, requireLimits, requireServer } from './network';
+import {
+  Api,
+  Problem,
+  digest,
+  ConnectionProblem,
+  transportFailure,
+  TransportProblem,
+  requireLimits,
+  requireServer,
+} from './network';
 import { readSelected, type LocalFile } from './files';
 import { updateProgress } from './jobProgress';
-import { filename } from '../src/desktop/workflow';
+import { filename, visualQuestions } from '../src/desktop/workflow';
 import type { Project, Status } from '../src/desktop/contract';
 
 const hash = z.hash('sha256');
@@ -14,6 +23,19 @@ const state = z.object({
   state: z.string(),
   failure: z.string().nullish(),
   progress: z.unknown().optional(),
+});
+// Older brokers send only question. Never require structured guidance to continue a turn.
+const awaitingInput = z.object({
+  conversation: z
+    .array(
+      z.object({
+        id: z.uuid(),
+        question: z.string().max(1500).trim().min(1),
+        questions: z.unknown().optional(),
+      }),
+    )
+    .min(1)
+    .max(20),
 });
 const ready = z.object({
   id: z.uuid(),
@@ -246,11 +268,13 @@ export class Jobs {
     throw new Problem('Cancellation could not be confirmed. Refresh before running again.');
   }
   private async poll(id: string, signal: AbortSignal) {
+    let offline = false;
     for (let attempt = 0; attempt < 3; attempt++) {
       signal.throwIfAborted();
       try {
         return await this.api.call('/jobs/' + id, { signal, max: 4194304 });
       } catch (error) {
+        offline = transportFailure(error);
         if (!(
           error instanceof Error &&
           'code' in error &&
@@ -262,6 +286,7 @@ export class Jobs {
         if (attempt < 2) await delay(400 * (attempt + 1), undefined, { signal });
       }
     }
+    if (offline) throw new TransportProblem(unknownStatus);
     throw new Problem(unknownStatus);
   }
   async submit(start: Start) {
@@ -338,14 +363,13 @@ export class Jobs {
           if (['ready', 'approved'].includes(current.state))
             return { ...verifyResult(data), status: this.status };
           if (current.state === 'awaiting_input') {
-            const question = z
-              .object({
-                conversation: z
-                  .array(z.object({ id: z.uuid(), question: z.string().max(1500) }))
-                  .min(1),
-              })
-              .parse(data)
-              .conversation.at(-1)!;
+            const turn = awaitingInput.parse(data).conversation.at(-1)!;
+            const parsed = visualQuestions.safeParse(turn.questions);
+            const question = {
+              id: turn.id,
+              question: turn.question,
+              ...(parsed.success ? { questions: parsed.data } : {}),
+            };
             return { id, question, status: this.status };
           }
           if (current.state === 'uploaded') {

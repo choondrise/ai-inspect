@@ -5,31 +5,12 @@ import { basename, join } from 'node:path';
 import { readFile, lstat } from 'node:fs/promises';
 import { z } from 'zod';
 import { Choices, extension, inspectFile } from './files';
-import { Api, ConnectionProblem, OfflineProblem, Problem, credentials } from './network';
+import { Api, ConnectionProblem, networkError, Problem, credentials } from './network';
 import { Reports } from './report';
 import { LoginRequired } from './jobs';
 import { readSettings, writeSettings, type Settings } from './settings';
 import type { Command, Reply } from '../src/desktop/contract';
 
-function networkError(error: unknown) {
-  if (error instanceof OfflineProblem) return true;
-  if (!(error instanceof Error && 'code' in error)) return false;
-  const code = String(error.code);
-  return (
-    code.includes('CERT') ||
-    code.includes('TLS') ||
-    [
-      'ECONNRESET',
-      'ECONNREFUSED',
-      'ENOTFOUND',
-      'ETIMEDOUT',
-      'EAI_AGAIN',
-      'ENETUNREACH',
-      'EHOSTUNREACH',
-      'EPIPE',
-    ].includes(code)
-  );
-}
 function message(error: unknown) {
   if (error instanceof Problem) return error.message;
   if (error instanceof z.ZodError)

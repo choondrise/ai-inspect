@@ -2,14 +2,18 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { StopReply } from '../shared/StopReply';
-import { CloudUpload, PanelRight, Plus, Trash2 } from 'lucide-react';
+import { CloudUpload, PanelRight, Plus } from 'lucide-react';
 import { Button, Segmented } from '../shared/ui';
 import { useLanguage } from '../shared/language';
 import { AppDialog } from '../features/workflows/AppDialog';
 import { DocumentTabs } from '../features/workflows/visual/DocumentTabs';
 import { Divider } from '../features/workflows/visual/Divider';
 import type { Picked, Rule } from '../features/workflows/visual/selection';
-import { originalFor, readBatch, visualMessage, type Doc } from './visualPlan';
+import { GuidedSidebar } from '../features/workflows/visual/GuidedSidebar';
+import { Clarification } from '../features/workflows/visual/Clarification';
+import { useQuestionPages } from '../features/workflows/visual/useQuestionPages';
+import { liveQuestions } from './visualQuestions';
+import { visualAnswers, originalFor, readBatch, visualMessage, type Doc } from './visualPlan';
 import { ZoomControls, usePreviewZoom } from './PreviewNavigation';
 import type { ViewerPosition } from './viewerPosition';
 import type { VisualFailure } from './contract';
@@ -21,9 +25,6 @@ import type { Task } from './useOperation';
 import { message, type Execution } from './workflow';
 import '../features/workflows/visual/visual.css';
 
-function describe(p: Picked) {
-  return p.file + ' · ' + p.label;
-}
 function release(files: string[]) {
   void window.inspect
     .workflow({ operation: { kind: 'visualDiscard', files } })
@@ -76,13 +77,14 @@ export function LiveVisual({
   const [confirmNew, setConfirmNew] = useState(false);
   const [removing, setRemoving] = useState<Doc>();
   const [problem, setProblem] = useState('');
-  const {
-    register,
-    reset,
-    watch,
-    handleSubmit,
-    formState: { errors },
-  } = useForm({ resolver: zodResolver(message), defaultValues: { text: '' } });
+  const form = useForm({ resolver: zodResolver(message), defaultValues: { text: '' } });
+  const { reset, watch } = form;
+  const questions = liveQuestions(question, rules, hr);
+  const pages = useQuestionPages(questions, form, sources, setSources);
+  const [retry, setRetry] = useState<string>();
+  const sequence = useRef(0);
+  const [jump, setJump] = useState<{ target: Picked; sequence: number }>();
+  const [location, locate] = useState<Picked>();
   const draft = !!target || !!watch('text').trim();
   const docs = result && !original ? result.docs : inputs;
   const doc = docs.find((d) => d.name === current) ?? docs[0];
@@ -92,11 +94,22 @@ export function LiveVisual({
     'Pregled nije moguć. Odaberite podržane nešifrirane DOCX, XLS, XLSM ili XLSX dokumente unutar ograničenja.',
   );
   function go(name: string, nextSheet = '', row = 0) {
+    setJump(undefined);
+    locate(undefined);
     choose(name);
     setSheet(nextSheet);
     move(row);
   }
+  function show(p: Picked) {
+    go(p.file, p.sheet, p.y);
+    locate(p);
+    setJump({ target: p, sequence: ++sequence.current });
+  }
   function clear() {
+    pages.reset();
+    setRetry(undefined);
+    locate(undefined);
+    setJump(undefined);
     setTarget(undefined);
     setSources([]);
     setEditing(undefined);
@@ -148,7 +161,7 @@ export function LiveVisual({
     setSources(r.sources);
     setLink(false);
     reset({ text: r.text });
-    go(r.target.file, r.target.sheet, r.target.y);
+    show(r.target);
   }
   function process(answer?: string) {
     let prompt: string;
@@ -173,7 +186,7 @@ export function LiveVisual({
         kind: 'visualRun',
         message: prompt,
         files: inputs.map((f) => f.id),
-        ...(question ? { parent: question.id } : {}),
+        ...(question?.question ? { parent: question.id, questionId: question.question } : {}),
       },
       (reply) => {
         clear();
@@ -195,13 +208,26 @@ export function LiveVisual({
           setProblem(issue);
         }
       },
-      () => {
+      (failure) => {
+        if (question && failure?.retryClarification) {
+          setRetry(prompt);
+          return;
+        }
         if (question) {
           setQuestion(undefined);
           clear();
         }
       },
     );
+  }
+  function sendAnswers() {
+    const answers = pages.answers.flatMap((item) => (item ? [item] : []));
+    if (!answers.length || answers.length !== questions.length) return;
+    try {
+      process(visualAnswers(inputs, answers, !question?.questions?.length));
+    } catch {
+      setProblem(l('Reselect the document fields.', 'Ponovno odaberite polja.'));
+    }
   }
   function correct() {
     release([]);
@@ -240,8 +266,8 @@ export function LiveVisual({
         <h1>{title}</h1>
         <p>
           {l(
-            'Adding Word and Excel files uploads them to your server for read-only preview. Processing starts when you choose Start processing.',
-            'Dodavanjem Word i Excel datoteka šaljete ih na poslužitelj radi pregleda. Obradu pokrećete zasebno.',
+            'Select one or more Word and Excel files together. They upload to your server for read-only preview. Processing starts when you choose Start processing.',
+            'Odaberite jednu ili više Word i Excel datoteka. Šaljete ih na poslužitelj za pregled bez uređivanja. Obradu pokrećete zasebno.',
           )}
         </p>
         <Button tone="primary" disabled={task.pending} onClick={pick}>
@@ -312,15 +338,16 @@ export function LiveVisual({
             offset={offset}
             move={move}
             original={source}
-            review={!!result || !!question}
+            {...(jump ? { jump } : {})}
+            review={!!result || (!!question && !link)}
             processed={!!result && !original}
-            active={link || result ? undefined : target}
+            active={link || result ? undefined : question ? location : target}
             assigned={result ? [] : rules.map((r) => r.target)}
             select={(p) => {
               if (link) {
                 setSources([...sources, p]);
                 setLink(false);
-              } else setTarget(p);
+              } else if (!question) setTarget(p);
               setOpen(true);
             }}
           />
@@ -340,10 +367,10 @@ export function LiveVisual({
           <>
             <Divider width={width} setWidth={setWidth} />
             <aside style={{ width }} aria-label={l('Instructions', 'Upute')}>
-              <div className="vp-stack" inert={downloading}>
-                {!downloading && feedback}
-                {result ? (
-                  <>
+              {result ? (
+                <>
+                  <div className="vp-stack" inert={downloading}>
+                    {!downloading && feedback}
                     <h2>{l('Review changes', 'Pregled promjena')}</h2>
                     <p>{result.execution.summary}</p>
                     {!reviewed && (
@@ -374,176 +401,109 @@ export function LiveVisual({
                     <Button onClick={correct}>
                       {l('Request corrections', 'Zatraži ispravke')}
                     </Button>
-                  </>
-                ) : (
-                  <>
-                    {question ? (
-                      <p>{question.summary}</p>
-                    ) : (
-                      <>
-                        <h2>
-                          {editing
-                            ? l('Edit instruction', 'Uredi uputu')
-                            : l('New instruction', 'Nova uputa')}
-                        </h2>
-                        <strong>{l('Target', 'Cilj')}</strong>
-                        <div className="vp-target">
-                          {target
-                            ? describe(target)
-                            : l('Select cells or text to begin', 'Odaberite ćelije ili tekst')}
-                        </div>
-                        {target && (
-                          <small>
-                            {link
-                              ? l(
-                                  'Select the data to use. Your target stays the same.',
-                                  'Odaberite podatke za upotrebu. Cilj ostaje isti.',
-                                )
-                              : l(
-                                  'Sources are optional. Link a cell or text if the change depends on it.',
-                                  'Izvori nisu obavezni. Povežite ćeliju ili tekst ako promjena ovisi o njima.',
-                                )}
-                          </small>
-                        )}
-                        {sources.map((s, i) => (
-                          <Button
-                            key={i}
-                            onClick={() => setSources(sources.filter((_, j) => i !== j))}
-                          >
-                            {l('From ', 'Izvor ')}
-                            {describe(s)} ×
-                          </Button>
-                        ))}
-                        {target && (
-                          <Button aria-pressed={link} onClick={() => setLink(!link)}>
-                            {link
-                              ? l('Cancel source selection', 'Odustani od odabira')
-                              : l('Select source', 'Odaberi izvor')}
-                          </Button>
-                        )}
-                      </>
-                    )}
-                    <form
-                      onSubmit={(event) =>
-                        void handleSubmit(({ text }) => {
-                          if (question) {
-                            process(text);
-                            return;
-                          }
-                          if (!target || link) return;
-                          const rule = { target, sources, text };
-                          setRules(
-                            editing
-                              ? rules.map((r) => (r === editing ? rule : r))
-                              : [...rules, rule],
-                          );
-                          clear();
-                        })(event)
-                      }
-                    >
-                      <label>
-                        {question
-                          ? l('Answer', 'Odgovor')
-                          : l('What should happen?', 'Što treba učiniti?')}
-                        <textarea rows={3} {...register('text')} />
-                      </label>
-                      {errors.text && (
-                        <span role="alert">
-                          {l('Enter up to 12,000 characters.', 'Unesite do 12.000 znakova.')}
-                        </span>
-                      )}
-                      <Button type="submit" disabled={!question && (!target || link)}>
-                        {question
-                          ? l('Continue', 'Nastavi')
-                          : editing
-                            ? l('Save changes', 'Spremi promjene')
-                            : l('Add instruction', 'Dodaj uputu')}
+                  </div>
+                  <div className="vp-actions">
+                    {!approved && (
+                      <Button
+                        disabled={original || !reviewed}
+                        onClick={() =>
+                          task.run({ kind: 'visualApprove', id: result.execution.id }, () =>
+                            approve(true),
+                          )
+                        }
+                      >
+                        {l('Approve results', 'Odobri rezultate')}
                       </Button>
-                      {(draft || question) && (
-                        <Button tone="quiet" onClick={question ? correct : clear}>
-                          {l('Discard', 'Odbaci')}
-                        </Button>
-                      )}
-                    </form>
-                    {!question && (
-                      <>
-                        <h2>
-                          {l('Instructions', 'Upute')} ({rules.length})
-                        </h2>
-                        {rules.map((r, i) => (
-                          <div className="vp-rule" key={i}>
-                            <button disabled={draft} onClick={() => edit(r)}>
-                              <strong>
-                                {i + 1}. {describe(r.target)}
-                              </strong>
-                              {r.text}
-                              {!!r.sources.length && (
-                                <small>
-                                  {l('From ', 'Izvor ')}
-                                  {r.sources.map(describe).join(', ')}
-                                </small>
-                              )}
-                            </button>
-                            <Button
-                              tone="quiet"
-                              aria-label={l('Delete instruction ', 'Izbriši uputu ') + (i + 1)}
-                              onClick={() => {
-                                setRules(rules.filter((v) => v !== r));
-                                if (editing === r) clear();
-                              }}
-                            >
-                              <Trash2 size={16} />
-                            </Button>
-                          </div>
-                        ))}
-                      </>
                     )}
-                  </>
-                )}
-              </div>
-              {!question && (
-                <div className="vp-actions">
-                  {result ? (
-                    <>
-                      {!approved && (
-                        <Button
-                          disabled={original || !reviewed}
-                          onClick={() =>
-                            task.run({ kind: 'visualApprove', id: result.execution.id }, () =>
-                              approve(true),
-                            )
-                          }
-                        >
-                          {l('Approve results', 'Odobri rezultate')}
-                        </Button>
-                      )}
-                      <div className="visual-download">
-                        <Button
-                          tone="primary"
-                          disabled={downloading || !approved || original || !reviewed}
-                          onClick={() =>
-                            task.run({
-                              kind: 'download',
-                              id: result.execution.id,
-                              ...(result.docs.length === 1 ? { index: 0 } : {}),
-                            })
-                          }
-                        >
-                          {l('Download results', 'Preuzmi rezultate')}
-                        </Button>
-                        {downloading && <StopReply onStop={() => void window.inspect.stop({})} />}
-                      </div>
-                    </>
-                  ) : (
-                    <Button
-                      tone="primary"
-                      disabled={draft || !rules.length}
-                      onClick={() => process()}
-                    >
-                      {l('Start processing', 'Pokreni obradu')}
-                    </Button>
-                  )}
+                    <div className="visual-download">
+                      <Button
+                        tone="primary"
+                        disabled={downloading || !approved || original || !reviewed}
+                        onClick={() =>
+                          task.run({
+                            kind: 'download',
+                            id: result.execution.id,
+                            ...(result.docs.length === 1 ? { index: 0 } : {}),
+                          })
+                        }
+                      >
+                        {l('Download results', 'Preuzmi rezultate')}
+                      </Button>
+                      {downloading && <StopReply onStop={() => void window.inspect.stop({})} />}
+                    </div>
+                  </div>
+                </>
+              ) : retry ? (
+                <div className="vp-stack">
+                  {feedback}
+                  <p>
+                    {l(
+                      'The connection was interrupted. Retry with the same answers.',
+                      'Veza je prekinuta. Pokušajte ponovno s istim odgovorima.',
+                    )}
+                  </p>
+                  <Button tone="primary" onClick={() => process(retry)}>
+                    {l('Retry answers', 'Ponovno pošalji odgovore')}
+                  </Button>
+                  <Button onClick={correct}>{l('Back to instructions', 'Natrag na upute')}</Button>
                 </div>
+              ) : pages.current ? (
+                <Clarification
+                  feedback={feedback}
+                  discard={correct}
+                  question={pages.current}
+                  index={pages.index}
+                  count={questions.length}
+                  completed={pages.completed}
+                  previewMore={undefined}
+                  navigate={(next) => {
+                    pages.navigate(next);
+                    setLink(false);
+                    locate(undefined);
+                    setJump(undefined);
+                  }}
+                  choice={pages.choice}
+                  choose={(next) => {
+                    pages.choose(next);
+                    setLink(false);
+                  }}
+                  active={location}
+                  show={show}
+                  form={form}
+                  sources={sources}
+                  remove={(i) => setSources(sources.filter((_, j) => i !== j))}
+                  picking={link}
+                  toggle={() => setLink(!link)}
+                  answer={sendAnswers}
+                />
+              ) : (
+                <GuidedSidebar
+                  feedback={feedback}
+                  form={form}
+                  target={target}
+                  sources={sources}
+                  rules={rules}
+                  editing={editing}
+                  link={link}
+                  draft={draft}
+                  clear={clear}
+                  edit={edit}
+                  start={() => process()}
+                  toggle={() => setLink(!link)}
+                  remove={(i) => setSources(sources.filter((_, j) => i !== j))}
+                  discard={(r) => {
+                    setRules(rules.filter((v) => v !== r));
+                    if (editing === r) clear();
+                  }}
+                  save={(text) => {
+                    if (!target || link) return;
+                    const rule = { target, sources, text };
+                    setRules(
+                      editing ? rules.map((r) => (r === editing ? rule : r)) : [...rules, rule],
+                    );
+                    clear();
+                  }}
+                />
               )}
             </aside>
           </>

@@ -14,6 +14,28 @@ export class PreviewProblem extends Problem {
   }
 }
 export class OfflineProblem extends Problem {}
+export class TransportProblem extends OfflineProblem {}
+export function transportFailure(error: unknown) {
+  if (error instanceof TransportProblem) return true;
+  if (!(error instanceof Error && 'code' in error)) return false;
+  return [
+    'ECONNRESET',
+    'ECONNREFUSED',
+    'ENOTFOUND',
+    'ETIMEDOUT',
+    'EAI_AGAIN',
+    'ENETUNREACH',
+    'EHOSTUNREACH',
+    'EPIPE',
+  ].includes(String(error.code));
+}
+export function networkError(error: unknown) {
+  if (error instanceof OfflineProblem || transportFailure(error)) return true;
+  if (!(error instanceof Error && 'code' in error)) return false;
+  const code = String(error.code);
+  return code.includes('CERT') || code.includes('TLS');
+}
+
 const connectionErrors = {
   maintenance: 'The server is undergoing maintenance. Try again later.',
   incompatible: 'The server needs an update or its report worker is unavailable.',
@@ -118,7 +140,7 @@ export class Api {
       );
       req.on('error', reject);
       req.setTimeout(30000, () =>
-        req.destroy(new OfflineProblem('Server timeout. Check the connection.')),
+        req.destroy(new TransportProblem('Server timeout. Check the connection.')),
       );
       req.end(bytes);
     });
@@ -135,7 +157,8 @@ export class Api {
             'unavailable',
             'Document previews are unavailable. Contact the server operator.',
           );
-        if (code === 413) throw new PreviewProblem('size', 'This file exceeds the preview limit.');
+        if (code === 413)
+          throw new PreviewProblem('previewLimit', 'This file exceeds the server preview limits.');
         if (code === 429 || code === 409)
           throw new PreviewProblem('busy', 'Too many previews. Wait a minute and try again.');
         if (code === 422 || code === 400 || code === 415)
@@ -161,7 +184,7 @@ export class Api {
       size += chunk.length;
       if (size > max) {
         if (path.startsWith('/v1/visual-preview/'))
-          throw new PreviewProblem('size', 'This preview exceeds the response limit.');
+          throw new PreviewProblem('previewLimit', 'This preview exceeds the response limit.');
         throw new Problem('Unexpected response size.');
       }
       if (receive) await receive(chunk);
