@@ -141,3 +141,18 @@
   flex: none;
   border-color: var(--error);
 }
+
+.desktop .visual-download {
+  container: download-actions / inline-size;
+}
+@container download-actions (max-width: 17rem) {
+  .desktop .visual-download .button-primary,
+  .desktop .visual-download button.tx-stop {
+    font-size: var(--micro);
+    padding-inline: var(--s1);
+    gap: var(--s1);
+  }
+  .desktop .visual-download .button-primary svg {
+    display: none;
+  }
+}

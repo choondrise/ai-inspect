@@ -51,6 +51,7 @@ export type ProgressEvent = { seq: number; stage: ProgressStage; at: number };
 export type Status = {
   stage: 'idle' | 'checking' | 'uploading' | 'running' | 'downloading' | 'stopping';
   percent?: number;
+  transfer?: import('../features/workflows/visual/transferModel').TransferState;
   trialCase?: { index: number; count: number };
   progress?: ProgressEvent[];
   runStartedAt?: number;
@@ -124,6 +125,8 @@ export type Reply = {
   status?: Status;
   output?: string;
   saved?: boolean;
+  transfer?: Status['transfer'];
+  resumeAt?: number;
 };
 export type Bridge = {
   [K in Command['action']]: (

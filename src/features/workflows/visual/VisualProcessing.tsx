@@ -1,3 +1,6 @@
+import { ResultsSidebar } from './ResultsSidebar';
+import { ResultFile } from './ResultFiles';
+import { DemoUpload, useDemoDownload } from './DemoTransfer';
 import { Clarification } from './Clarification';
 import { useQuestionPages } from './useQuestionPages';
 import { GuidedSidebar } from './GuidedSidebar';
@@ -7,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { CloudUpload, PanelRight, Check, LockKeyhole, LoaderCircle } from 'lucide-react';
+import { CloudUpload, PanelRight, LockKeyhole } from 'lucide-react';
 import { Button, Segmented } from '../../../shared/ui';
 import { AppDialog } from '../AppDialog';
 import { VisualActivity, processingDuration } from './VisualActivity';
@@ -31,9 +34,6 @@ import './visual.css';
 
 type Stage = 'empty' | 'upload' | 'prepare' | 'compose' | 'processing' | 'review';
 const schema = z.object({ text: z.string().trim().min(1, 'Describe the change first.') });
-function describe(p: Picked) {
-  return p.file + ' · ' + p.label;
-}
 export function VisualProcessing({
   preset,
   entry,
@@ -65,16 +65,20 @@ export function VisualProcessing({
   const [removing, setRemoving] = useState<string>();
   function upload(names: string[]) {
     setAdding(false);
+    setOpen(true);
     setPending(uniqueNames(documents, names));
     setProgress(0);
     setStage('upload');
   }
   const [sheet, changeSheet] = useState<Sheet>('Progress');
   const [open, setOpen] = useState(true);
-  const [width, setWidth] = useState(330);
+  const [width, setWidth] = useState(375);
   const [version, setVersion] = useState<'original' | 'processed'>('processed');
   const [approved, approve] = useState(false);
-  const [saved, save] = useState(false);
+  const [aliases, rename] = useState<Record<string, string>>({});
+  const outputs = Array.from(new Set(rules.map((r) => r.target.file)));
+  const download = useDemoDownload();
+  const names = outputs.map((id) => aliases[id] ?? id);
   const [progress, setProgress] = useState(0);
   const [multiple, setMultiple] = useState(false);
   const [location, locate] = useState<Picked>();
@@ -194,7 +198,8 @@ export function VisualProcessing({
   }
   function process() {
     approve(false);
-    save(false);
+    download.clear();
+    rename({});
     setVersion('processed');
     setStage('processing');
   }
@@ -256,29 +261,27 @@ export function VisualProcessing({
         {addDialog}
       </section>
     );
-  if (stage === 'upload' || stage === 'prepare')
+  const uploading = stage === 'upload' || stage === 'prepare';
+  const uploadCard = uploading && (
+    <DemoUpload
+      names={pending}
+      progress={progress}
+      cancel={() => {
+        setPending([]);
+        setStage(documents.length ? 'compose' : 'empty');
+      }}
+    />
+  );
+  if (uploading && !documents.length)
     return (
       <section className="vp vp-center">
-        <LoaderCircle className="spinner" size={34} />
-        <h1 role="status">
-          {stage === 'upload' ? 'Uploading files · ' + progress + '%' : 'Preparing documents'}
-        </h1>
-        {stage === 'upload' && <progress value={progress} max="100" />}
-        <p>{pending.join(' · ')}</p>
-        <small>Simulated upload · Sample data only</small>
-        <Button
-          onClick={() => {
-            setPending([]);
-            setStage(documents.length ? 'compose' : 'empty');
-          }}
-        >
-          Cancel
-        </Button>
+        <h1>Visual processing</h1>
+        {uploadCard}
       </section>
     );
   return (
     <section className="vp">
-      <div className="vp-top">
+      <div className="vp-top" inert={uploading || download.busy}>
         <h1>{review ? 'Verify documents' : 'Visual processing'}</h1>
         {review ? (
           <Segmented
@@ -304,7 +307,7 @@ export function VisualProcessing({
         </Button>
       </div>
       <div className="vp-body">
-        <div className="vp-view">
+        <div className="vp-view" inert={uploading}>
           {addDialog}
           {removing && (
             <AppDialog
@@ -332,6 +335,7 @@ export function VisualProcessing({
             </AppDialog>
           )}
           <DocumentTabs
+            aliases={review && version === 'processed' ? aliases : {}}
             documents={documents}
             file={file}
             review={review}
@@ -358,54 +362,57 @@ export function VisualProcessing({
           <>
             <Divider width={width} setWidth={setWidth} />{' '}
             <aside style={{ width }} aria-label="Instructions">
+              {uploadCard}
               {review ? (
                 <>
-                  <div className="vp-stack">
-                    <h2>Review changes</h2>
-                    <p>
-                      These fixed examples show how results will look. Custom instructions are
-                      simulated.
-                    </p>
-                    {rules.map(({ target: t }, i) => (
-                      <Button
-                        key={i}
-                        onClick={() => {
-                          setFile(t.file);
-                          changeSheet(t.sheet ?? 'Progress');
-                        }}
-                      >
-                        {describe(t)}
-                      </Button>
-                    ))}
-                    <Button
-                      onClick={() => {
-                        approve(false);
-                        save(false);
-                        setStage('compose');
-                      }}
-                    >
-                      Request corrections
-                    </Button>
-                    {saved && <p role="status">Download simulated. No files written.</p>}
-                  </div>
-                  <div className="vp-actions">
-                    {approved ? (
-                      <strong>
-                        <Check size={16} /> Approved
-                      </strong>
-                    ) : (
-                      <Button onClick={() => approve(true)} disabled={version === 'original'}>
-                        Approve results
-                      </Button>
-                    )}
-                    <Button
-                      tone="primary"
-                      disabled={!approved || version === 'original'}
-                      onClick={() => save(true)}
-                    >
-                      Download results
-                    </Button>
-                  </div>
+                  {download.card}
+                  <ResultsSidebar
+                    approved={approved}
+                    disabled={version === 'original'}
+                    approve={() => approve(true)}
+                    correct={() => {
+                      approve(false);
+                      download.clear();
+                      rename({});
+                      setStage('compose');
+                    }}
+                    download={() => download.start(names)}
+                    stop={download.button}
+                    saved={download.card && <small>Download simulated. No files written.</small>}
+                  >
+                    {outputs.map((id, i) => {
+                      const picks = rules.filter((r) => r.target.file === id).map((r) => r.target);
+                      return (
+                        <ResultFile
+                          key={id}
+                          name={names[i]!}
+                          label={picks.map((t) => t.label).join(' · ')}
+                          selected={file === id && version === 'processed'}
+                          open={() => {
+                            setVersion('processed');
+                            setFile(id);
+                            changeSheet(picks[0]?.sheet ?? 'Progress');
+                          }}
+                          busy={download.busy}
+                          disabled={!approved || version === 'original'}
+                          rename={(name) => {
+                            if (
+                              names.some(
+                                (n, k) =>
+                                  i !== k &&
+                                  n.normalize().toLowerCase() === name.normalize().toLowerCase(),
+                              )
+                            )
+                              return false;
+                            rename({ ...aliases, [id]: name });
+                            download.clear();
+                            return true;
+                          }}
+                          download={() => download.start([names[i]!])}
+                        />
+                      );
+                    })}
+                  </ResultsSidebar>
                 </>
               ) : question ? (
                 <Clarification
@@ -434,22 +441,24 @@ export function VisualProcessing({
                   answer={answer}
                 />
               ) : (
-                <GuidedSidebar
-                  form={form}
-                  target={target}
-                  sources={sources}
-                  rules={rules}
-                  editing={editing}
-                  link={link}
-                  draft={draft}
-                  clear={clear}
-                  save={saveRule}
-                  edit={focusRule}
-                  discard={deleteRule}
-                  toggle={() => setLink(!link)}
-                  remove={(i) => setSources(sources.filter((_, j) => i !== j))}
-                  start={process}
-                />
+                <div style={{ display: 'contents' }} inert={uploading}>
+                  <GuidedSidebar
+                    form={form}
+                    target={target}
+                    sources={sources}
+                    rules={rules}
+                    editing={editing}
+                    link={link}
+                    draft={draft}
+                    clear={clear}
+                    save={saveRule}
+                    edit={focusRule}
+                    discard={deleteRule}
+                    toggle={() => setLink(!link)}
+                    remove={(i) => setSources(sources.filter((_, j) => i !== j))}
+                    start={process}
+                  />
+                </div>
               )}
             </aside>
           </>

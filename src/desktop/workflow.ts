@@ -1,6 +1,8 @@
 import { comparison, evidence } from '../features/workflows/comparison';
 import { z } from 'zod';
 import { workflowDetails } from '../features/workflows/model';
+import { validName } from '../features/workflows/visual/transferModel';
+export const saveName = z.string().refine(validName);
 export const filename = z
   .string()
   .regex(
@@ -114,6 +116,8 @@ export const operation = z.discriminatedUnion('kind', [
   }),
   z.strictObject({
     kind: z.literal('download'),
+    from: z.int().min(0).max(63).optional(),
+    names: z.array(saveName).min(1).max(64).optional(),
     id: z.uuid(),
     index: z.int().min(0).max(63).optional(),
     archive: z.boolean().optional(),

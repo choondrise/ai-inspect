@@ -1,3 +1,5 @@
+import { lstat } from 'node:fs/promises';
+import { Transfers } from './transfers';
 import { randomUUID } from 'node:crypto';
 import { VisualCache, memoryPressure } from './visualCache';
 import { basename, extname } from 'node:path';
@@ -87,11 +89,18 @@ export class VisualSession {
   private check(epoch: number) {
     if (epoch !== this.epoch) throw new Problem('Visual processing session changed.');
   }
-  private async convert(name: string, bytes: Buffer, signal: AbortSignal, used: number) {
+  private async convert(
+    name: string,
+    bytes: Buffer,
+    signal: AbortSignal,
+    used: number,
+    sent?: (bytes: number) => void,
+  ) {
     const extension = extname(name).slice(1).toLowerCase();
     const response = await this.jobs.api.call('/v1/visual-preview/' + extension, {
       method: 'POST',
       body: bytes,
+      ...(sent ? { sent } : {}),
       signal,
       max: maxPreviewBytes,
     });
@@ -114,6 +123,7 @@ export class VisualSession {
     const paths = await this.choose();
     this.check(epoch);
     if (!paths.length) return { visualFiles: [] };
+    if (paths.length > 128) throw new Problem('Select up to 128 files.');
     const prior = Array.from(this.inputs.values());
     let size = prior.reduce((sum, f) => sum + f.bytes.byteLength, 0);
     let used = prior.reduce((sum, f) => sum + f.previewSize, 0);
@@ -122,7 +132,21 @@ export class VisualSession {
     const visualFailures: VisualFailure[] = [];
     try {
       await this.jobs.operation('uploading', async (signal) => {
-        for (const path of paths) {
+        const transfers = new Transfers(
+          this.jobs,
+          false,
+          await Promise.all(
+            paths.map(async (path) => ({
+              name: basename(path),
+              size: await lstat(path).then(
+                (s) => (s.isFile() && s.size <= maxBytes ? s.size : 0),
+                () => 0,
+              ),
+            })),
+          ),
+        );
+        for (const [index, path] of paths.entries()) {
+          transfers.update(index, 'reading');
           this.check(epoch);
           signal.throwIfAborted();
           const start = performance.now();
@@ -150,10 +174,13 @@ export class VisualSession {
             });
             this.check(epoch);
             reason = 'unavailable';
-            const converted = await this.convert(file.name, bytes, signal, used);
+            const converted = await this.convert(file.name, bytes, signal, used, (n) =>
+              transfers.update(index, n === bytes.length ? 'preparing' : 'sending', n),
+            );
             this.check(epoch);
             reason = 'read';
             await this.cache.store(file.id, converted.preview);
+            transfers.update(index, 'done');
             snapshots.set(file.id, { name: file.name, bytes, previewSize: converted.size });
             used += converted.size;
             size += file.size;
@@ -167,6 +194,7 @@ export class VisualSession {
             signal.throwIfAborted();
             this.check(epoch);
             if (error instanceof PreviewProblem) reason = error.reason;
+            transfers.update(index, 'failed', transfers.files[index]!.bytes);
             this.cache.log('input', reason, rawSize, start);
             visualFailures.push({ name: basename(path), reason });
           }

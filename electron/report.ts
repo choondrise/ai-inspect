@@ -47,6 +47,7 @@ export class Reports extends Jobs {
     index: number,
     signal: AbortSignal,
     write: (data: Buffer) => Promise<void>,
+    progress?: (bytes: number) => void,
   ) {
     const output = job.outputs[index]!;
     const base = '/jobs/' + job.id;
@@ -62,7 +63,12 @@ export class Reports extends Jobs {
       receive: async (data) => {
         await write(data);
         received += data.length;
-        this.status = { stage: 'downloading', percent: Math.floor((100 * received) / output.size) };
+        if (progress) progress(received);
+        else
+          this.status = {
+            stage: 'downloading',
+            percent: Math.floor((100 * received) / output.size),
+          };
       },
     });
     signal.throwIfAborted();

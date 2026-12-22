@@ -1,3 +1,4 @@
+import { outputNames, saveVisualFiles } from './transfers';
 import { exampleMatches } from '../src/features/workflows/exampleMatches';
 import { dialogText } from './dialogLanguage';
 import { app, dialog, type BrowserWindow } from 'electron';
@@ -112,6 +113,36 @@ export class Documents {
       }
       return references;
     });
+  }
+  async visualDownload(job: Result, names: string[], index?: number, from = 0): Promise<Reply> {
+    outputNames(job.outputs, names);
+    if (!job.outputs[from] || (index !== undefined && (from !== 0 || !job.outputs[index])))
+      throw new Problem('Unknown file.');
+    const selected = job.outputs.flatMap((out, i) =>
+      (index === undefined ? i >= from : i === index)
+        ? [{ i, name: names[i]!, size: out.size }]
+        : [],
+    );
+    const first = selected[0]!;
+    const single = selected.length === 1;
+    const path = single
+      ? (
+          await dialog.showSaveDialog(this.win, {
+            title: dialogText(this.win, 'Save as'),
+            defaultPath: join(app.getPath('documents'), first.name),
+            filters: [
+              { name: dialogText(this.win, 'Result'), extensions: [extname(first.name).slice(1)] },
+            ],
+          })
+        ).filePath
+      : (
+          await dialog.showOpenDialog(this.win, {
+            title: dialogText(this.win, 'Choose folder'),
+            properties: ['openDirectory'],
+          })
+        ).filePaths[0];
+    if (!path) return {};
+    return saveVisualFiles(this.jobs, job, selected, path);
   }
   async download(job: Result, index?: number, archive = false): Promise<Reply> {
     if (!job.outputs.length) throw new Problem('No files available.');

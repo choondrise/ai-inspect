@@ -93,6 +93,7 @@ export const health = z.object({
     .catch(undefined),
 });
 type Options = {
+  sent?: (bytes: number) => void;
   method?: 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
@@ -142,7 +143,25 @@ export class Api {
       req.setTimeout(30000, () =>
         req.destroy(new TransportProblem('Server timeout. Check the connection.')),
       );
-      req.end(bytes);
+      if (!options.sent || !bytes) req.end(bytes);
+      else {
+        let offset = 0;
+        const send = () => {
+          if (req.destroyed || signal?.aborted) return;
+          const chunk = bytes.subarray(offset, offset + 128 * 1024);
+          if (!chunk.length) {
+            req.end();
+            return;
+          }
+          req.write(chunk, (err) => {
+            if (err || req.destroyed) return;
+            offset += chunk.length;
+            options.sent?.(offset);
+            send();
+          });
+        };
+        send();
+      }
     });
     const code = response.statusCode ?? 500;
     if (code < 200 || code >= 300) {

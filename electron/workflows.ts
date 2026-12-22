@@ -207,12 +207,18 @@ export class Workflows {
       case 'visualDiscard':
         this.discardVisual(op.files);
         return {};
-      case 'download':
+      case 'download': {
+        if (op.names || op.from !== undefined) {
+          const result = this.visual.approvedResult(op.id);
+          if (!result || !op.names || op.archive) throw new Problem('Invalid visual result.');
+          return this.docs.visualDownload(result, op.names, op.index, op.from);
+        }
         return this.docs.download(
           this.visual.approvedResult(op.id) ?? this.result(op.id),
           op.index,
           op.archive,
         );
+      }
       case 'edit':
         await api.call('/v1/workflows/' + op.id + '/metadata', { body: op.details, method: 'PUT' });
         return { notice: 'Changes saved.' };

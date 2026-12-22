@@ -1298,11 +1298,11 @@ async function visualGolden(page, { exercise, inputs, expected }) {
     await page.locator('.vp-paper').getByText(expected.original, { exact: true }).waitFor();
     await click('Processed');
     await click('Approve results');
-    assert.ok(await button('Download results').isEnabled());
+    assert.ok(await button('Download all').isEnabled());
     await click('Request corrections');
     await click('Start processing');
     await page.clock.runFor(inputs.elapsed);
-    assert.ok(await button('Download results').isDisabled());
+    assert.ok(await button('Download all').isDisabled());
   }
 }
 const exercises = {
