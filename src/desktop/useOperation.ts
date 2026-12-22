@@ -66,7 +66,9 @@ export function useOperation(observe: (reply: Reply) => void) {
     gcTime: 0,
     queryFn: () => window.inspect.status({}),
     refetchInterval: (query) =>
-      ['checking', 'uploading'].includes(query.state.data?.status?.stage ?? '') ? 100 : 400,
+      ['checking', 'uploading', 'downloading'].includes(query.state.data?.status?.stage ?? '')
+        ? 100
+        : 400,
     enabled: task.isPending && !completion,
   });
   const completed = task.isPending && !!completion;
@@ -102,6 +104,7 @@ export function useOperation(observe: (reply: Reply) => void) {
     startedAt: task.submittedAt,
     completedAt: completed ? completion.at : undefined,
     status: stage,
+    lastTransfer: polling.data?.status?.transfer,
     completed,
     openCompleted: () => release.current?.(),
     loginRequired: task.data?.account?.state === 'signedOut',

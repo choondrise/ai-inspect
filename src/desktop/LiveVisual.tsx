@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { StopReply } from '../shared/StopReply';
+import { useVisualTransfers } from './useVisualTransfers';
+import { Stop } from '../features/workflows/visual/Transfer';
+import { ResultFile } from '../features/workflows/visual/ResultFiles';
+import { ResultsSidebar } from '../features/workflows/visual/ResultsSidebar';
 import { CloudUpload, PanelRight, Plus } from 'lucide-react';
 import { Button, Segmented } from '../shared/ui';
 import { useLanguage } from '../shared/language';
@@ -73,7 +76,7 @@ export function LiveVisual({
   const [sheet, setSheet] = useState('');
   const [offset, move] = useState(0);
   const [open, setOpen] = useState(true);
-  const [width, setWidth] = useState(330);
+  const [width, setWidth] = useState(375);
   const [confirmNew, setConfirmNew] = useState(false);
   const [removing, setRemoving] = useState<Doc>();
   const [problem, setProblem] = useState('');
@@ -117,7 +120,10 @@ export function LiveVisual({
     reset({ text: '' });
     setProblem('');
   }
+  const transfers = useVisualTransfers(task, pick, result?.execution.id, result?.docs ?? []);
+  const uploading = task.kind === 'visualPick';
   function pick() {
+    transfers.reset();
     setOpen(true);
     setProblem('');
     task.run({ kind: 'visualPick' }, (reply) => {
@@ -129,6 +135,7 @@ export function LiveVisual({
         const batch = readBatch(files, inputs);
         retained.current = [...retained.current, ...batch.map((d) => d.id)];
         setInputs([...inputs, ...batch]);
+        transfers.uploaded(reply);
         go(batch[0]!.name);
       } catch {
         release(files.map((f) => f.id));
@@ -137,6 +144,7 @@ export function LiveVisual({
     });
   }
   function remove(d: Doc) {
+    transfers.reset();
     setProblem('');
     task.reset();
     const touches = (r: Rule) => [r.target, ...r.sources].some((p) => p.file === d.name);
@@ -199,6 +207,7 @@ export function LiveVisual({
           const batch = readBatch(reply.visualFiles ?? []);
           if (!batch.length || !reply.execution) throw new Error();
           setDisplayed([]);
+          transfers.clear();
           setResult({ execution: reply.execution, docs: batch });
           approve(false);
           showOriginal(false);
@@ -230,6 +239,7 @@ export function LiveVisual({
     }
   }
   function correct() {
+    transfers.clear();
     release([]);
     setQuestion(undefined);
     setResult(undefined);
@@ -246,7 +256,7 @@ export function LiveVisual({
         <UploadFailures files={failures} retry={pick} dismiss={() => setFailures([])} />
       )}
       {problem && <p role="alert">{problem}</p>}
-      <Feedback task={task} />
+      {!uploading && <Feedback task={task} />}
       {signIn}
     </>
   );
@@ -273,14 +283,15 @@ export function LiveVisual({
         <Button tone="primary" disabled={task.pending} onClick={pick}>
           {l('Add documents', 'Dodaj dokumente')}
         </Button>
+        {transfers.card}
         {feedback}
       </main>
     );
   const file = doc.name;
   const source = result && !original ? originalFor(doc, inputs, rules) : undefined;
   return (
-    <main className="vp" inert={task.pending && !downloading}>
-      <div className="vp-top" inert={downloading}>
+    <main className="vp" inert={task.pending && !downloading && !uploading}>
+      <div className="vp-top" inert={downloading || uploading}>
         <h1>{result ? l('Verify documents', 'Provjeri dokumente') : title}</h1>
         {result ? (
           <Segmented
@@ -316,8 +327,9 @@ export function LiveVisual({
         </Button>
       </div>
       <div className="vp-body">
-        <div className="vp-view">
+        <div className="vp-view" inert={uploading}>
           <DocumentTabs
+            aliases={result && !original ? transfers.aliases : {}}
             documents={docs.map((d) => d.name)}
             file={file}
             review={!!result || !!question}
@@ -367,72 +379,65 @@ export function LiveVisual({
           <>
             <Divider width={width} setWidth={setWidth} />
             <aside style={{ width }} aria-label={l('Instructions', 'Upute')}>
+              {transfers.card}
               {result ? (
-                <>
-                  <div className="vp-stack" inert={downloading}>
-                    {!downloading && feedback}
-                    <h2>{l('Review changes', 'Pregled promjena')}</h2>
-                    <p>{result.execution.summary}</p>
-                    {!reviewed && (
-                      <small>
-                        {l(
-                          'Open each result to enable approval.',
-                          'Otvorite svaki rezultat za odobrenje.',
-                        )}
-                      </small>
-                    )}
-                    {source && (
-                      <small>
-                        {l('Compare with the original file ', 'Usporedite s izvornikom ')}
-                        {source.name}
-                      </small>
-                    )}
-                    {result.docs.map((d) => (
-                      <Button
+                <ResultsSidebar
+                  feedback={!downloading && feedback}
+                  saved={
+                    <details>
+                      <summary>{l('Processing summary', 'Sažetak obrade')}</summary>
+                      <p>{result.execution.summary}</p>{' '}
+                      {source && (
+                        <small>
+                          {l('Compare with the original file ', 'Usporedite s izvornikom ')}
+                          {source.name}
+                        </small>
+                      )}
+                    </details>
+                  }
+                  approved={approved}
+                  disabled={original || !reviewed}
+                  correct={correct}
+                  approve={() =>
+                    task.run({ kind: 'visualApprove', id: result.execution.id }, () =>
+                      approve(true),
+                    )
+                  }
+                  download={() => transfers.download()}
+                  stop={downloading && <Stop stop={transfers.stop} />}
+                >
+                  {!reviewed && (
+                    <small>
+                      {l(
+                        'Open each result to enable approval.',
+                        'Otvorite svaki rezultat za odobrenje.',
+                      )}
+                    </small>
+                  )}
+                  {result.docs.map((d, index) => {
+                    const input = originalFor(d, inputs, rules);
+                    const label = rules
+                      .filter((r) => r.target.file === input?.name)
+                      .map((r) => r.target.label)
+                      .join(' · ');
+                    return (
+                      <ResultFile
                         key={d.id}
-                        onClick={() => {
+                        name={transfers.aliases[d.name] ?? d.name}
+                        label={label || input?.name || l('Processed copy', 'Obrađena kopija')}
+                        selected={!original && doc.id === d.id}
+                        open={() => {
                           showOriginal(false);
                           go(d.name);
                         }}
-                      >
-                        {d.name}
-                      </Button>
-                    ))}
-                    <Button onClick={correct}>
-                      {l('Request corrections', 'Zatraži ispravke')}
-                    </Button>
-                  </div>
-                  <div className="vp-actions">
-                    {!approved && (
-                      <Button
-                        disabled={original || !reviewed}
-                        onClick={() =>
-                          task.run({ kind: 'visualApprove', id: result.execution.id }, () =>
-                            approve(true),
-                          )
-                        }
-                      >
-                        {l('Approve results', 'Odobri rezultate')}
-                      </Button>
-                    )}
-                    <div className="visual-download">
-                      <Button
-                        tone="primary"
-                        disabled={downloading || !approved || original || !reviewed}
-                        onClick={() =>
-                          task.run({
-                            kind: 'download',
-                            id: result.execution.id,
-                            ...(result.docs.length === 1 ? { index: 0 } : {}),
-                          })
-                        }
-                      >
-                        {l('Download results', 'Preuzmi rezultate')}
-                      </Button>
-                      {downloading && <StopReply onStop={() => void window.inspect.stop({})} />}
-                    </div>
-                  </div>
-                </>
+                        rename={(name) => transfers.rename(index, name)}
+                        download={() => transfers.download(index)}
+                        busy={task.pending}
+                        disabled={!approved || original || !reviewed}
+                      />
+                    );
+                  })}
+                </ResultsSidebar>
               ) : retry ? (
                 <div className="vp-stack">
                   {feedback}
@@ -477,33 +482,35 @@ export function LiveVisual({
                   answer={sendAnswers}
                 />
               ) : (
-                <GuidedSidebar
-                  feedback={feedback}
-                  form={form}
-                  target={target}
-                  sources={sources}
-                  rules={rules}
-                  editing={editing}
-                  link={link}
-                  draft={draft}
-                  clear={clear}
-                  edit={edit}
-                  start={() => process()}
-                  toggle={() => setLink(!link)}
-                  remove={(i) => setSources(sources.filter((_, j) => i !== j))}
-                  discard={(r) => {
-                    setRules(rules.filter((v) => v !== r));
-                    if (editing === r) clear();
-                  }}
-                  save={(text) => {
-                    if (!target || link) return;
-                    const rule = { target, sources, text };
-                    setRules(
-                      editing ? rules.map((r) => (r === editing ? rule : r)) : [...rules, rule],
-                    );
-                    clear();
-                  }}
-                />
+                <div style={{ display: 'contents' }} inert={uploading}>
+                  <GuidedSidebar
+                    feedback={feedback}
+                    form={form}
+                    target={target}
+                    sources={sources}
+                    rules={rules}
+                    editing={editing}
+                    link={link}
+                    draft={draft}
+                    clear={clear}
+                    edit={edit}
+                    start={() => process()}
+                    toggle={() => setLink(!link)}
+                    remove={(i) => setSources(sources.filter((_, j) => i !== j))}
+                    discard={(r) => {
+                      setRules(rules.filter((v) => v !== r));
+                      if (editing === r) clear();
+                    }}
+                    save={(text) => {
+                      if (!target || link) return;
+                      const rule = { target, sources, text };
+                      setRules(
+                        editing ? rules.map((r) => (r === editing ? rule : r)) : [...rules, rule],
+                      );
+                      clear();
+                    }}
+                  />
+                </div>
               )}
             </aside>
           </>

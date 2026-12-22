@@ -1,0 +1,299 @@
+.tx-line,
+.tx button,
+.tx li,
+.tx-retry,
+.tx-stop {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.tx button,
+.visual-download button.tx-stop {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: 600;
+  min-height: var(--compact);
+  padding: 0 var(--s3);
+  cursor: pointer;
+  transition:
+    background-color 150ms,
+    transform 150ms ease-out;
+}
+.tx-line button svg {
+  width: 16px;
+  height: 16px;
+}
+.tx {
+  display: flex;
+  flex-direction: column;
+  margin: var(--s4) var(--s4) 0;
+  border-radius: var(--radius-lg);
+  box-shadow: 0 2px 6px #101f360a;
+  border: 1px solid var(--line);
+  padding: var(--s4);
+  font-variant-numeric: tabular-nums;
+  --tone: var(--accent);
+  --wash: var(--selected);
+  max-height: 52%;
+  overflow: auto;
+  flex: none;
+}
+.tx[data-kind='ok'] {
+  --tone: var(--excel-ink);
+  --wash: var(--excel-surface);
+}
+.tx[data-kind='warn'] {
+  --tone: var(--error);
+  --wash: var(--pdf-surface);
+}
+.tx-line {
+  gap: var(--s2);
+}
+.tx-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius);
+  background: var(--wash);
+  color: var(--tone);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.tx-name {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+}
+.tx-line b {
+  color: var(--tone);
+  font-size: 1rem;
+}
+.tx-line button {
+  padding: 0;
+  justify-content: center;
+  width: var(--compact);
+  margin-right: -6px;
+}
+.tx-track {
+  margin-top: var(--s3);
+  height: 6px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--canvas);
+}
+.tx-track div {
+  background: var(--tone);
+  height: 100%;
+  transform-origin: left;
+  transition: transform 190ms linear;
+}
+.tx > :not(ul) {
+  flex: none;
+}
+.tx ul {
+  overflow: auto;
+  min-height: 36px;
+  padding: 0;
+  margin: var(--s3) 0 0;
+  list-style: none;
+}
+.tx li {
+  min-height: 36px;
+  font-weight: 500;
+  font-size: var(--small);
+}
+.tx li > span:nth-child(2) {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tx-check {
+  color: var(--excel-ink);
+}
+.tx-retry {
+  border-top: 1px solid var(--line);
+  padding-top: var(--s2);
+  margin-top: var(--s3);
+  justify-content: space-between;
+}
+.tx-retry button {
+  background: var(--selected);
+  color: var(--accent-dark);
+}
+.tx button.tx-stop,
+.visual-download button.tx-stop {
+  background: var(--pdf-surface);
+  color: var(--error);
+  font-size: var(--small);
+}
+.visual-download button.tx-stop {
+  min-height: var(--control);
+}
+@media (hover: hover) and (pointer: fine) {
+  .tx-line button:hover {
+    background: var(--line);
+  }
+  .tx-retry button:hover {
+    background: var(--accent);
+    color: white;
+  }
+  .tx button.tx-stop:hover,
+  .visual-download button.tx-stop:hover {
+    background: var(--error);
+    color: white;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tx button:active,
+  .visual-download button.tx-stop:active {
+    transform: scale(0.97);
+  }
+  .tx-check {
+    animation: tx-in 0.2s ease-out;
+  }
+  @keyframes tx-in {
+    from {
+      opacity: 0;
+      transform: scale(0.85);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tx-track div,
+  .tx button,
+  .visual-download button.tx-stop {
+    transition: none;
+  }
+}
+@media (max-width: 940px) {
+  .tx {
+    padding: var(--s3);
+    margin: var(--s2) var(--s2) 0;
+  }
+  .tx-name {
+    font-size: var(--micro);
+  }
+}
+.out-row,
+.out-row form,
+.out-row label,
+.out-row button {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  min-width: 0;
+}
+.out-row {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: var(--s2);
+  flex-wrap: wrap;
+}
+.out-row[data-current='true'] {
+  border-color: var(--accent);
+  background: var(--subtle);
+}
+.out-row button {
+  justify-content: center;
+  min-height: var(--compact);
+  min-width: var(--compact);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+}
+.out-row button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.out-row button > svg {
+  width: 17px;
+  height: 17px;
+}
+.out-row .out-link {
+  flex: 1;
+  min-width: 0;
+  justify-content: start;
+  text-align: left;
+  gap: var(--s2);
+  color: var(--ink);
+  padding: var(--s1);
+}
+.out-link > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.out-link strong,
+.out-link small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.out-row form,
+.out-row label,
+.out-row input {
+  flex: 1;
+  min-width: 0;
+}
+.out-row input {
+  width: 0;
+  border: 1px solid var(--line-strong);
+  font: inherit;
+  border-radius: var(--radius-sm);
+  padding: var(--s2);
+}
+.out-row [role='alert'] {
+  width: 100%;
+}
+@media (hover: hover) and (pointer: fine) {
+  .out-row button:enabled:hover {
+    background: var(--selected);
+    color: var(--accent);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .out-row button {
+    transition:
+      transform 150ms ease-out,
+      background-color 150ms;
+  }
+  .out-row button:enabled:active {
+    transform: scale(0.97);
+  }
+}
+.vp-center > .tx {
+  width: min(375px, 95%);
+  text-align: left;
+}
+.visual-download {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.visual-download .button-primary {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+}
+.vp-actions > strong {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+.tx-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tx li small {
+  white-space: nowrap;
+}
+.tx-retry button {
+  flex: none;
+}

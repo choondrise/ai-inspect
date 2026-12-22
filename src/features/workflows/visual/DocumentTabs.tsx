@@ -52,6 +52,7 @@ export function AddDocuments({
 }
 
 export function DocumentTabs({
+  aliases = {},
   documents,
   file,
   review,
@@ -59,6 +60,7 @@ export function DocumentTabs({
   add,
   remove,
 }: {
+  aliases?: Record<string, string>;
   documents: FileName[];
   file: FileName;
   review: boolean;
@@ -81,11 +83,11 @@ export function DocumentTabs({
             <button
               ref={file === f ? selected : null}
               aria-pressed={file === f}
-              title={f}
+              title={aliases[f] ?? f}
               onClick={() => choose(f)}
             >
               <FileTypeIcon filename={f} />
-              <span className="vp-name">{f}</span>
+              <span className="vp-name">{aliases[f] ?? f}</span>
             </button>
             {!review && (
               <button

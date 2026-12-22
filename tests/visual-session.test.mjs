@@ -194,6 +194,7 @@ test('keep legacy and macro-enabled Excel names and convert only verified output
     const session = new VisualSession(
       {
         api: reports.api,
+        status: { stage: 'idle' },
         submit: async ({ inputs }) => {
           assert.deepEqual(
             inputs.map((i) => i.name),

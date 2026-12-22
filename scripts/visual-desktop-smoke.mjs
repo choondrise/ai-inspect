@@ -30,6 +30,9 @@ export async function visualDesktopSmoke(app, page) {
         }),
       },
     });
+    let sending = false;
+    const saves = [];
+    globalThis.visualSaves = () => saves;
     let finish,
       downloads = 0,
       attempt = 0,
@@ -38,7 +41,24 @@ export async function visualDesktopSmoke(app, page) {
     ipcMain.handle('desktop:command', (_event, { action, operation: op }) => {
       if (action === 'catalog')
         return { connection: 'online', catalog: [], visualPreviewSupported: true, authoring: true };
-      if (action === 'status') return { status: { stage: 'downloading' } };
+      if (action === 'status')
+        return {
+          status: {
+            stage: sending ? 'uploading' : 'downloading',
+            transfer: {
+              state: 'running',
+              down: !sending,
+              files: [
+                {
+                  name: sending ? 'input.xlsx' : 'Final.xlsx',
+                  size: 1000000,
+                  bytes: 400000,
+                  phase: 'sending',
+                },
+              ],
+            },
+          },
+        };
       if (action === 'stop') {
         finish({ error: 'Download stopped.' });
         return {};
@@ -48,13 +68,19 @@ export async function visualDesktopSmoke(app, page) {
           case 'visualPick':
             if (picked) return { visualFiles: [file('fixed')] };
             picked = true;
-            return {
-              visualFiles: ['input', 'two', 'three'].map(file),
-              visualFailures: [
-                { name: 'bad.xlsx', reason: 'invalid' },
-                { name: 'large.xlsx', reason: 'previewLimit' },
-              ],
-            };
+            sending = true;
+            return new Promise((resolve) => {
+              globalThis.finishPick = () => {
+                sending = false;
+                resolve({
+                  visualFiles: ['input', 'two', 'three'].map(file),
+                  visualFailures: [
+                    { name: 'bad.xlsx', reason: 'invalid' },
+                    { name: 'large.xlsx', reason: 'previewLimit' },
+                  ],
+                });
+              };
+            });
           case 'visualPreview':
             return preview(
               op.id,
@@ -124,6 +150,7 @@ export async function visualDesktopSmoke(app, page) {
             };
           }
           case 'download':
+            saves.push([op.names, op.index ?? null]);
             return ++downloads === 1
               ? new Promise((resolve) => {
                   finish = resolve;
@@ -148,6 +175,10 @@ export async function visualDesktopSmoke(app, page) {
   };
   await click('Visual processing');
   await click('Add documents');
+  await page.getByRole('progressbar', { name: 'Upload' }).waitFor();
+  await click('Hide file details');
+  await click('Show file details');
+  await app.evaluate(() => globalThis.finishPick());
   const grid = page.locator('[data-preview-ready=true] .e-spreadsheet .e-sheet-content .e-cell');
   await page.getByText('bad.xlsx').waitFor();
   await page.getByText('large.xlsx').waitFor();
@@ -262,19 +293,34 @@ export async function visualDesktopSmoke(app, page) {
   await page.getByText('Confirm the status.').waitFor();
   await draft.fill('Yes');
   await click('Send and continue');
+  await button('Rename result.xlsx').waitFor();
+  assert.ok(await button('Download result.xlsx').isDisabled());
+  await click('Rename result.xlsx');
+  const stem = page.getByRole('textbox', { name: 'File name' });
+  await stem.fill('../bad');
+  await stem.press('Enter');
+  await page.getByText('Enter a valid file name.').waitFor();
+  await stem.fill('Final');
+  await stem.press('Enter');
+  await button('Final.xlsx').waitFor();
   await click('Approve results');
   await back('Workflows');
-  await click('Download results');
+  await click('Download Final.xlsx');
+  await page.getByRole('progressbar', { name: 'Download' }).waitFor();
   await button('Stop').waitFor();
   assert.equal(await grid.first().innerText(), 'Approved');
-  assert.ok(await button('Download results').isDisabled());
+  assert.ok(await button('Downloading…').isDisabled());
   await click('Stop');
   await page.getByText('Download stopped.', { exact: true }).waitFor();
-  await click('Download results');
+  await click('Download all');
   await page.getByText('Document saved.', { exact: true }).waitFor();
+  assert.deepEqual(await app.evaluate(() => globalThis.visualSaves()), [
+    [['Final.xlsx'], 0],
+    [['Final.xlsx'], null],
+  ]);
   await click('New visual processing');
   await click('Cancel');
-  assert.ok(await button('Download results').isEnabled());
+  assert.ok(await button('Download all').isEnabled());
   await click('New visual processing');
   await click('Start new');
   await button('Add documents').waitFor();

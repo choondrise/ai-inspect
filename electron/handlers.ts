@@ -91,6 +91,13 @@ export class Desktop {
     try {
       return await this.handle(cmd);
     } catch (error) {
+      if (
+        cmd.action === 'workflow' &&
+        cmd.operation.kind === 'visualPick' &&
+        error instanceof Error &&
+        error.name === 'AbortError'
+      )
+        return { error: 'Upload stopped.' };
       if (cmd.action === 'folder') {
         this.choices.clear();
         return { error: message(error), files: {} };
