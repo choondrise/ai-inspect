@@ -94,7 +94,7 @@ export function Preferences({
         onReplay={onReplay}
         busy={busy}
         languagePicker={<LanguagePicker />}
-        languageHint={t('Applies until you close the app.')}
+        languageHint={t('Your language choice is saved on this device.')}
         details={
           <>
             {data?.revision && (
