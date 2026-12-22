@@ -11,8 +11,29 @@ const languages = [
   { code: 'en', name: 'English' },
   { code: 'hr', name: 'Hrvatski' },
 ] as const;
+const preferenceKey = 'ai-inspect.language';
+function initialLocale(): Locale {
+  try {
+    const saved = localStorage.getItem(preferenceKey);
+    if (saved === 'en' || saved === 'hr') return saved;
+  } catch {
+    // An unavailable profile must not prevent startup.
+  }
+  return preferredLocale(navigator.language);
+}
+
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState(() => preferredLocale(navigator.language));
+  const [locale, setLocale] = useState(initialLocale);
+  const [saveFailed, setSaveFailed] = useState(false);
+  function choose(next: Locale) {
+    setLocale(next);
+    try {
+      localStorage.setItem(preferenceKey, next);
+      setSaveFailed(false);
+    } catch {
+      setSaveFailed(true);
+    }
+  }
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -32,8 +53,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const current = language(locale);
   return (
     <LANGUAGE value={current}>
-      <SwitchLanguage value={setLocale}>
+      <SwitchLanguage value={choose}>
         {children}
+        {saveFailed && (
+          <p role="alert">{current.t('Could not save your language on this device.')}</p>
+        )}
         {failed && (
           <p role="alert">{current.t('Could not update the language of system dialogs.')}</p>
         )}

@@ -10,7 +10,7 @@ The first desktop workflow uses Run workflow to submit the displayed Excel workb
 
 ## Desktop connection and navigation
 
-The [first-launch and Settings flow](desktop.md#first-launch-and-settings) is specific to Electron. Use session-only language selection with named flag icons, retain the native window frame, show last-known connection state and require explicit account checks. Returning to the workflow list uses the cached catalog. Recheck on relevant changes and before processing. Never start a connection test merely to navigate.
+The [first-launch and Settings flow](desktop.md#first-launch-and-settings) is specific to Electron. Use named flag icons for language selection and remember the choice across desktop launches. Retain the native window frame, show last-known connection state and require explicit account checks. Returning to the workflow list uses the cached catalog. Recheck on relevant changes and before processing. Never start a connection test merely to navigate.
 
 ## Golden verification
 

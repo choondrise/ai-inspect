@@ -29,7 +29,9 @@ export const SETTINGS_LABELS = {
   'Signed out': 'Niste prijavljeni',
   'Access could not be verified.': 'Nije moguće provjeriti pristup.',
   'Access not checked yet.': 'Pristup još nije provjeren.',
-  'Applies until you close the app.': 'Vrijedi dok ne zatvorite aplikaciju.',
+  'Your language choice is saved on this device.': 'Odabir jezika sprema se na ovom uređaju.',
+  'Could not save your language on this device.':
+    'Odabir jezika nije moguće spremiti na ovom uređaju.',
   'Server revision': 'Verzija poslužitelja',
   'All desktop features supported.': 'Podržane su sve značajke aplikacije.',
   'Some features need a server update. Contact your administrator.':

@@ -6,29 +6,72 @@ import { realpath, stat } from 'node:fs/promises';
 import { withWelcomeProfile } from './welcome.mjs';
 
 const root = await withWelcomeProfile(async (args, profile) => {
-  const app = await electron.launch({
-    // Xvfb has no hardware compositor or window manager. Keep frame-based input checks active.
-    args: [
-      ...(process.platform === 'linux'
-        ? [
-            '--disable-gpu',
-            '--disable-renderer-backgrounding',
-            '--disable-backgrounding-occluded-windows',
-          ]
-        : []),
-      '--lang=en-US',
-      ...args,
-    ],
-    timeout: 15000,
-  });
+  const launch = (systemLanguage = 'en-US') =>
+    electron.launch({
+      // Xvfb has no hardware compositor or window manager. Keep frame-based input checks active.
+      args: [
+        ...(process.platform === 'linux'
+          ? [
+              '--disable-gpu',
+              '--disable-renderer-backgrounding',
+              '--disable-backgrounding-occluded-windows',
+            ]
+          : []),
+        '--lang=' + systemLanguage,
+        ...args,
+      ],
+      timeout: 15000,
+    });
+  const app = await launch();
   try {
     const actual = await app.evaluate(({ app }) => app.getPath('userData'));
     assert.equal(await realpath(actual), await realpath(profile));
     await checkWindow(app);
-    await visualDesktopSmoke(app, await app.firstWindow());
+    const page = await app.firstWindow();
+    await visualDesktopSmoke(app, page);
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Hrvatski' }).press('Enter');
+    await page.getByText('Odabir jezika sprema se na ovom uređaju.').waitFor();
   } finally {
     await app.close();
   }
+  for (const [locale, title] of [
+    ['hr', 'Dobro došli u AI Inspect'],
+    ['en', 'Welcome to AI Inspect'],
+  ]) {
+    const reopened = await launch(locale === 'hr' ? 'en-US' : 'hr-HR');
+    try {
+      const page = await reopened.firstWindow();
+      page.setDefaultTimeout(5000);
+      await page.getByRole('heading', { name: title }).waitFor();
+      await page.waitForFunction((expected) => document.documentElement.lang === expected, locale);
+      assert.equal(await page.evaluate(() => localStorage.getItem('ai-inspect.language')), locale);
+      if (locale === 'hr') {
+        await page.getByRole('button', { name: 'English' }).press('Enter');
+        await page.getByText('Welcome to AI Inspect').waitFor();
+      } else {
+        await page.evaluate(() => {
+          localStorage.setItem('ai-inspect.language', 'invalid');
+        });
+        await page.reload();
+        await page.waitForFunction(
+          () =>
+            document.documentElement.lang === (navigator.language.startsWith('hr') ? 'hr' : 'en'),
+        );
+        await page.getByRole('button', { name: 'English' }).waitFor();
+        await page.evaluate(() => {
+          window.Storage.prototype.setItem = () => {
+            throw new DOMException('Storage unavailable');
+          };
+        });
+        await page.getByRole('button', { name: 'Hrvatski' }).click();
+        await page.getByText('Odabir jezika nije moguće spremiti na ovom uređaju.').waitFor();
+      }
+    } finally {
+      await reopened.close();
+    }
+  }
+  console.log('Settings and Welcome language choices survived full app restarts.');
 });
 await assert.rejects(stat(root), { code: 'ENOENT' });
 
